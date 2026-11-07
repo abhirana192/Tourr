@@ -395,6 +395,25 @@ export async function updateTour(id: string, updates: any) {
     new Date().toISOString(),
     id,
   ]);
+
+  if (fields.includes("invoice")) {
+    const invoiceNumber = String(updates.invoice ?? "");
+    const now = new Date().toISOString();
+    const linkedInvoices = queryRows<{ id: string; document_json: string }>(
+      database,
+      "SELECT id, document_json FROM invoices WHERE tour_id = ?",
+      [id],
+    );
+    linkedInvoices.forEach(({ id: invoiceId, document_json }) => {
+      const document = JSON.parse(document_json);
+      document.invoiceNumber = invoiceNumber;
+      database.run(
+        "UPDATE invoices SET invoice_number = ?, document_json = ?, updated_at = ? WHERE id = ?",
+        [invoiceNumber, JSON.stringify(document), now, invoiceId],
+      );
+    });
+  }
+
   saveDatabase();
   return getTourById(id);
 }
@@ -492,6 +511,10 @@ export async function getInvoices() {
 export async function saveInvoice(invoice: Record<string, unknown>) {
   const database = await getDatabase();
   const now = new Date().toISOString();
+  const tourId = typeof invoice.tourId === "string" ? invoice.tourId : "";
+  const invoiceNumber = typeof invoice.invoiceNumber === "string" ? invoice.invoiceNumber : "";
+  const existing = queryOne<{ tour_id: string }>(database, "SELECT tour_id FROM invoices WHERE id = ?", [invoice.id]);
+
   database.run(
     `INSERT INTO invoices (id, tour_id, invoice_number, customer_name, document_json, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -501,8 +524,19 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
        customer_name = excluded.customer_name,
        document_json = excluded.document_json,
        updated_at = excluded.updated_at`,
-    [invoice.id, invoice.tourId || "", invoice.invoiceNumber || "", invoice.customerName || "", JSON.stringify(invoice), now, now],
+    [invoice.id, tourId, invoiceNumber, invoice.customerName || "", JSON.stringify(invoice), now, now],
   );
+
+  if (existing?.tour_id && existing.tour_id !== tourId) {
+    const otherInvoice = queryOne(database, "SELECT id FROM invoices WHERE tour_id = ? LIMIT 1", [existing.tour_id]);
+    if (!otherInvoice) {
+      database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", ["", now, existing.tour_id]);
+    }
+  }
+  if (tourId) {
+    database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, now, tourId]);
+  }
+
   saveDatabase();
   return invoice;
 }

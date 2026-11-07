@@ -203,13 +203,21 @@ export default function Invoices() {
       updateInvoice("tourId", "");
       return;
     }
+    const linkedInvoice = savedInvoices.find((entry) => entry.tourId === tour.id);
+    if (linkedInvoice) {
+      setInvoice(linkedInvoice);
+      setSelectedSavedId(linkedInvoice.id);
+      setInvoiceSaved(true);
+      return;
+    }
     const customerName = tourCustomerName(tour);
     setSelectedSavedId("");
     setInvoiceSaved(false);
     setInvoice((current) => ({
       ...current,
+      id: newId(),
       tourId: tour.id,
-      invoiceNumber: tour.invoice || current.invoiceNumber,
+      invoiceNumber: tour.invoice || "",
       customerName,
       customerEmail: tour.email || "",
       description: `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
@@ -238,6 +246,9 @@ export default function Invoices() {
       setInvoice(result);
       setSelectedSavedId(result.id);
       setInvoiceSaved(true);
+      if (result.tourId) {
+        setTours((current) => current.map((tour) => tour.id === result.tourId ? { ...tour, invoice: result.invoiceNumber } : tour));
+      }
       setSavedInvoices((current) => [result, ...current.filter((entry) => entry.id !== result.id)]);
       toast.success("Invoice saved");
       return result as InvoiceDocument;
