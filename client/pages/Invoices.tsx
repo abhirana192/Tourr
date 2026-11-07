@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FilePlus2, Loader2, Mail, Plus, Printer, Save, Trash2 } from "lucide-react";
+import { CalendarDays, FilePlus2, Loader2, Mail, Plus, Printer, Save, Search, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type InvoiceItem = {
   id: string;
@@ -119,6 +129,10 @@ export default function Invoices() {
   const [tours, setTours] = useState<Tour[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState("");
+  const [tourSearch, setTourSearch] = useState("");
+  const [savedSearch, setSavedSearch] = useState("");
+  const [deleteInvoiceId, setDeleteInvoiceId] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
@@ -159,6 +173,14 @@ export default function Invoices() {
     [invoice.items],
   );
   const balanceDue = subtotal + (Number(invoice.gst) || 0) - (Number(invoice.paymentCredit) || 0);
+  const matchingTours = tours.filter((tour) =>
+    `${tourCustomerName(tour)} ${tour.email || ""} ${tour.invoice || ""} ${tour.start_date || ""} ${tour.name || ""}`
+      .toLowerCase().includes(tourSearch.trim().toLowerCase()),
+  ).slice(0, 6);
+  const matchingInvoices = savedInvoices.filter((entry) =>
+    `${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description}`
+      .toLowerCase().includes(savedSearch.trim().toLowerCase()),
+  );
 
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
     setInvoice((current) => ({ ...current, [key]: value }));
@@ -211,6 +233,30 @@ export default function Invoices() {
       return null;
     } finally {
       setSaving(false);
+    }
+  };
+
+  const deleteSavedInvoice = async () => {
+    if (!deleteInvoiceId) return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/invoices/${encodeURIComponent(deleteInvoiceId)}`, {
+        method: "DELETE",
+        headers: sessionHeaders(),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not delete invoice");
+      setSavedInvoices((current) => current.filter((entry) => entry.id !== deleteInvoiceId));
+      if (selectedSavedId === deleteInvoiceId) {
+        setInvoice(createEmptyInvoice());
+        setSelectedSavedId("");
+      }
+      toast.success("Invoice deleted");
+      setDeleteInvoiceId("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete invoice");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -298,41 +344,83 @@ export default function Invoices() {
         }
       `}</style>
 
-      <div className="invoice-toolbar mx-auto mb-3 flex max-w-[960px] flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900">Guest Invoices</h1>
-          <p className="mt-1 text-sm text-slate-600">Create, save, print, or email a guest invoice.</p>
+      <div className="invoice-toolbar mx-auto mb-3 max-w-[1100px]">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900">Guest Invoices</h1>
+            <p className="mt-1 text-sm text-slate-600">Assign a scheduled guest, then create or manage their invoice.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice()); setSelectedSavedId(""); }}>
+              <FilePlus2 /> New invoice
+            </Button>
+            <Button variant="outline" onClick={saveInvoice} disabled={saving}>
+              {saving ? <Loader2 className="animate-spin" /> : <Save />} Save invoice
+            </Button>
+            <Button variant="outline" onClick={handlePrint}>
+              <Printer /> Print / Save PDF
+            </Button>
+            <Button onClick={openEmailDialog}>
+              <Mail /> Email invoice
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice()); setSelectedSavedId(""); }}>
-            <FilePlus2 /> New invoice
-          </Button>
-          <Button variant="outline" onClick={saveInvoice} disabled={saving}>
-            {saving ? <Loader2 className="animate-spin" /> : <Save />} Save invoice
-          </Button>
-          <Button variant="outline" onClick={handlePrint}>
-            <Printer /> Print / Save PDF
-          </Button>
-          <Button onClick={openEmailDialog}>
-            <Mail /> Email invoice
-          </Button>
-        </div>
-        <div className="grid w-full gap-3 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700">Saved invoices
-            <select value={selectedSavedId} onChange={(event) => {
-              const selected = savedInvoices.find((entry) => entry.id === event.target.value);
-              if (selected) { setInvoice(selected); setSelectedSavedId(selected.id); }
-            }} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2">
-              <option value="">Current draft</option>
-              {savedInvoices.map((entry) => <option key={entry.id} value={entry.id}>{entry.invoiceNumber || "Unnumbered"} — {entry.customerName || "Unnamed customer"}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium text-slate-700">Prefill from tour
-            <select value={invoice.tourId} onChange={(event) => handleTourSelect(event.target.value)} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2">
-              <option value="">Choose a tour (optional)</option>
-              {tours.map((tour) => <option key={tour.id} value={tour.id}>{tour.invoice} — {tourCustomerName(tour)} · {tour.start_date}</option>)}
-            </select>
-          </label>
+        <div className="grid items-start gap-3 lg:grid-cols-[1fr_1.25fr]">
+          <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-3 flex items-center gap-2">
+              <UserRound className="h-5 w-5 text-blue-700" />
+              <div>
+                <h2 className="font-semibold text-slate-900">Assign a guest</h2>
+                <p className="text-xs text-slate-500">Find a scheduled guest to fill in their invoice details.</p>
+              </div>
+            </div>
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} className="pl-9" placeholder="Search guest, email, invoice, or tour" aria-label="Search scheduled guests" />
+            </div>
+            <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
+              {matchingTours.length ? matchingTours.map((tour) => {
+                const assigned = invoice.tourId === tour.id;
+                return <div key={tour.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${assigned ? "border-blue-300 bg-blue-50" : "border-slate-200"}`}>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</p>
+                    <p className="truncate text-xs text-slate-600">{tour.invoice || "No invoice #"} · {tour.name || "Tour"}</p>
+                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><CalendarDays className="h-3 w-3" />{tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</p>
+                  </div>
+                  <Button size="sm" variant={assigned ? "secondary" : "outline"} onClick={() => handleTourSelect(tour.id)}>{assigned ? "Assigned" : "Assign"}</Button>
+                </div>;
+              }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-slate-900">Saved invoices <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{savedInvoices.length}</span></h2>
+                <p className="text-xs text-slate-500">Open one to continue editing, or remove an invoice you no longer need.</p>
+              </div>
+            </div>
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Input value={savedSearch} onChange={(event) => setSavedSearch(event.target.value)} className="pl-9" placeholder="Search invoice number, guest, email, or tour" aria-label="Search saved invoices" />
+            </div>
+            <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
+              {matchingInvoices.length ? matchingInvoices.map((entry) => {
+                const active = selectedSavedId === entry.id;
+                return <div key={entry.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${active ? "border-emerald-300 bg-emerald-50" : "border-slate-200"}`}>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900">{entry.customerName || "Unnamed customer"}</p>
+                    <p className="truncate text-xs text-slate-600">Invoice {entry.invoiceNumber || "Unnumbered"}{entry.description ? ` · ${entry.description}` : ""}</p>
+                    <p className="text-xs text-slate-500">{entry.invoiceDate || "No invoice date"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => { setInvoice(entry); setSelectedSavedId(entry.id); }}>{active ? "Editing" : "Open / edit"}</Button>
+                    <Button size="icon" variant="ghost" aria-label={`Delete invoice ${entry.invoiceNumber || "unnumbered"} for ${entry.customerName || "unnamed customer"}`} onClick={() => setDeleteInvoiceId(entry.id)} className="text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </div>;
+              }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">{savedInvoices.length ? "No invoices match that search." : "No saved invoices yet. Save an invoice and it will appear here."}</p>}
+            </div>
+          </section>
         </div>
       </div>
 
@@ -430,6 +518,19 @@ export default function Invoices() {
           </label>
         </article>
       )}
+
+      <AlertDialog open={Boolean(deleteInvoiceId)} onOpenChange={(open) => { if (!open && !deleting) setDeleteInvoiceId(""); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this saved invoice?</AlertDialogTitle>
+            <AlertDialogDescription>This permanently removes the saved invoice for {savedInvoices.find((entry) => entry.id === deleteInvoiceId)?.customerName || "this customer"}. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={(event) => { event.preventDefault(); void deleteSavedInvoice(); }} disabled={deleting} className="bg-red-600 text-white hover:bg-red-700">{deleting ? "Deleting…" : "Delete invoice"}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={emailOpen} onOpenChange={setEmailOpen}>
         <DialogContent className="max-w-lg">

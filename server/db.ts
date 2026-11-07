@@ -506,3 +506,12 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   saveDatabase();
   return invoice;
 }
+
+export async function deleteInvoice(id: string) {
+  const database = await getDatabase();
+  const existing = queryOne(database, "SELECT id FROM invoices WHERE id = ?", [id]);
+  if (!existing) return false;
+  database.run("DELETE FROM invoices WHERE id = ?", [id]);
+  saveDatabase();
+  return true;
+}

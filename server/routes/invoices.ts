@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { getInvoices as getInvoicesFromSqlite, saveInvoice as saveInvoiceToSqlite } from "../db";
+import { deleteInvoice as deleteInvoiceFromSqlite, getInvoices as getInvoicesFromSqlite, saveInvoice as saveInvoiceToSqlite } from "../db";
 import { sendInvoiceEmail } from "../email";
 import { getSessionFromRequest } from "./auth";
 
@@ -49,6 +49,31 @@ export const saveInvoice: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error("Error saving invoice:", error);
     res.status(500).json({ error: "Failed to save invoice" });
+  }
+};
+
+export const deleteInvoice: RequestHandler = async (req, res) => {
+  if (!getSessionFromRequest(req)) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  const id = req.params.id;
+  if (!id) {
+    res.status(400).json({ error: "Invoice ID is required" });
+    return;
+  }
+
+  try {
+    const deleted = await deleteInvoiceFromSqlite(id);
+    if (!deleted) {
+      res.status(404).json({ error: "Invoice not found" });
+      return;
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting invoice:", error);
+    res.status(500).json({ error: "Failed to delete invoice" });
   }
 };
 
