@@ -47,6 +47,7 @@ interface Activity {
 interface TourModalProps {
   isOpen: boolean;
   tour: Tour | null;
+  associatedInvoiceNumbers?: string[];
   onClose: () => void;
   onSubmit: (tour: Omit<Tour, "id">) => void;
 }
@@ -71,7 +72,7 @@ const PREDEFINED_ACCOMMODATIONS = [
   "Discovery Inn",
 ];
 
-export default function TourModal({ isOpen, tour, onClose, onSubmit }: TourModalProps) {
+export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [], onClose, onSubmit }: TourModalProps) {
   const [formData, setFormData] = useState<Omit<Tour, "id">>({
     start_date: "",
     invoice: "",
@@ -438,6 +439,9 @@ export default function TourModal({ isOpen, tour, onClose, onSubmit }: TourModal
                 className="border border-gray-300 rounded px-3 py-2 w-full"
                 required
               />
+              {associatedInvoiceNumbers.length > 0 && (
+                <p className="mt-1 text-xs text-gray-500">Saved invoices for this guest: {associatedInvoiceNumbers.join(", ")}</p>
+              )}
             </div>
 
             {/* LANGUAGE */}

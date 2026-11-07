@@ -69,6 +69,21 @@ const getLeaderNameParts = (tour: Tour) => {
   };
 };
 
+type SavedInvoice = { tourId: string; invoiceNumber: string; customerName: string; customerEmail: string };
+
+const getTourInvoiceNumbers = (tour: Tour, invoices: SavedInvoice[]) => {
+  const customerName = `${tour.leader_first_name || ""} ${tour.leader_last_name || ""}`.trim().toLowerCase() || (tour.leader || tour.name || "").trim().toLowerCase();
+  const customerEmail = (tour.email || "").trim().toLowerCase();
+  return [...new Set([
+    tour.invoice,
+    ...invoices.filter((invoice) =>
+      invoice.tourId === tour.id ||
+      (customerEmail && invoice.customerEmail.trim().toLowerCase() === customerEmail) ||
+      (customerName && invoice.customerName.trim().toLowerCase() === customerName),
+    ).map((invoice) => invoice.invoiceNumber),
+  ].map((number) => number.trim()).filter(Boolean))];
+};
+
 const activityNameToKey: { [key: string]: string } = {
   "City Tour": "city_tour",
   "Ice Fishing": "fishing",
@@ -161,6 +176,7 @@ const getActivityDetails = (tour: Tour, activityKey: string): { text: string; no
 
 export default function Schedule() {
   const [tours, setTours] = useState<Tour[]>([]);
+  const [savedInvoices, setSavedInvoices] = useState<SavedInvoice[]>([]);
   const [searchDateFrom, setSearchDateFrom] = useState("");
   const [searchDateTo, setSearchDateTo] = useState("");
   const [searchInvoice, setSearchInvoice] = useState("");
@@ -216,7 +232,20 @@ export default function Schedule() {
 
   useEffect(() => {
     fetchTours();
+    fetchSavedInvoices();
   }, []);
+
+  const fetchSavedInvoices = async () => {
+    try {
+      const token = localStorage.getItem("sessionToken");
+      const response = await fetch("/api/invoices", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!response.ok) return;
+      const data = await response.json();
+      setSavedInvoices(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Error fetching invoices:", error);
+    }
+  };
 
   const fetchTours = async (dateFrom = "", dateTo = "", invoice = "", name = "") => {
     try {
@@ -363,6 +392,7 @@ export default function Schedule() {
 
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Failed to save tour");
+        fetchSavedInvoices();
 
         if (pendingTourData.operation === "create") {
           setTours([...tours, result]);
@@ -946,7 +976,7 @@ export default function Schedule() {
                       className={`border-b border-gray-300 ${tour.is_cancelled ? "bg-red-100" : "hover:bg-gray-100"}`}
                     >
                       <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${tour.is_cancelled ? "bg-red-100" : "bg-white"}`}>{tour.start_date}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.invoice}</td>
+                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-normal">{getTourInvoiceNumbers(tour, savedInvoices).map((number) => <div key={number}>{number}</div>)}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.language}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 font-semibold min-w-20 whitespace-nowrap">{getLeaderNameParts(tour).firstName || "-"}</td>
                     <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 font-semibold min-w-20 whitespace-nowrap">{getLeaderNameParts(tour).lastName || "-"}</td>
@@ -1086,6 +1116,7 @@ export default function Schedule() {
       <TourModal
         isOpen={isModalOpen}
         tour={editingTour}
+        associatedInvoiceNumbers={editingTour ? getTourInvoiceNumbers(editingTour, savedInvoices) : []}
         onClose={handleCloseModal}
         onSubmit={
           editingTour

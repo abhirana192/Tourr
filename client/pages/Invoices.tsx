@@ -121,6 +121,19 @@ const tourCustomerName = (tour: Tour) => {
 
 const datePart = (value?: string) => value?.split(" | ")[0] || "";
 
+const tourInvoiceNumbers = (tour: Tour, invoices: InvoiceDocument[]) => {
+  const customerName = tourCustomerName(tour).trim().toLowerCase();
+  const customerEmail = (tour.email || "").trim().toLowerCase();
+  return [...new Set([
+    tour.invoice,
+    ...invoices.filter((entry) =>
+      entry.tourId === tour.id ||
+      (customerEmail && entry.customerEmail.trim().toLowerCase() === customerEmail) ||
+      (customerName && entry.customerName.trim().toLowerCase() === customerName),
+    ).map((entry) => entry.invoiceNumber),
+  ].map((number) => number.trim()).filter(Boolean))];
+};
+
 const sessionHeaders = (): HeadersInit => {
   const token = localStorage.getItem("sessionToken");
   return {
@@ -621,16 +634,17 @@ export default function Invoices() {
               <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} className="pl-9" placeholder="Search guest, email, invoice, or tour" aria-label="Search scheduled guests" />
             </div>
             <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Search by guest name, email, invoice number, or tour.</p> : matchingTours.length ? matchingTours.map((tour) => (
-                <div key={tour.id} className="flex items-center justify-between gap-3 rounded-md border border-slate-200 p-3">
+              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Search by guest name, email, invoice number, or tour.</p> : matchingTours.length ? matchingTours.map((tour) => {
+                const invoiceNumbers = tourInvoiceNumbers(tour, savedInvoices);
+                return <div key={tour.id} className="flex items-center justify-between gap-3 rounded-md border border-slate-200 p-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</p>
-                    <p className="truncate text-xs text-slate-600">{tour.invoice || "No invoice #"} · {tour.name || "Tour"}</p>
+                    <p className="truncate text-xs text-slate-600">Invoices: {invoiceNumbers.length ? invoiceNumbers.join(", ") : "None"} · {tour.name || "Tour"}</p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><CalendarDays className="h-3 w-3" />{tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => handleTourSelect(tour.id)}>Assign</Button>
-                </div>
-              )) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
+                </div>;
+              }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
             </div>
           </section>
 
