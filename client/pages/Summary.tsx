@@ -170,6 +170,16 @@ const getActivityVehicleAssignments = (assignment?: TableAssignment): ActivityVa
   return [];
 };
 
+const getVehicleAssignmentText = (assignment: TableAssignment) =>
+  getActivityVehicleAssignments(assignment)
+    .map((vehicle, index) => `${vehicle.van || `Van ${index + 1}`}: ${vehicle.employees.join(", ") || "-"}`)
+    .join("; ") || "-";
+
+const getVehicleAssignmentHtml = (assignment: TableAssignment) =>
+  getActivityVehicleAssignments(assignment)
+    .map((vehicle, index) => `${escapeHtml(vehicle.van || `Van ${index + 1}`)}: ${escapeHtml(vehicle.employees.join(", ") || "-")}`)
+    .join("<br/>") || "-";
+
 export default function Summary() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -243,7 +253,7 @@ export default function Summary() {
     }
   };
 
-  const updateActivityVehicles = (key: string, vehicles: ActivityVanAssignment[]) => {
+  const updateVehicleAssignments = (key: string, vehicles: ActivityVanAssignment[]) => {
     setTableAssignments((prev) => {
       const next = new Map(prev);
       const assignment = prev.get(key) || { van: "", employees: [], notes: "" };
@@ -608,6 +618,12 @@ export default function Summary() {
       return dateToCheck >= filterFromDate && dateToCheck <= filterToDate;
     }),
   }));
+  const arrivalAssignmentKey = `arrival-arrival-${filterFromDate}`;
+  const departureAssignmentKey = `departure-departure-${filterToDate}`;
+  const arrivalAssignment = tableAssignments.get(arrivalAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
+  const departureAssignment = tableAssignments.get(departureAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
+  const arrivalVehicles = getActivityVehicleAssignments(arrivalAssignment);
+  const departureVehicles = getActivityVehicleAssignments(departureAssignment);
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 pt-6">
@@ -821,9 +837,6 @@ export default function Summary() {
                       return assignmentDate && assignmentDate >= filterFromDate && assignmentDate <= filterToDate;
                     })
                     .map(([key, assignment]) => {
-                      if (!key.startsWith("activity-")) {
-                        return [key, assignment.van, assignment.employees.join(", "), assignment.notes];
-                      }
                       const vehicles = getActivityVehicleAssignments(assignment);
                       return [
                         key,
@@ -1003,22 +1016,20 @@ export default function Summary() {
                       <p class="date-range">Period: ${filterFromDate} to ${filterToDate}</p>
                       ${(() => { const arrivalPaxCount = arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0); return `<h2>Arrivals (${arrivalPaxCount} guest${arrivalPaxCount !== 1 ? 's' : ''})</h2>`; })()}
                       ${(() => {
-                        const arrivalAssignment = tableAssignments.get(`arrival-arrival-${filterFromDate}`) || { van: "", employees: [], notes: "" };
+                        const arrivalAssignment = tableAssignments.get(arrivalAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
                         return arrivals.length === 0 ? '<p style="color: #999; font-style: italic;">No arrivals in this period</p>' : `
                           <div style="margin-bottom: 12px; font-size: 11px; color: #666;">
-                            <div><strong>Van:</strong> ${arrivalAssignment.van || "-"}</div>
-                            <div><strong>Staff:</strong> ${arrivalAssignment.employees.length > 0 ? arrivalAssignment.employees.join(", ") : "-"}</div>
+                            <div><strong>Vans and staff:</strong><br/>${getVehicleAssignmentHtml(arrivalAssignment)}</div>
                           </div>
                           <table><thead><tr style="background-color: #f3f4f6; border: 1px solid #ddd;"><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Name</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Language</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Pax</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">T/D</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Hotel</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Agent</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Arrival Time</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Arrival Flight</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Notes</th></tr></thead><tbody>${arrivalsTableRows}</tbody></table>
                         `;
                       })()}
                       ${(() => { const departurePaxCount = departures.reduce((sum, guest) => sum + (guest.pax || 0), 0); return `<h2>Departures (${departurePaxCount} guest${departurePaxCount !== 1 ? 's' : ''})</h2>`; })()}
                       ${(() => {
-                        const departureAssignment = tableAssignments.get(`departure-departure-${filterToDate}`) || { van: "", employees: [], notes: "" };
+                        const departureAssignment = tableAssignments.get(departureAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
                         return departures.length === 0 ? '<p style="color: #999; font-style: italic;">No departures in this period</p>' : `
                           <div style="margin-bottom: 12px; font-size: 11px; color: #666;">
-                            <div><strong>Van:</strong> ${departureAssignment.van || "-"}</div>
-                            <div><strong>Staff:</strong> ${departureAssignment.employees.length > 0 ? departureAssignment.employees.join(", ") : "-"}</div>
+                            <div><strong>Vans and staff:</strong><br/>${getVehicleAssignmentHtml(departureAssignment)}</div>
                           </div>
                           <table><thead><tr style="background-color: #f3f4f6; border: 1px solid #ddd;"><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Name</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Language</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Pax</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">T/D</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Hotel</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Agent</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Departure Time</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Departure Flight</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Notes</th></tr></thead><tbody>${departuresTableRows}</tbody></table>
                         `;
@@ -1048,103 +1059,44 @@ export default function Summary() {
                 <h2 className="text-xl font-bold text-green-900">Arrivals</h2>
                 <p className="text-sm text-green-700 mt-1">{arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0)} guest{arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0) !== 1 ? "s" : ""}</p>
               </div>
-              <div className="flex gap-4 items-end">
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
                 {editingTableKey === "arrival" ? (
-                  <div className="flex gap-3 flex-wrap">
-                    <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">Van</label>
-                      <input
-                        type="text"
-                        value={tableAssignments.get("arrival-arrival-" + filterFromDate)?.van || ""}
-                        onChange={(e) => {
-                          const key = "arrival-arrival-" + filterFromDate;
-                          const newAssignments = new Map(tableAssignments);
-                          newAssignments.set(key, {
-                            van: e.target.value,
-                            employees: newAssignments.get(key)?.employees || [],
-                            notes: newAssignments.get(key)?.notes || "",
-                          });
-                          setTableAssignments(newAssignments);
+                  <>
+                    <ActivityVehicleAssignmentEditor
+                      vehicles={arrivalVehicles}
+                      staffList={staffList}
+                      editing
+                      onChange={(vehicles) => updateVehicleAssignments(arrivalAssignmentKey, vehicles)}
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        onClick={async () => {
+                          const assignment = tableAssignments.get(arrivalAssignmentKey) || arrivalAssignment;
+                          const vehicles = getActivityVehicleAssignments(assignment);
+                          await saveTableAssignment("arrival", "arrival", filterFromDate, assignment.van, assignment.employees, vehicles);
+                          setEditingTableKey(null);
                         }}
-                        placeholder="e.g., Van A"
-                        className="px-2 py-1 border border-gray-300 rounded text-sm w-32"
-                      />
+                        disabled={isSaving}
+                        className="px-3 py-1 bg-green-600 text-white rounded text-sm hover:bg-green-700 disabled:bg-gray-400"
+                      >
+                        Save
+                      </button>
+                      <button
+                        onClick={() => setEditingTableKey(null)}
+                        className="px-3 py-1 bg-gray-400 text-white rounded text-sm hover:bg-gray-500"
+                      >
+                        Cancel
+                      </button>
                     </div>
-                    <div className="flex-1 min-w-[300px]">
-                      <label className="block text-xs font-medium text-gray-700 mb-2">Staff (select one or more)</label>
-                      <div className="border border-gray-300 rounded p-2 bg-white max-h-32 overflow-y-auto">
-                        {staffList.length === 0 ? (
-                          <p className="text-xs text-gray-500">No staff available</p>
-                        ) : (
-                          staffList.map((staff) => {
-                            const key = "arrival-arrival-" + filterFromDate;
-                            const selectedEmployees = tableAssignments.get(key)?.employees || [];
-                            const isSelected = selectedEmployees.includes(staff.name);
-                            return (
-                              <label key={staff.id} className="flex items-center gap-2 p-1 hover:bg-gray-100 cursor-pointer text-sm">
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={(e) => {
-                                    const newAssignments = new Map(tableAssignments);
-                                    const currentEmployees = newAssignments.get(key)?.employees || [];
-                                    if (e.target.checked) {
-                                      currentEmployees.push(staff.name);
-                                    } else {
-                                      const index = currentEmployees.indexOf(staff.name);
-                                      if (index > -1) currentEmployees.splice(index, 1);
-                                    }
-                                    newAssignments.set(key, {
-                                      van: newAssignments.get(key)?.van || "",
-                                      employees: currentEmployees,
-                                      notes: newAssignments.get(key)?.notes || "",
-                                    });
-                                    setTableAssignments(newAssignments);
-                                  }}
-                                  className="w-4 h-4"
-                                />
-                                <span>{staff.name}</span>
-                              </label>
-                            );
-                          })
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      onClick={async () => {
-                        const key = "arrival-arrival-" + filterFromDate;
-                        const assignment = tableAssignments.get(key) || { van: "", employees: [] };
-                        await saveTableAssignment("arrival", "arrival", filterFromDate, assignment.van, assignment.employees);
-                        setEditingTableKey(null);
-                      }}
-                      disabled={isSaving}
-                      className="px-3 py-1 bg-green-600 text-white rounded text-sm hover:bg-green-700 disabled:bg-gray-400"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => setEditingTableKey(null)}
-                      className="px-3 py-1 bg-gray-400 text-white rounded text-sm hover:bg-gray-500"
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                  </>
                 ) : (
-                  <div className="flex gap-4 items-center">
-                    <div className="flex gap-6 text-sm">
-                      <div>
-                        <span className="text-gray-600">Van: </span>
-                        <span className="font-medium text-gray-900">{tableAssignments.get("arrival-arrival-" + filterFromDate)?.van || "-"}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Staff: </span>
-                        <span className="font-medium text-gray-900">
-                          {(tableAssignments.get("arrival-arrival-" + filterFromDate)?.employees || []).length > 0
-                            ? (tableAssignments.get("arrival-arrival-" + filterFromDate)?.employees || []).join(", ")
-                            : "-"}
-                        </span>
-                      </div>
-                    </div>
+                  <div className="flex items-start justify-between gap-4">
+                    <ActivityVehicleAssignmentEditor
+                      vehicles={arrivalVehicles}
+                      staffList={staffList}
+                      editing={false}
+                      onChange={() => undefined}
+                    />
                     <button
                       onClick={() => setEditingTableKey("arrival")}
                       className="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
@@ -1256,103 +1208,44 @@ export default function Summary() {
                 <h2 className="text-xl font-bold text-red-900">Departures</h2>
                 <p className="text-sm text-red-700 mt-1">{departures.reduce((sum, guest) => sum + (guest.pax || 0), 0)} guest{departures.reduce((sum, guest) => sum + (guest.pax || 0), 0) !== 1 ? "s" : ""}</p>
               </div>
-              <div className="flex gap-4 items-end">
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
                 {editingTableKey === "departure" ? (
-                  <div className="flex gap-3 flex-wrap">
-                    <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">Van</label>
-                      <input
-                        type="text"
-                        value={tableAssignments.get("departure-departure-" + filterToDate)?.van || ""}
-                        onChange={(e) => {
-                          const key = "departure-departure-" + filterToDate;
-                          const newAssignments = new Map(tableAssignments);
-                          newAssignments.set(key, {
-                            van: e.target.value,
-                            employees: newAssignments.get(key)?.employees || [],
-                            notes: newAssignments.get(key)?.notes || "",
-                          });
-                          setTableAssignments(newAssignments);
+                  <>
+                    <ActivityVehicleAssignmentEditor
+                      vehicles={departureVehicles}
+                      staffList={staffList}
+                      editing
+                      onChange={(vehicles) => updateVehicleAssignments(departureAssignmentKey, vehicles)}
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        onClick={async () => {
+                          const assignment = tableAssignments.get(departureAssignmentKey) || departureAssignment;
+                          const vehicles = getActivityVehicleAssignments(assignment);
+                          await saveTableAssignment("departure", "departure", filterToDate, assignment.van, assignment.employees, vehicles);
+                          setEditingTableKey(null);
                         }}
-                        placeholder="e.g., Van A"
-                        className="px-2 py-1 border border-gray-300 rounded text-sm w-32"
-                      />
+                        disabled={isSaving}
+                        className="px-3 py-1 bg-red-600 text-white rounded text-sm hover:bg-red-700 disabled:bg-gray-400"
+                      >
+                        Save
+                      </button>
+                      <button
+                        onClick={() => setEditingTableKey(null)}
+                        className="px-3 py-1 bg-gray-400 text-white rounded text-sm hover:bg-gray-500"
+                      >
+                        Cancel
+                      </button>
                     </div>
-                    <div className="flex-1 min-w-[300px]">
-                      <label className="block text-xs font-medium text-gray-700 mb-2">Staff (select one or more)</label>
-                      <div className="border border-gray-300 rounded p-2 bg-white max-h-32 overflow-y-auto">
-                        {staffList.length === 0 ? (
-                          <p className="text-xs text-gray-500">No staff available</p>
-                        ) : (
-                          staffList.map((staff) => {
-                            const key = "departure-departure-" + filterToDate;
-                            const selectedEmployees = tableAssignments.get(key)?.employees || [];
-                            const isSelected = selectedEmployees.includes(staff.name);
-                            return (
-                              <label key={staff.id} className="flex items-center gap-2 p-1 hover:bg-gray-100 cursor-pointer text-sm">
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={(e) => {
-                                    const newAssignments = new Map(tableAssignments);
-                                    const currentEmployees = newAssignments.get(key)?.employees || [];
-                                    if (e.target.checked) {
-                                      currentEmployees.push(staff.name);
-                                    } else {
-                                      const index = currentEmployees.indexOf(staff.name);
-                                      if (index > -1) currentEmployees.splice(index, 1);
-                                    }
-                                    newAssignments.set(key, {
-                                      van: newAssignments.get(key)?.van || "",
-                                      employees: currentEmployees,
-                                      notes: newAssignments.get(key)?.notes || "",
-                                    });
-                                    setTableAssignments(newAssignments);
-                                  }}
-                                  className="w-4 h-4"
-                                />
-                                <span>{staff.name}</span>
-                              </label>
-                            );
-                          })
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      onClick={async () => {
-                        const key = "departure-departure-" + filterToDate;
-                        const assignment = tableAssignments.get(key) || { van: "", employees: [] };
-                        await saveTableAssignment("departure", "departure", filterToDate, assignment.van, assignment.employees);
-                        setEditingTableKey(null);
-                      }}
-                      disabled={isSaving}
-                      className="px-3 py-1 bg-red-600 text-white rounded text-sm hover:bg-red-700 disabled:bg-gray-400"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => setEditingTableKey(null)}
-                      className="px-3 py-1 bg-gray-400 text-white rounded text-sm hover:bg-gray-500"
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                  </>
                 ) : (
-                  <div className="flex gap-4 items-center">
-                    <div className="flex gap-6 text-sm">
-                      <div>
-                        <span className="text-gray-600">Van: </span>
-                        <span className="font-medium text-gray-900">{tableAssignments.get("departure-departure-" + filterToDate)?.van || "-"}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Staff: </span>
-                        <span className="font-medium text-gray-900">
-                          {(tableAssignments.get("departure-departure-" + filterToDate)?.employees || []).length > 0
-                            ? (tableAssignments.get("departure-departure-" + filterToDate)?.employees || []).join(", ")
-                            : "-"}
-                        </span>
-                      </div>
-                    </div>
+                  <div className="flex items-start justify-between gap-4">
+                    <ActivityVehicleAssignmentEditor
+                      vehicles={departureVehicles}
+                      staffList={staffList}
+                      editing={false}
+                      onChange={() => undefined}
+                    />
                     <button
                       onClick={() => setEditingTableKey("departure")}
                       className="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
@@ -1483,7 +1376,7 @@ export default function Summary() {
                           vehicles={activityVehicles}
                           staffList={staffList}
                           editing
-                          onChange={(vehicles) => updateActivityVehicles(activityAssignmentKey, vehicles)}
+                          onChange={(vehicles) => updateVehicleAssignments(activityAssignmentKey, vehicles)}
                         />
                         <label className="block text-xs font-medium text-gray-700">
                           Notes
