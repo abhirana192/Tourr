@@ -303,48 +303,16 @@ export default function Invoices() {
       },
     });
 
-    const imageBlob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not encode invoice image")), "image/jpeg", 0.92));
-    const imageBytes = new Uint8Array(await imageBlob.arrayBuffer());
-    const pageWidth = 612;
-    const pageHeight = 792;
+    const { jsPDF } = await import("jspdf");
+    const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter" });
     const margin = 14;
-    const ratio = Math.min((pageWidth - margin * 2) / canvas.width, (pageHeight - margin * 2) / canvas.height);
+    const pageWidth = pdf.internal.pageSize.getWidth() - margin * 2;
+    const pageHeight = pdf.internal.pageSize.getHeight() - margin * 2;
+    const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
     const width = canvas.width * ratio;
     const height = canvas.height * ratio;
-    const x = (pageWidth - width) / 2;
-    const y = margin;
-    const encoder = new TextEncoder();
-    const imageHeader = encoder.encode(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imageBytes.length} >>\nstream\n`);
-    const imageFooter = encoder.encode("\nendstream");
-    const imageObject = new Uint8Array(imageHeader.length + imageBytes.length + imageFooter.length);
-    imageObject.set(imageHeader);
-    imageObject.set(imageBytes, imageHeader.length);
-    imageObject.set(imageFooter, imageHeader.length + imageBytes.length);
-    const content = `q ${width} 0 0 ${height} ${x} ${pageHeight - y - height} cm /Im0 Do Q`;
-    const objects: (string | Uint8Array)[] = [
-      "<< /Type /Catalog /Pages 2 0 R >>",
-      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
-      imageObject,
-      `<< /Length ${encoder.encode(content).length} >>\nstream\n${content}\nendstream`,
-    ];
-    const chunks: Uint8Array[] = [encoder.encode("%PDF-1.4\n")];
-    const offsets = [0];
-    let length = chunks[0].length;
-    objects.forEach((content, index) => {
-      offsets.push(length);
-      const header = encoder.encode(`${index + 1} 0 obj\n`);
-      const body = typeof content === "string" ? encoder.encode(content) : content;
-      const footer = encoder.encode("\nendobj\n");
-      chunks.push(header, body, footer);
-      length += header.length + body.length + footer.length;
-    });
-    const xrefOffset = length;
-    let xref = `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
-    offsets.slice(1).forEach((offset) => { xref += `${String(offset).padStart(10, "0")} 00000 n \n`; });
-    xref += `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
-    chunks.push(encoder.encode(xref));
-    return new Blob(chunks as BlobPart[], { type: "application/pdf" });
+    pdf.addImage(canvas.toDataURL("image/png"), "PNG", (pdf.internal.pageSize.getWidth() - width) / 2, margin, width, height);
+    return pdf.output("blob");
   };
 
   const openEmailDialog = () => {
