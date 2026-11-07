@@ -576,9 +576,20 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
 
 export async function deleteInvoice(id: string) {
   const database = await getDatabase();
-  const existing = queryOne(database, "SELECT id FROM invoices WHERE id = ?", [id]);
-  if (!existing) return false;
+  const existing = queryOne<{ tour_id: string }>(database, "SELECT tour_id FROM invoices WHERE id = ?", [id]);
+  if (!existing) return null;
   database.run("DELETE FROM invoices WHERE id = ?", [id]);
+
+  const nextInvoice = existing.tour_id ? queryOne<{ invoice_number: string }>(
+    database,
+    "SELECT invoice_number FROM invoices WHERE tour_id = ? ORDER BY updated_at DESC LIMIT 1",
+    [existing.tour_id],
+  ) : null;
+  const invoiceNumber = nextInvoice?.invoice_number || "";
+  if (existing.tour_id) {
+    database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, new Date().toISOString(), existing.tour_id]);
+  }
+
   saveDatabase();
-  return true;
+  return { tourId: existing.tour_id, invoiceNumber };
 }

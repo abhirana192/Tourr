@@ -307,6 +307,9 @@ export default function Invoices() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not delete invoice");
       setSavedInvoices((current) => current.filter((entry) => entry.id !== deleteInvoiceId));
+      if (result.tourId) {
+        setTours((current) => current.map((tour) => tour.id === result.tourId ? { ...tour, invoice: result.invoiceNumber } : tour));
+      }
       if (selectedSavedId === deleteInvoiceId) {
         setInvoice(createEmptyInvoice());
         setSelectedSavedId("");

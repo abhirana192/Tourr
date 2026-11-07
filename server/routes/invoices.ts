@@ -58,7 +58,7 @@ export const deleteInvoice: RequestHandler = async (req, res) => {
       res.status(404).json({ error: "Invoice not found" });
       return;
     }
-    res.json({ success: true });
+    res.json({ success: true, ...deleted });
   } catch (error) {
     console.error("Error deleting invoice:", error);
     res.status(500).json({ error: "Failed to delete invoice" });
