@@ -35,7 +35,7 @@ export function ActivityVehicleAssignmentEditor({
     ) : (
       <div className="space-y-1 text-sm">
         {vehicles.map((vehicle, index) => (
-          <div key={`${vehicle.van}-${index}`}>
+          <div key={index}>
             <span className="font-medium text-gray-900">{vehicle.van || `Van ${index + 1}`}:</span>{" "}
             <span className="text-gray-700">{vehicle.employees.length ? vehicle.employees.join(", ") : "No staff assigned"}</span>
           </div>
@@ -47,7 +47,7 @@ export function ActivityVehicleAssignmentEditor({
   return (
     <div className="w-full space-y-3">
       {vehicles.map((vehicle, index) => (
-        <div key={`${vehicle.van}-${index}`} className="rounded border border-gray-200 bg-white p-3">
+        <div key={index} className="rounded border border-gray-200 bg-white p-3">
           <div className="mb-2 flex items-center gap-2">
             <label className="text-xs font-medium text-gray-700">Van {index + 1}</label>
             <input
