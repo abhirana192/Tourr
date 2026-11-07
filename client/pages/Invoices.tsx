@@ -108,7 +108,11 @@ const createEmptyInvoice = (): InvoiceDocument => ({
 const currency = (amount: number) =>
   new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(Number.isFinite(amount) ? amount : 0);
 
-const invoiceNumberValue = (value: string) => Number(value.replace(/^0+(?=[1-9])/, "")) || 0;
+const invoiceNumberValue = (input: HTMLInputElement) => {
+  const normalized = input.value.replace(/^0+(?=[1-9])/, "");
+  if (normalized !== input.value) input.value = normalized;
+  return Number(normalized) || 0;
+};
 
 const tourCustomerName = (tour: Tour) => {
   const leader = `${tour.leader_first_name || ""} ${tour.leader_last_name || ""}`.trim();
@@ -690,9 +694,9 @@ export default function Invoices() {
                 const net = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
                 return <tr key={item.id}>
                   <td colSpan={2} className="invoice-cell"><input value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field text-xs" placeholder="Item description" /></td>
-                  <td className="invoice-cell"><input type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.target.value))} className="invoice-field text-center text-xs" /></td>
-                  <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.target.value))} className="invoice-field text-right text-xs" /></td>
-                  <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.target.value))} className="invoice-field text-right text-xs" /></td>
+                  <td className="invoice-cell"><input type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} className="invoice-field text-center text-xs" /></td>
+                  <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
+                  <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
                   <td className="invoice-cell text-right text-xs">{currency(net)} <button type="button" aria-label="Remove item" onClick={() => removeItem(item.id)} className="invoice-item-remove ml-1 text-slate-400 hover:text-red-600"><Trash2 size={13} /></button></td>
                 </tr>;
               })}
@@ -711,8 +715,8 @@ export default function Invoices() {
             <table className="invoice-table">
               <tbody>
                 <tr className="invoice-total-row"><td>Sub Total</td><td className="w-[38%] text-right">{currency(subtotal)}</td></tr>
-                <tr className="invoice-total-row"><td>GST (CAD)</td><td className="text-right"><input type="number" min="0" step="0.01" value={invoice.gst} onChange={(event) => updateInvoice("gst", invoiceNumberValue(event.target.value))} className="invoice-field text-right" /></td></tr>
-                <tr className="invoice-total-row"><td>Payment / Credit (CAD)</td><td className="bg-yellow-200 text-right"><input type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.target.value))} className="invoice-field text-right" /></td></tr>
+                <tr className="invoice-total-row"><td>GST (CAD)</td><td className="text-right"><input type="number" min="0" step="0.01" value={invoice.gst} onChange={(event) => updateInvoice("gst", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right" /></td></tr>
+                <tr className="invoice-total-row"><td>Payment / Credit (CAD)</td><td className="bg-yellow-200 text-right"><input type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right" /></td></tr>
                 <tr className="invoice-total-row"><td>Balance Due</td><td className="bg-lime-500 text-right">{currency(balanceDue)}</td></tr>
               </tbody>
             </table>
