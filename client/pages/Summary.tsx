@@ -171,6 +171,7 @@ export default function Summary() {
   const [editingTableKey, setEditingTableKey] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [allTourGuests, setAllTourGuests] = useState<GuestActivityRow[]>([]);
+  const [activityNotesByTour, setActivityNotesByTour] = useState<Map<string, Record<string, string>>>(new Map());
   const [editingNotes, setEditingNotes] = useState<Map<string, { arrival_notes: string; departure_notes: string }>>(new Map());
   const [editingActivityNotes, setEditingActivityNotes] = useState<Map<string, string>>(new Map());
 
@@ -253,22 +254,10 @@ export default function Summary() {
     try {
       setIsSaving(true);
 
-      // Get current activity notes to preserve other activities' notes
-      const tour = allTourGuests.find(g => g.tourId === tourId);
-      let currentActivityNotes: { [key: string]: string } = {};
-
-      if (tour && tour.tourId === tourId) {
-        // Fetch the full activity notes for this tour
-        const existingGuests = allTourGuests.filter(g => g.tourId === tourId);
-        existingGuests.forEach(g => {
-          if (g.activityName && g.activityNotes) {
-            currentActivityNotes[g.activityName] = g.activityNotes;
-          }
-        });
-      }
-
-      // Update or add the note for this activity
-      currentActivityNotes[activityName] = notes;
+      const currentActivityNotes = {
+        ...(activityNotesByTour.get(tourId) || {}),
+        [activityName]: notes,
+      };
 
       const response = await fetch(`/api/tours/${tourId}`, {
         method: "PATCH",
@@ -282,13 +271,18 @@ export default function Summary() {
         throw new Error("Failed to save activity notes");
       }
 
-      // Update the allTourGuests with new activity notes
-      setAllTourGuests((prev) =>
-        prev.map((guest) =>
-          guest.tourId === tourId && guest.activityName === activityName
-            ? { ...guest, activityNotes: notes }
-            : guest
-        )
+      setActivityNotesByTour((prev) => new Map(prev).set(tourId, currentActivityNotes));
+      setActivitiesData((prev) =>
+        prev.map((activity) =>
+          activity.activityName === activityName
+            ? {
+                ...activity,
+                guests: activity.guests.map((guest) =>
+                  guest.tourId === tourId ? { ...guest, activityNotes: notes } : guest,
+                ),
+              }
+            : activity,
+        ),
       );
 
       // Clear editing state for this activity note
@@ -402,6 +396,7 @@ export default function Summary() {
             activityNotesMap.set(tour.id, {});
           }
         }
+        setActivityNotesByTour(activityNotesMap);
 
         for (const tour of tours) {
           const arrivalData = extractDateAndTime(tour.arrival);
