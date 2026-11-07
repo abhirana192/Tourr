@@ -270,48 +270,172 @@ export default function Invoices() {
   };
 
   const createInvoicePdf = async () => {
-    const paper = document.getElementById("invoice-paper");
-    if (!paper) throw new Error("Invoice is not ready to export");
-    const { default: html2canvas } = await import("html2canvas");
-    const canvas = await html2canvas(paper, {
-      backgroundColor: "#ffffff",
-      scale: 1.5,
-      useCORS: true,
-      windowWidth: 1000,
-      onclone: (clonedDocument) => {
-        const clonedPaper = clonedDocument.getElementById("invoice-paper");
-        if (!clonedPaper) return;
-        clonedPaper.style.width = "960px";
-        clonedPaper.style.padding = "12px 20px";
-        clonedPaper.style.boxShadow = "none";
-        clonedPaper.querySelectorAll<HTMLElement>(".invoice-screen-textarea").forEach((element) => {
-          element.style.display = "none";
-        });
-        clonedPaper.querySelectorAll<HTMLElement>(".invoice-print-text").forEach((element) => {
-          element.style.display = "block";
-          element.style.whiteSpace = "pre-wrap";
-        });
-        clonedPaper.querySelectorAll<HTMLElement>(".invoice-item-remove, .no-print").forEach((element) => {
-          element.style.display = "none";
-        });
-        clonedPaper.querySelectorAll<HTMLElement>(".invoice-field").forEach((element) => {
-          element.style.borderColor = "transparent";
-          element.style.background = "transparent";
-          element.style.paddingLeft = "0";
-          element.style.paddingRight = "0";
-        });
-      },
-    });
-
     const { jsPDF } = await import("jspdf");
     const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter" });
-    const margin = 14;
-    const pageWidth = pdf.internal.pageSize.getWidth() - margin * 2;
-    const pageHeight = pdf.internal.pageSize.getHeight() - margin * 2;
-    const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
-    const width = canvas.width * ratio;
-    const height = canvas.height * ratio;
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.86), "JPEG", (pdf.internal.pageSize.getWidth() - width) / 2, margin, width, height, undefined, "FAST");
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const margin = 28;
+    const contentWidth = pageWidth - margin * 2;
+    const companyX = margin + 62;
+    const metaX = margin + contentWidth * 0.55;
+    const metaWidth = contentWidth * 0.45;
+    const cell = (x: number, y: number, width: number, height: number, fill?: [number, number, number]) => {
+      if (fill) {
+        pdf.setFillColor(...fill);
+        pdf.rect(x, y, width, height, "FD");
+      } else {
+        pdf.rect(x, y, width, height, "S");
+      }
+    };
+    const text = (value: unknown, x: number, y: number, width: number, size = 8, bold = false) => {
+      pdf.setFont("helvetica", bold ? "bold" : "normal");
+      pdf.setFontSize(size);
+      const lines = pdf.splitTextToSize(String(value ?? ""), width);
+      pdf.text(lines, x, y);
+      return Math.max(1, lines.length) * size * 1.2;
+    };
+    const rightText = (value: unknown, x: number, y: number, size = 8, bold = false) => {
+      pdf.setFont("helvetica", bold ? "bold" : "normal");
+      pdf.setFontSize(size);
+      pdf.text(String(value ?? ""), x, y, { align: "right" });
+    };
+    const dateText = (value: string) => value || "";
+
+    pdf.setDrawColor(92, 121, 95);
+    pdf.setLineWidth(1.5);
+    pdf.setFillColor(227, 185, 87);
+    pdf.circle(margin + 39, 38, 6, "F");
+    pdf.setFillColor(220, 233, 223);
+    pdf.triangle(margin + 2, 76, margin + 22, 43, margin + 34, 76, "F");
+    pdf.triangle(margin + 23, 76, margin + 42, 37, margin + 60, 76, "F");
+    pdf.setDrawColor(92, 121, 95);
+    pdf.line(margin + 2, 76, margin + 22, 43);
+    pdf.line(margin + 22, 43, margin + 34, 76);
+    pdf.line(margin + 23, 76, margin + 42, 37);
+    pdf.line(margin + 42, 37, margin + 60, 76);
+    pdf.setDrawColor(189, 154, 67);
+    pdf.line(margin + 8, 83, margin + 56, 83);
+    pdf.line(margin + 12, 87, margin + 25, 84);
+    pdf.line(margin + 25, 84, margin + 38, 88);
+    pdf.line(margin + 38, 88, margin + 53, 84);
+
+    text(invoice.companyName, companyX, 39, metaX - companyX - 12, 15, true);
+    text(invoice.companyAddress, companyX, 55, metaX - companyX - 12, 7.5);
+    text(invoice.companyPhones, companyX, 66, metaX - companyX - 12, 7.5);
+    text(invoice.companyEmail, companyX, 77, metaX - companyX - 12, 7.5);
+    text(`GST No.: ${invoice.gstNumber}`, companyX, 90, metaX - companyX - 12, 7.5, true);
+
+    const metadata = [
+      ["Invoice Date", invoice.invoiceDate],
+      ["Invoice #", invoice.invoiceNumber],
+      ["Your Ref", invoice.yourRef],
+      ["O/Rep", invoice.orderRep],
+      ["O/Ref", invoice.orderRef],
+    ];
+    metadata.forEach(([label, value], index) => {
+      const y = 25 + index * 16;
+      cell(metaX, y, 80, 16);
+      cell(metaX + 80, y, metaWidth - 80, 16);
+      text(`${label}:`, metaX + 4, y + 11, 72, 7.5, true);
+      text(value, metaX + 84, y + 11, metaWidth - 88, 7.5);
+    });
+
+    text("BILL TO:", margin, 122, contentWidth, 11, true);
+    text(invoice.customerName, margin, 138, contentWidth, 10, true);
+    text(invoice.customerEmail, margin, 150, contentWidth, 8);
+
+    let y = 163;
+    const descriptionWidth = contentWidth / 2;
+    const dateWidth = (contentWidth - descriptionWidth) / 2;
+    const topHeaders = [["Description", descriptionWidth], ["Period of Tour", dateWidth + dateWidth]] as const;
+    let headerX = margin;
+    topHeaders.forEach(([label, width]) => {
+      cell(headerX, y, width, 18, [243, 244, 246]);
+      text(label, headerX + 3, y + 12, width - 6, 8, true);
+      headerX += width;
+    });
+    y += 18;
+    const descriptionHeaders = [["Details", descriptionWidth], ["Date of Begin", dateWidth], ["Date of End", dateWidth]] as const;
+    headerX = margin;
+    descriptionHeaders.forEach(([label, width]) => {
+      cell(headerX, y, width, 17);
+      text(label, headerX + 3, y + 11, width - 6, 7.5, true);
+      headerX += width;
+    });
+    y += 17;
+    const descriptionLines = pdf.splitTextToSize(invoice.description || "", descriptionWidth - 10);
+    const detailsHeight = Math.max(45, descriptionLines.length * 9 + 8);
+    cell(margin, y, descriptionWidth, detailsHeight);
+    cell(margin + descriptionWidth, y, dateWidth, detailsHeight);
+    cell(margin + descriptionWidth + dateWidth, y, dateWidth, detailsHeight);
+    text(invoice.description, margin + 5, y + 12, descriptionWidth - 10, 8);
+    text(dateText(invoice.periodStart), margin + descriptionWidth + 4, y + 17, dateWidth - 8, 8);
+    text(dateText(invoice.periodEnd), margin + descriptionWidth + dateWidth + 4, y + 17, dateWidth - 8, 8);
+    y += detailsHeight + 10;
+
+    const itemColumns = [contentWidth * 0.39, contentWidth * 0.10, contentWidth * 0.13, contentWidth * 0.13, contentWidth * 0.25];
+    const itemHeaders = ["Items", "Unit", "Price", "Discount", "Net Amount (CAD)"];
+    let columnX = margin;
+    itemHeaders.forEach((label, index) => {
+      cell(columnX, y, itemColumns[index], 21, [243, 244, 246]);
+      text(label, columnX + 3, y + 14, itemColumns[index] - 6, 7.5, true);
+      columnX += itemColumns[index];
+    });
+    y += 21;
+    const itemCount = Math.max(3, invoice.items.length);
+    for (let index = 0; index < itemCount; index += 1) {
+      const item = invoice.items[index];
+      const itemLines = pdf.splitTextToSize(item?.description || "", itemColumns[0] - 10);
+      const rowHeight = Math.max(18, itemLines.length * 9 + 6);
+      columnX = margin;
+      itemColumns.forEach((width) => {
+        cell(columnX, y, width, rowHeight);
+        columnX += width;
+      });
+      if (item) {
+        text(item.description, margin + 4, y + 12, itemColumns[0] - 8, 7.5);
+        rightText(item.quantity, margin + itemColumns[0] + itemColumns[1] - 5, y + 12, 7.5);
+        rightText(currency(item.unitPrice), margin + itemColumns[0] + itemColumns[1] + itemColumns[2] - 5, y + 12, 7.5);
+        rightText(currency(item.discount), margin + itemColumns[0] + itemColumns[1] + itemColumns[2] + itemColumns[3] - 5, y + 12, 7.5);
+        const net = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
+        rightText(currency(net), margin + contentWidth - 5, y + 12, 7.5);
+      }
+      y += rowHeight;
+    }
+    cell(margin, y, contentWidth, 18);
+    text("+ Add line item", margin + 5, y + 12, contentWidth - 10, 7.5);
+    y += 18;
+
+    const summaryTop = y;
+    const remarkWidth = contentWidth * 0.54;
+    const totalsWidth = contentWidth - remarkWidth;
+    const summaryHeight = 66;
+    cell(margin, summaryTop, remarkWidth, summaryHeight);
+    text("Remarks:", margin + 4, summaryTop + 11, remarkWidth - 8, 7.5, true);
+    text(invoice.remarks, margin + 4, summaryTop + 22, remarkWidth - 8, 7);
+    const totalRows = [
+      ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
+      ["GST (CAD)", currency(invoice.gst), [255, 255, 255] as [number, number, number]],
+      ["Payment / Credit (CAD)", currency(invoice.paymentCredit), [254, 240, 138] as [number, number, number]],
+      ["Balance Due", currency(balanceDue), [132, 204, 22] as [number, number, number]],
+    ] as const;
+    totalRows.forEach(([label, value, fill], index) => {
+      const rowY = summaryTop + index * (summaryHeight / totalRows.length);
+      cell(margin + remarkWidth, rowY, totalsWidth, summaryHeight / totalRows.length, fill);
+      text(label, margin + remarkWidth + 5, rowY + 11, totalsWidth * 0.62, 7.5, true);
+      rightText(value, margin + contentWidth - 5, rowY + 11, 7.5, true);
+    });
+    y += summaryHeight + 10;
+
+    text("Booking Payment Policy & Terms:", margin, y + 8, contentWidth, 7.5, true);
+    y += 18;
+    let termsSize = 7;
+    let termsLines = pdf.splitTextToSize(invoice.terms || "", contentWidth);
+    const availableHeight = pdf.internal.pageSize.getHeight() - margin - y;
+    while (termsLines.length * termsSize * 1.15 > availableHeight && termsSize > 5) {
+      termsSize -= 0.5;
+      termsLines = pdf.splitTextToSize(invoice.terms || "", contentWidth);
+    }
+    text(invoice.terms, margin, y, contentWidth, termsSize);
     return pdf.output("blob");
   };
 
