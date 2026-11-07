@@ -642,7 +642,7 @@ export default function Schedule() {
   };
 
   const handleConfirmExportExcel = async () => {
-    const XLSX = await import("xlsx");
+    const XLSX = await import("xlsx-js-style");
     const headers = [
       "DATE", "INV", "LANG", "FIRST NAME", "LAST NAME", "PAX", "MEMBERS", "GRP", "DNR", "T/D", "AGT", "ARR", "DEP", "ACCOM", "Gears", "Snowshoe",
       "Aurora Viewing", "City Tour", "Cameron Fall Hiking", "Ice Fishing", "Dog Sledging", "Snowmobile", "Ice Lake Tour", "Aurora Village", "PAY", "RES#", "RMK", "STATUS",
@@ -685,9 +685,104 @@ export default function Schedule() {
         tour.is_cancelled ? "CANCELLED" : "Active",
       ];
     });
-    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-    worksheet["!autofilter"] = { ref: worksheet["!ref"] || "A1" };
-    worksheet["!cols"] = headers.map((header) => ({ wch: Math.min(Math.max(header.length + 2, 12), 30) }));
+    const activeCount = rows.filter((row) => row[27] === "Active").length;
+    const cancelledCount = rows.length - activeCount;
+    const worksheet = XLSX.utils.aoa_to_sheet([
+      ["TOUR SCHEDULE"],
+      ["DATE RANGE", searchDateFrom, "TO", searchDateTo],
+      ["TOTAL TOURS", rows.length, "ACTIVE", activeCount, "CANCELLED", cancelledCount],
+      [],
+      headers,
+      ...rows,
+    ]);
+    const lastColumn = XLSX.utils.encode_col(headers.length - 1);
+    worksheet["!merges"] = [XLSX.utils.decode_range(`A1:${lastColumn}1`)];
+    worksheet["!autofilter"] = { ref: `A5:${lastColumn}${rows.length + 5}` };
+    worksheet["!cols"] = [
+      { wch: 13 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 8 },
+      { wch: 28 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 26 },
+      { wch: 26 }, { wch: 24 }, { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 16 },
+      { wch: 24 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 18 },
+      { wch: 12 }, { wch: 16 }, { wch: 32 }, { wch: 14 },
+    ];
+    worksheet["!rows"] = [{ hpt: 34 }, { hpt: 24 }, { hpt: 24 }, { hpt: 8 }, { hpt: 36 }];
+
+    const border = {
+      top: { style: "thin", color: { rgb: "D7E0EA" } },
+      bottom: { style: "thin", color: { rgb: "D7E0EA" } },
+      left: { style: "thin", color: { rgb: "D7E0EA" } },
+      right: { style: "thin", color: { rgb: "D7E0EA" } },
+    };
+    const headerFills = headers.map((_, index) => {
+      if (index === 6) return "FCE4D6";
+      if (index === 13 || index === 14) return "DDEBF7";
+      if (index === 15) return "E2F0D9";
+      if (index === 16 || index === 17) return "D9EAF7";
+      if (index >= 18 && index <= 23) return "E4DFEC";
+      if (index >= 24) return "E7E6E6";
+      return "FFF2CC";
+    });
+
+    for (let column = 0; column < headers.length; column += 1) {
+      const titleCell = XLSX.utils.encode_cell({ r: 0, c: column });
+      const rangeCell = XLSX.utils.encode_cell({ r: 1, c: column });
+      const totalsCell = XLSX.utils.encode_cell({ r: 2, c: column });
+      if (!worksheet[titleCell]) worksheet[titleCell] = { t: "z" };
+      if (worksheet[titleCell]) worksheet[titleCell].s = {
+        fill: { fgColor: { rgb: "17365D" } },
+        font: { name: "Aptos Display", sz: 18, bold: true, color: { rgb: "FFFFFF" } },
+        alignment: { vertical: "center", horizontal: "left" },
+      };
+      if (worksheet[rangeCell]) worksheet[rangeCell].s = {
+        fill: { fgColor: { rgb: "DCE6F1" } },
+        font: { bold: true, color: { rgb: "17365D" } },
+        alignment: { vertical: "center", horizontal: "left" },
+      };
+      if (worksheet[totalsCell]) worksheet[totalsCell].s = {
+        fill: { fgColor: { rgb: "EAF1F8" } },
+        font: { bold: true, color: { rgb: "17365D" } },
+        alignment: { vertical: "center", horizontal: "left" },
+      };
+
+      const headerCell = XLSX.utils.encode_cell({ r: 4, c: column });
+      if (worksheet[headerCell]) worksheet[headerCell].s = {
+        fill: { fgColor: { rgb: headerFills[column] } },
+        font: { name: "Aptos", sz: 10, bold: true, color: { rgb: "24364B" } },
+        alignment: { horizontal: "center", vertical: "center", wrapText: true },
+        border,
+      };
+    }
+
+    for (let rowIndex = 5; rowIndex < rows.length + 5; rowIndex += 1) {
+      const isCancelled = rows[rowIndex - 5][27] === "CANCELLED";
+      const fill = isCancelled ? "FCE4D6" : rowIndex % 2 === 0 ? "F3F7FB" : "FFFFFF";
+      worksheet["!rows"][rowIndex] = { hpt: 28 };
+      for (let column = 0; column < headers.length; column += 1) {
+        const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: column })];
+        if (!cell) continue;
+        cell.s = {
+          fill: { fgColor: { rgb: fill } },
+          font: {
+            name: "Aptos",
+            sz: 10,
+            bold: isCancelled || column === 3 || column === 4 || column === 27,
+            color: { rgb: isCancelled ? "9C0006" : "24364B" },
+          },
+          alignment: {
+            vertical: "center",
+            horizontal: column === 5 ? "center" : "left",
+            wrapText: column === 6 || column === 26,
+          },
+          border,
+        };
+      }
+      const statusCell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: 27 })];
+      if (statusCell && !isCancelled) {
+        statusCell.s.fill = { fgColor: { rgb: "E2F0D9" } };
+        statusCell.s.font.color = { rgb: "375623" };
+      }
+    }
+
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Tour Schedule");
     XLSX.writeFile(workbook, `tour-schedule-${searchDateFrom}-to-${searchDateTo}.xlsx`);
