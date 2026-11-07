@@ -909,6 +909,7 @@ export default function Summary() {
                   if (isAuroraVillage) {
                     tableHeaders = `
                       <tr style="background-color: #f3f4f6; border: 1px solid #ddd;">
+                        <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">No.</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Name</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Language</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Pax</th>
@@ -923,8 +924,12 @@ export default function Summary() {
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Notes</th>
                       </tr>
                     `;
-                    tableRows = activity.guests.map((guest) => `
+                    tableRows = groupGuestsByAccommodation(activity.guests).map(([accommodation, guests]) => {
+                      const participantCount = guests.reduce((sum, guest) => sum + (guest.activityParticipants ?? guest.pax ?? 0), 0);
+                      const accommodationHeader = `<tr class="hotel-group-row"><th colspan="13">${escapeHtml(accommodation)} — ${guests.length} guest${guests.length !== 1 ? "s" : ""} (${participantCount} participants)</th></tr>`;
+                      const guestRows = guests.map((guest, index) => `
                       <tr>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${index + 1}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
@@ -939,9 +944,12 @@ export default function Summary() {
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrival_notes || guest.departure_notes || "-")}</td>
                       </tr>
                     `).join("");
+                      return `${accommodationHeader}${guestRows}`;
+                    }).join("");
                   } else {
                     tableHeaders = `
                       <tr style="background-color: #f3f4f6; border: 1px solid #ddd;">
+                        <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">No.</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Name</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Language</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Pax</th>
@@ -955,11 +963,15 @@ export default function Summary() {
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Notes</th>
                       </tr>
                     `;
-                    tableRows = activity.guests.map((guest) => {
-                      const arrivalInfo = [guest.arrival, guest.arrivalTime].filter(Boolean).join(" ") + (guest.arrivalFlight ? ` | ${guest.arrivalFlight}` : "");
-                      const departureInfo = [guest.departure, guest.departureTime].filter(Boolean).join(" ") + (guest.departureFlight ? ` | ${guest.departureFlight}` : "");
-                      return `
+                    tableRows = groupGuestsByAccommodation(activity.guests).map(([accommodation, guests]) => {
+                      const participantCount = guests.reduce((sum, guest) => sum + (guest.activityParticipants ?? guest.pax ?? 0), 0);
+                      const accommodationHeader = `<tr class="hotel-group-row"><th colspan="12">${escapeHtml(accommodation)} — ${guests.length} guest${guests.length !== 1 ? "s" : ""} (${participantCount} participants)</th></tr>`;
+                      const guestRows = guests.map((guest, index) => {
+                        const arrivalInfo = [guest.arrival, guest.arrivalTime].filter(Boolean).join(" ") + (guest.arrivalFlight ? ` | ${guest.arrivalFlight}` : "");
+                        const departureInfo = [guest.departure, guest.departureTime].filter(Boolean).join(" ") + (guest.departureFlight ? ` | ${guest.departureFlight}` : "");
+                        return `
                         <tr>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${index + 1}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
@@ -973,6 +985,8 @@ export default function Summary() {
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrival_notes || guest.departure_notes || "-")}</td>
                         </tr>
                       `;
+                      }).join("");
+                      return `${accommodationHeader}${guestRows}`;
                     }).join("");
                   }
                   const activityAssignment = tableAssignments.get(`activity-${activity.activityKey}-${filterFromDate}`) || { van: "", employees: [], notes: "", vehicles: [] };
@@ -1018,6 +1032,7 @@ export default function Summary() {
                         .report-table th { padding: 7px 6px !important; border: 1px solid #cbd5e1 !important; background: #e7f2ec !important; color: #164e3b !important; font-size: 8px !important; font-weight: 700 !important; text-align: left; }
                         .departure-table th { background: #f9e9ea !important; color: #782b34 !important; }
                         .activity-table th { background: #e8eef7 !important; color: #1e3a5f !important; }
+                        .activity-table .hotel-group-row th { padding: 7px 8px !important; border: 1px solid #aebfd3 !important; background: #dce8f5 !important; color: #1e3a5f !important; font-size: 9px !important; text-align: left !important; }
                         .report-table td { padding: 6px !important; border: 1px solid #d5dde6 !important; color: #26364a; font-size: 9px !important; vertical-align: top; }
                         .report-table tbody tr:nth-child(even) { background: #f6f8fb; }
                         .assignment-strip { margin: 0 0 9px; padding: 8px 10px; border: 1px solid #d7e2ee; border-radius: 6px; background: #f7f9fc; color: #475569; line-height: 1.5; }
