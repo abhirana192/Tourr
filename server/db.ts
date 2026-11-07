@@ -20,6 +20,7 @@ const tourColumns = [
   "invoice",
   "language",
   "name",
+  "email",
   "pax",
   "group_id",
   "dnr",
@@ -105,6 +106,7 @@ function initializeSchema(database: SqlJsDatabase) {
       invoice TEXT NOT NULL,
       language TEXT,
       name TEXT NOT NULL,
+      email TEXT,
       pax INTEGER,
       group_id TEXT,
       dnr TEXT,
@@ -142,6 +144,7 @@ function initializeSchema(database: SqlJsDatabase) {
   `);
 
   const tourSchemaMigrations = [
+    ["email", "TEXT"],
     ["activity_schedule", "TEXT"],
     ["leader", "TEXT"],
     ["leader_first_name", "TEXT"],
@@ -322,7 +325,7 @@ export async function deleteStaff(id: string) {
 }
 
 function formatTour(row: Record<string, any>): Record<string, any> {
-  return { ...row, is_cancelled: row.is_cancelled === 1 || row.is_cancelled === true };
+  return { ...row, email: row.email || "", is_cancelled: row.is_cancelled === 1 || row.is_cancelled === true };
 }
 
 export async function getAllTours() {

@@ -52,6 +52,7 @@ type Tour = {
   leader?: string;
   leader_first_name?: string;
   leader_last_name?: string;
+  email?: string;
   pax: number;
   start_date: string;
   departure?: string;
@@ -176,6 +177,7 @@ export default function Invoices() {
       tourId: tour.id,
       invoiceNumber: tour.invoice || current.invoiceNumber,
       customerName,
+      customerEmail: tour.email || "",
       description: `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
       periodStart: tour.start_date || "",
       periodEnd: datePart(tour.departure),

@@ -48,9 +48,18 @@ interface Tour {
   leader: string;
   leader_first_name?: string;
   leader_last_name?: string;
+  email: string;
   members?: string;
   is_cancelled?: boolean;
 }
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  "\"": "&quot;",
+  "'": "&#39;",
+})[character] || character);
 
 const getLeaderNameParts = (tour: Tour) => {
   const nameParts = (tour.leader || tour.name || "").trim().split(/\s+/);
@@ -501,6 +510,7 @@ export default function Schedule() {
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.language}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getLeaderNameParts(tour).firstName}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getLeaderNameParts(tour).lastName}</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(tour.email || "-")}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.pax}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${
             tour.members ? JSON.parse(tour.members).join(", ") : "-"
@@ -568,6 +578,7 @@ export default function Schedule() {
                 <th>LANG</th>
                 <th>FIRST NAME</th>
                 <th>LAST NAME</th>
+                <th>EMAIL</th>
                 <th>PAX</th>
                 <th>MEMBERS</th>
                 <th>GRP</th>
@@ -644,7 +655,7 @@ export default function Schedule() {
   const handleConfirmExportExcel = async () => {
     const XLSX = await import("xlsx-js-style");
     const headers = [
-      "DATE", "INV", "LANG", "FIRST NAME", "LAST NAME", "PAX", "MEMBERS", "GRP", "DNR", "T/D", "AGT", "ARR", "DEP", "ACCOM", "Gears", "Snowshoe",
+      "DATE", "INV", "LANG", "FIRST NAME", "LAST NAME", "EMAIL", "PAX", "MEMBERS", "GRP", "DNR", "T/D", "AGT", "ARR", "DEP", "ACCOM", "Gears", "Snowshoe",
       "Aurora Viewing", "City Tour", "Cameron Fall Hiking", "Ice Fishing", "Dog Sledging", "Snowmobile", "Ice Lake Tour", "Aurora Village", "PAY", "RES#", "RMK", "STATUS",
     ];
     const rows = exportPreviewTours.map((tour) => {
@@ -660,6 +671,7 @@ export default function Schedule() {
         tour.language,
         firstName,
         lastName,
+        tour.email || "",
         tour.pax,
         tour.members ? JSON.parse(tour.members).join(", ") : "",
         tour.group_id,
@@ -685,7 +697,7 @@ export default function Schedule() {
         tour.is_cancelled ? "CANCELLED" : "Active",
       ];
     });
-    const activeCount = rows.filter((row) => row[27] === "Active").length;
+    const activeCount = rows.filter((row) => row[28] === "Active").length;
     const cancelledCount = rows.length - activeCount;
     const worksheet = XLSX.utils.aoa_to_sheet([
       ["TOUR SCHEDULE"],
@@ -699,7 +711,7 @@ export default function Schedule() {
     worksheet["!merges"] = [XLSX.utils.decode_range(`A1:${lastColumn}1`)];
     worksheet["!autofilter"] = { ref: `A5:${lastColumn}${rows.length + 5}` };
     worksheet["!cols"] = [
-      { wch: 13 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 8 },
+      { wch: 13 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 28 }, { wch: 8 },
       { wch: 28 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 26 },
       { wch: 26 }, { wch: 24 }, { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 16 },
       { wch: 24 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 18 },
@@ -901,6 +913,7 @@ export default function Schedule() {
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-12 whitespace-nowrap">LANG</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-20 whitespace-nowrap">FIRST NAME</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-20 whitespace-nowrap">LAST NAME</th>
+                    <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-36 whitespace-nowrap">EMAIL</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-8 whitespace-nowrap">PAX</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-orange-100 border-r border-gray-400 min-w-32 whitespace-nowrap">MEMBERS</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-12 whitespace-nowrap">GRP</th>
@@ -938,6 +951,7 @@ export default function Schedule() {
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.language}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 font-semibold min-w-20 whitespace-nowrap">{getLeaderNameParts(tour).firstName || "-"}</td>
                     <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 font-semibold min-w-20 whitespace-nowrap">{getLeaderNameParts(tour).lastName || "-"}</td>
+                    <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-36 whitespace-nowrap">{tour.email || "-"}</td>
                     <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 text-center min-w-8 whitespace-nowrap">{tour.pax}</td>
                     <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-32 whitespace-normal">
                         {tour.members ? (
@@ -1169,6 +1183,7 @@ export default function Schedule() {
                   <th className="border-b px-3 py-2">Invoice</th>
                   <th className="border-b px-3 py-2">First Name</th>
                   <th className="border-b px-3 py-2">Last Name</th>
+                  <th className="border-b px-3 py-2">Email</th>
                   <th className="border-b px-3 py-2">Members</th>
                   <th className="border-b px-3 py-2">Pax</th>
                   <th className="border-b px-3 py-2">Status</th>
@@ -1181,6 +1196,7 @@ export default function Schedule() {
                     <td className="px-3 py-2">{tour.invoice}</td>
                     <td className="px-3 py-2">{getLeaderNameParts(tour).firstName || "-"}</td>
                     <td className="px-3 py-2">{getLeaderNameParts(tour).lastName || "-"}</td>
+                    <td className="px-3 py-2">{tour.email || "-"}</td>
                     <td className="px-3 py-2">{tour.members ? JSON.parse(tour.members).join(", ") : "-"}</td>
                     <td className="px-3 py-2">{tour.pax}</td>
                     <td className="px-3 py-2">{tour.is_cancelled ? "CANCELLED" : "Active"}</td>

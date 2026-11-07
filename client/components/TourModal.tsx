@@ -9,6 +9,7 @@ interface Tour {
   invoice: string;
   language: string;
   name: string;
+  email: string;
   pax: number;
   group_id: string;
   dnr: string;
@@ -76,6 +77,7 @@ export default function TourModal({ isOpen, tour, onClose, onSubmit }: TourModal
     invoice: "",
     language: "",
     name: "",
+    email: "",
     pax: 0,
     group_id: "",
     dnr: "",
@@ -211,7 +213,7 @@ export default function TourModal({ isOpen, tour, onClose, onSubmit }: TourModal
   useEffect(() => {
     if (tour) {
       const { id, ...rest } = tour;
-      setFormData(rest);
+      setFormData({ ...rest, email: rest.email || "" });
       const leaderNameParts = (rest.leader || "").trim().split(/\s+/);
       setLeaderFirstName(rest.leader_first_name || leaderNameParts[0] || "");
       setLeaderLastName(rest.leader_last_name || leaderNameParts.slice(1).join(" "));
@@ -258,8 +260,9 @@ export default function TourModal({ isOpen, tour, onClose, onSubmit }: TourModal
         start_date: "",
         invoice: "",
         language: "",
-        name: "",
-        pax: 0,
+    name: "",
+    email: "",
+    pax: 0,
         group_id: "",
         dnr: "",
         td: "",
@@ -476,6 +479,19 @@ export default function TourModal({ isOpen, tour, onClose, onSubmit }: TourModal
                 placeholder="Enter leader last name"
                 className="border border-gray-300 rounded px-3 py-2 w-full"
                 required
+              />
+            </div>
+
+            {/* EMAIL */}
+            <div className="md:col-span-2 lg:col-span-1">
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Guest Email</label>
+              <Input
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                placeholder="guest@example.com"
+                className="border border-gray-300 rounded px-3 py-2 w-full"
               />
             </div>
 
