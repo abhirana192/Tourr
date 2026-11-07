@@ -268,6 +268,7 @@ export default function Invoices() {
         .invoice-paper { width: min(100%, 960px); margin: 0 auto; padding: 12px 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
         .invoice-field { min-width: 0; width: 100%; border: 1px solid transparent; background: transparent; padding: 1px 3px; color: inherit; font: inherit; outline: none; }
         .invoice-field:hover, .invoice-field:focus { border-color: #aab7c6; background: #f8fafc; }
+        .invoice-print-text { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
         .invoice-cell { border: 1px solid #555; padding: 2px 4px; vertical-align: middle; }
         .invoice-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .invoice-table th { background: #f3f4f6; border: 1px solid #555; padding: 4px; font-size: 10px; text-align: center; }
@@ -284,12 +285,14 @@ export default function Invoices() {
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
           .invoice-item-remove { display: none !important; }
-          textarea.invoice-field { resize: none; overflow: visible; }
+          .invoice-screen-textarea { display: none !important; }
+          .invoice-print-text { display: block !important; }
+          .invoice-description-print { font-size: 8px; line-height: 1.2; }
+          .invoice-terms-print { font-size: 7.5px; line-height: 1.1; }
+          .invoice-remarks-print { font-size: 8px; line-height: 1.2; }
           .invoice-table tr { break-inside: avoid; }
           .invoice-table th { padding: 3px; font-size: 8px; }
           .invoice-cell { padding: 1px 3px; }
-          .invoice-terms { min-height: 0 !important; height: 92px !important; font-size: 7.5px !important; line-height: 1.1 !important; }
-          .invoice-remarks { height: 36px !important; }
         }
       `}</style>
 
@@ -378,7 +381,7 @@ export default function Invoices() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={2} className="invoice-cell h-[56px] align-top"><textarea value={invoice.description} onChange={(event) => updateInvoice("description", event.target.value)} className="invoice-field h-full resize-y align-top" placeholder="Tour description, package, guest count, and inclusions" /></td>
+                <td colSpan={2} className="invoice-cell h-[56px] align-top"><textarea value={invoice.description} onChange={(event) => updateInvoice("description", event.target.value)} className="invoice-field invoice-screen-textarea h-full resize-y align-top" placeholder="Tour description, package, guest count, and inclusions" /><div className="invoice-print-text invoice-description-print">{invoice.description}</div></td>
                 <td className="invoice-cell text-center"><input type="date" value={invoice.periodStart} onChange={(event) => updateInvoice("periodStart", event.target.value)} className="invoice-field text-center text-[11px]" /></td>
                 <td className="invoice-cell text-center"><input type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} className="invoice-field text-center text-[11px]" /></td>
               </tr>
@@ -408,7 +411,7 @@ export default function Invoices() {
 
           <div className="mt-0 grid grid-cols-[1.35fr_1fr]">
             <label className="border border-slate-600 p-1 text-[9px] font-bold">Remarks:
-              <textarea value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} className="invoice-field invoice-remarks mt-1 h-[42px] resize-y align-top font-normal" />
+              <textarea value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} className="invoice-field invoice-screen-textarea invoice-remarks mt-1 h-[42px] resize-y align-top font-normal" /><div className="invoice-print-text invoice-remarks-print mt-1">{invoice.remarks}</div>
             </label>
             <table className="invoice-table">
               <tbody>
@@ -421,7 +424,7 @@ export default function Invoices() {
           </div>
 
           <label className="mt-1 block text-[8px] leading-[1.15] text-slate-700">Booking Payment Policy & Terms:
-            <textarea value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} className="invoice-field invoice-terms mt-1 h-[92px] min-h-[92px] resize-y whitespace-pre-wrap text-[8px] leading-[1.15]" />
+            <textarea value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} className="invoice-field invoice-screen-textarea invoice-terms mt-1 h-[92px] min-h-[92px] resize-y whitespace-pre-wrap text-[8px] leading-[1.15]" /><div className="invoice-print-text invoice-terms-print mt-1">{invoice.terms}</div>
           </label>
         </article>
       )}
