@@ -275,7 +275,7 @@ export default function Invoices() {
     const { default: html2canvas } = await import("html2canvas");
     const canvas = await html2canvas(paper, {
       backgroundColor: "#ffffff",
-      scale: 2,
+      scale: 1.5,
       useCORS: true,
       windowWidth: 1000,
       onclone: (clonedDocument) => {
@@ -311,7 +311,7 @@ export default function Invoices() {
     const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
     const width = canvas.width * ratio;
     const height = canvas.height * ratio;
-    pdf.addImage(canvas.toDataURL("image/png"), "PNG", (pdf.internal.pageSize.getWidth() - width) / 2, margin, width, height);
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.86), "JPEG", (pdf.internal.pageSize.getWidth() - width) / 2, margin, width, height, undefined, "FAST");
     return pdf.output("blob");
   };
 
