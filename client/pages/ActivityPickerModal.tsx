@@ -11,7 +11,8 @@ interface ActivityPickerModalProps {
   onOpenChange: (open: boolean) => void;
   activities: { [key: string]: Activity };
   availableActivityKeys: string[];
-  onSelectActivity: (activityKey: string, timing: string) => void;
+  maxParticipants: number;
+  onSelectActivity: (activityKey: string, timing: string, participants: number) => void;
 }
 
 export function ActivityPickerModal({
@@ -19,9 +20,11 @@ export function ActivityPickerModal({
   onOpenChange,
   activities,
   availableActivityKeys,
+  maxParticipants,
   onSelectActivity,
 }: ActivityPickerModalProps) {
   const [timings, setTimings] = useState<Record<string, string>>({});
+  const [participantCounts, setParticipantCounts] = useState<Record<string, number>>({});
   const availableKeysSignature = availableActivityKeys.join(",");
 
   useEffect(() => {
@@ -31,8 +34,9 @@ export function ActivityPickerModal({
           availableActivityKeys.map((key) => [key, activities[key]?.timings[0] || ""]),
         ),
       );
+      setParticipantCounts(Object.fromEntries(availableActivityKeys.map((key) => [key, maxParticipants])));
     }
-  }, [open, availableKeysSignature]);
+  }, [open, availableKeysSignature, maxParticipants]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -46,6 +50,7 @@ export function ActivityPickerModal({
             if (!activityData) return null;
 
             const timing = timings[activityKey] || "";
+            const participants = participantCounts[activityKey] ?? maxParticipants;
 
             return (
               <div
@@ -70,11 +75,25 @@ export function ActivityPickerModal({
                     className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
                   />
                 </label>
+                <label className="block text-xs font-medium text-gray-700 mt-3">
+                  Participants (max {maxParticipants})
+                  <input
+                    type="number"
+                    min={1}
+                    max={maxParticipants}
+                    value={participants}
+                    onChange={(event) => {
+                      const value = Math.min(maxParticipants, Math.max(1, Number(event.target.value) || 1));
+                      setParticipantCounts((current) => ({ ...current, [activityKey]: value }));
+                    }}
+                    className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                  />
+                </label>
                 <button
                   type="button"
                   disabled={!timing.trim()}
                   onClick={() => {
-                    onSelectActivity(activityKey, timing.trim());
+                    onSelectActivity(activityKey, timing.trim(), participants);
                     onOpenChange(false);
                   }}
                   className="mt-3 w-full rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"

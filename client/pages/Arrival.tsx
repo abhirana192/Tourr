@@ -44,6 +44,7 @@ interface Tour {
 interface Activity {
   name: string;
   timings: string[];
+  participants?: number;
   notes?: string;
 }
 
@@ -188,6 +189,11 @@ export default function Arrival() {
   const [isEditingGroupInfo, setIsEditingGroupInfo] = useState(false);
   const [editingLeader, setEditingLeader] = useState("");
   const [editingMembers, setEditingMembers] = useState("");
+
+  const getActivityParticipantCount = (activity: Activity) => {
+    const maxParticipants = Math.max(1, selectedTour?.pax ?? 1);
+    return Math.min(Math.max(1, activity.participants ?? maxParticipants), maxParticipants);
+  };
 
   // Subscribe to real-time changes
   useRealtimeSync({
@@ -583,13 +589,34 @@ export default function Arrival() {
     });
   };
 
+  const handleActivityParticipantsChange = (dayIndex: number, activityIndex: number, participants: number, column: "planned" | "arrival" | "hotel" = "planned") => {
+    if (!selectedTour) return;
+
+    const maxParticipants = Math.max(1, selectedTour.pax);
+    const participantCount = Math.min(Math.max(1, Math.floor(participants) || 1), maxParticipants);
+
+    setSchedules((prev) => {
+      const tourSchedule = { ...prev[selectedTour.id] };
+      const dayData = tourSchedule[dayIndex] || { plannedActivities: [], arrivalActivities: [], hotelActivities: [], note: "" };
+      const columnKey = column === "planned" ? "plannedActivities" : column === "arrival" ? "arrivalActivities" : "hotelActivities";
+      const dayActivities = [...(dayData[columnKey] || [])];
+
+      if (dayActivities[activityIndex]) {
+        dayActivities[activityIndex] = { ...dayActivities[activityIndex], participants: participantCount };
+      }
+
+      tourSchedule[dayIndex] = { ...dayData, [columnKey]: dayActivities };
+      return { ...prev, [selectedTour.id]: tourSchedule };
+    });
+  };
+
   const handleAddActivity = (dayIndex: number, column: "planned" | "arrival" | "hotel" = "planned") => {
     setSelectedDayForActivity(dayIndex);
     setSelectedColumnForActivity(column);
     setActivityPickerOpen(true);
   };
 
-  const handleSelectActivity = (activityKey: string, customTiming: string) => {
+  const handleSelectActivity = (activityKey: string, customTiming: string, participants: number) => {
     if (!selectedTour || selectedDayForActivity === null || !selectedColumnForActivity) {
       return;
     }
@@ -602,6 +629,7 @@ export default function Arrival() {
     const newActivity: Activity = {
       name: activityData.name,
       timings: [customTiming],
+      participants: Math.min(Math.max(1, Math.floor(participants) || 1), Math.max(1, selectedTour.pax)),
     };
 
     setSchedules((prev) => {
@@ -1411,6 +1439,7 @@ export default function Arrival() {
         .map((activity) => [
           activity.name,
           activity.timings.filter(Boolean).join(", "),
+          `Participants: ${getActivityParticipantCount(activity)} / ${selectedTour.pax}`,
           activity.notes ? `Note: ${activity.notes}` : "",
         ].filter(Boolean).join(" — "))
         .join("\n");
@@ -1676,6 +1705,21 @@ export default function Arrival() {
                                 <div className="flex-1">
                                   <div className="font-semibold text-gray-900">{activity.name}</div>
                                   <div className="text-xs text-gray-600">{activity.timings[0]}</div>
+                                  {isEditMode ? (
+                                    <label className="mt-2 block text-xs text-gray-600">
+                                      Participants (max {selectedTour?.pax ?? 1})
+                                      <input
+                                        type="number"
+                                        min={1}
+                                        max={Math.max(1, selectedTour?.pax ?? 1)}
+                                        value={getActivityParticipantCount(activity)}
+                                        onChange={(e) => handleActivityParticipantsChange(idx, actIdx, Number(e.target.value), "arrival")}
+                                        className="mt-1 w-20 rounded border border-gray-300 bg-white px-2 py-1 text-sm"
+                                      />
+                                    </label>
+                                  ) : (
+                                    <div className="mt-1 text-xs text-gray-600">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
+                                  )}
                                   {isEditMode && (
                                     <input
                                       type="text"
@@ -1720,6 +1764,21 @@ export default function Arrival() {
                                 <div className="flex-1">
                                   <div className="font-semibold text-gray-900">{activity.name}</div>
                                   <div className="text-xs text-gray-600">{activity.timings[0]}</div>
+                                  {isEditMode ? (
+                                    <label className="mt-2 block text-xs text-gray-600">
+                                      Participants (max {selectedTour?.pax ?? 1})
+                                      <input
+                                        type="number"
+                                        min={1}
+                                        max={Math.max(1, selectedTour?.pax ?? 1)}
+                                        value={getActivityParticipantCount(activity)}
+                                        onChange={(e) => handleActivityParticipantsChange(idx, actIdx, Number(e.target.value), "planned")}
+                                        className="mt-1 w-20 rounded border border-gray-300 bg-white px-2 py-1 text-sm"
+                                      />
+                                    </label>
+                                  ) : (
+                                    <div className="mt-1 text-xs text-gray-600">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
+                                  )}
                                   {isEditMode && (
                                     <input
                                       type="text"
@@ -1774,6 +1833,21 @@ export default function Arrival() {
                                   <div className="flex-1">
                                     <div className="font-semibold text-gray-900">{activity.name}</div>
                                     <div className="text-xs text-gray-600">{activity.timings[0]}</div>
+                                    {isEditMode ? (
+                                      <label className="mt-2 block text-xs text-gray-600">
+                                        Participants (max {selectedTour?.pax ?? 1})
+                                        <input
+                                          type="number"
+                                          min={1}
+                                          max={Math.max(1, selectedTour?.pax ?? 1)}
+                                          value={getActivityParticipantCount(activity)}
+                                          onChange={(e) => handleActivityParticipantsChange(idx, actIdx, Number(e.target.value), "hotel")}
+                                          className="mt-1 w-20 rounded border border-gray-300 bg-white px-2 py-1 text-sm"
+                                        />
+                                      </label>
+                                    ) : (
+                                      <div className="mt-1 text-xs text-gray-600">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
+                                    )}
                                     {isEditMode && (
                                       <input
                                         type="text"
@@ -1864,6 +1938,7 @@ export default function Arrival() {
           onOpenChange={setActivityPickerOpen}
           activities={ACTIVITY_TIMINGS}
           availableActivityKeys={selectedTour ? getAvailableActivities(selectedTour) : []}
+          maxParticipants={Math.max(1, selectedTour?.pax ?? 1)}
           onSelectActivity={handleSelectActivity}
         />
 
