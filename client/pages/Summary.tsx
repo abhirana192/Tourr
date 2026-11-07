@@ -872,29 +872,29 @@ export default function Summary() {
 
                 const arrivalsTableRows = arrivals.map((guest) => `
                   <tr>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.guestName}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.language}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.tourDuration || "-"}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.accommodation}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.agent}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.arrivalTime || "-"}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.arrivalFlight || "-"}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.arrival_notes || "-"}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.tourDuration || "-")}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.accommodation)}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.agent)}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrivalTime || "-")}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrivalFlight || "-")}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrival_notes || "-")}</td>
                   </tr>
                 `).join("");
 
                 const departuresTableRows = departures.map((guest) => `
                   <tr>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.guestName}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.language}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.tourDuration || "-"}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.accommodation}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.agent}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.departureTime || "-"}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.departureFlight || "-"}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.departure_notes || "-"}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.tourDuration || "-")}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.accommodation)}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.agent)}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureTime || "-")}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureFlight || "-")}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departure_notes || "-")}</td>
                   </tr>
                 `).join("");
 
@@ -925,18 +925,18 @@ export default function Summary() {
                     `;
                     tableRows = activity.guests.map((guest) => `
                       <tr>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.guestName}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.language}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.activityParticipants ?? guest.pax}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.tourDuration || "-"}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.accommodation}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.agent}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.arrivalTime || "-"}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.arrivalFlight || "-"}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.departureTime || "-"}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.departureFlight || "-"}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.arrival_notes || guest.departure_notes || "-"}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.tourDuration || "-")}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.accommodation)}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.agent)}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrivalTime || "-")}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrivalFlight || "-")}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureTime || "-")}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureFlight || "-")}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrival_notes || guest.departure_notes || "-")}</td>
                       </tr>
                     `).join("");
                   } else {
@@ -960,17 +960,17 @@ export default function Summary() {
                       const departureInfo = [guest.departure, guest.departureTime].filter(Boolean).join(" ") + (guest.departureFlight ? ` | ${guest.departureFlight}` : "");
                       return `
                         <tr>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.guestName}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.language}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.activityParticipants ?? guest.pax}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.tourName}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.invoiceNumber}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.agent}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.accommodation}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${arrivalInfo}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${departureInfo}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.arrival_notes || guest.departure_notes || "-"}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.tourName)}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.invoiceNumber)}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.agent)}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.accommodation)}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(arrivalInfo)}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(departureInfo)}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrival_notes || guest.departure_notes || "-")}</td>
                         </tr>
                       `;
                     }).join("");
@@ -980,13 +980,13 @@ export default function Summary() {
                     .map((vehicle, index) => `${escapeHtml(vehicle.van || `Van ${index + 1}`)}: ${escapeHtml(vehicle.employees.join(", ") || "-")}`)
                     .join("<br/>") || "-";
                   activitiesSections += `
-                    <div style="margin-top: 30px; page-break-inside: avoid;">
-                      <h3 style="font-size: 14px; font-weight: bold; color: #1e40af; margin-bottom: 12px; border-bottom: 2px solid #1e40af; padding-bottom: 8px;">${activity.activityName} (${activity.guests.length} guest${activity.guests.length !== 1 ? 's' : ''} scheduled, ${activityParticipantCount} participants)</h3>
-                      <div style="margin-bottom: 12px; font-size: 11px; color: #666;">
-                        <div><strong>Vans and staff:</strong><br/>${activityVehicleSummary}</div>
-                        ${activityAssignment.notes ? `<div><strong>Notes:</strong> ${activityAssignment.notes}</div>` : ""}
+                    <div class="activity-block">
+                      <h3 class="activity-title">${escapeHtml(activity.activityName)} (${activity.guests.length} guest${activity.guests.length !== 1 ? 's' : ''} scheduled, ${activityParticipantCount} participants)</h3>
+                      <div class="assignment-strip">
+                        <div><strong>Vans and staff</strong><br/>${activityVehicleSummary}</div>
+                        ${activityAssignment.notes ? `<div><strong>Notes:</strong> ${escapeHtml(activityAssignment.notes)}</div>` : ""}
                       </div>
-                      <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 11px;">
+                      <table class="report-table activity-table">
                         <thead>${tableHeaders}</thead>
                         <tbody>${tableRows}</tbody>
                       </table>
@@ -999,42 +999,69 @@ export default function Summary() {
                     <head>
                       <title>Summary Report</title>
                       <style>
-                        @page { size: portrait; margin: 10mm; }
-                        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 20px; background: white; color: #333; }
-                        h1 { font-size: 24px; margin-bottom: 8px; color: #1e40af; text-align: center; font-weight: bold; }
-                        .date-range { color: #666; font-size: 12px; margin-bottom: 20px; text-align: center; font-style: italic; }
-                        h2 { font-size: 16px; font-weight: bold; color: #047857; margin-top: 30px; margin-bottom: 15px; border-bottom: 2px solid #047857; padding-bottom: 8px; }
-                        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 11px; }
-                        th { background: #f3f4f6; color: #1f2937; font-weight: bold; padding: 8px; text-align: left; border: 1px solid #ddd; }
-                        td { border: 1px solid #ddd; padding: 8px; }
-                        tr:nth-child(even) { background-color: #f9fafb; }
-                        @media print { body { margin: 0; padding: 10mm; } h2 { page-break-after: avoid; } table { page-break-inside: avoid; } }
+                        @page { size: landscape; margin: 12mm 10mm; }
+                        * { box-sizing: border-box; }
+                        body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #1e293b; background: #fff; font-size: 10px; }
+                        .report-header { padding: 22px 26px; background: #142c4c; color: #fff; border-radius: 10px; margin-bottom: 16px; }
+                        .eyebrow { margin: 0 0 5px; color: #9fc5ef; font-size: 9px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+                        h1 { margin: 0; color: #fff; font-size: 24px; font-weight: 700; letter-spacing: .2px; }
+                        .date-range { margin: 7px 0 0; color: #d8e5f3; font-size: 11px; }
+                        .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 22px; }
+                        .metric { padding: 12px 15px; border: 1px solid #d8e2ed; border-radius: 8px; background: #f7f9fc; }
+                        .metric-label { display: block; margin-bottom: 4px; color: #64748b; font-size: 9px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+                        .metric-value { color: #17365d; font-size: 19px; font-weight: 700; }
+                        h2 { margin: 24px 0 10px; padding: 8px 11px; border-left: 4px solid #047857; background: #edf7f2; color: #075c46; font-size: 14px; page-break-after: avoid; }
+                        h2.arrival-heading { border-color: #27805d; background: #edf7f2; color: #075c46; }
+                        h2.departure-heading { border-color: #c2414c; background: #fff1f1; color: #9f2734; }
+                        h2.activity-heading { border-color: #315c91; background: #eef4fb; color: #214a79; }
+                        table { width: 100%; border-collapse: collapse; margin: 8px 0 18px; font-size: 9px; }
+                        .report-table th { padding: 7px 6px !important; border: 1px solid #cbd5e1 !important; background: #e7f2ec !important; color: #164e3b !important; font-size: 8px !important; font-weight: 700 !important; text-align: left; }
+                        .departure-table th { background: #f9e9ea !important; color: #782b34 !important; }
+                        .activity-table th { background: #e8eef7 !important; color: #1e3a5f !important; }
+                        .report-table td { padding: 6px !important; border: 1px solid #d5dde6 !important; color: #26364a; font-size: 9px !important; vertical-align: top; }
+                        .report-table tbody tr:nth-child(even) { background: #f6f8fb; }
+                        .assignment-strip { margin: 0 0 9px; padding: 8px 10px; border: 1px solid #d7e2ee; border-radius: 6px; background: #f7f9fc; color: #475569; line-height: 1.5; }
+                        .activity-block { margin: 16px 0 20px; page-break-inside: auto; }
+                        .activity-title { margin: 0 0 8px; padding: 8px 10px; border-bottom: 2px solid #315c91; background: #f1f5fa; color: #214a79; font-size: 12px; page-break-after: avoid; }
+                        .empty-state { padding: 12px; border: 1px dashed #cbd5e1; border-radius: 6px; color: #64748b; font-style: italic; }
+                        thead { display: table-header-group; }
+                        tr { page-break-inside: avoid; }
+                        @media print {
+                          body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+                          .report-header { border-radius: 0; }
+                          h2 { margin-top: 16px; }
+                          .activity-block, .report-table { break-inside: auto; }
+                        }
                       </style>
                     </head>
                     <body>
-                      <h1>Summary Report</h1>
-                      <p class="date-range">Period: ${filterFromDate} to ${filterToDate}</p>
-                      ${(() => { const arrivalPaxCount = arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0); return `<h2>Arrivals (${arrivalPaxCount} guest${arrivalPaxCount !== 1 ? 's' : ''})</h2>`; })()}
+                      <header class="report-header">
+                        <p class="eyebrow">Tour operations</p>
+                        <h1>Summary Report</h1>
+                        <p class="date-range">Reporting period: ${escapeHtml(filterFromDate)} – ${escapeHtml(filterToDate)}</p>
+                      </header>
+                      <div class="summary-grid">
+                        <div class="metric"><span class="metric-label">Arrival passengers</span><span class="metric-value">${arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0)}</span></div>
+                        <div class="metric"><span class="metric-label">Departure passengers</span><span class="metric-value">${departures.reduce((sum, guest) => sum + (guest.pax || 0), 0)}</span></div>
+                        <div class="metric"><span class="metric-label">Activity participants</span><span class="metric-value">${filteredActivities.reduce((sum, activity) => sum + activity.guests.reduce((total, guest) => total + (guest.activityParticipants ?? guest.pax ?? 0), 0), 0)}</span></div>
+                      </div>
+                      ${(() => { const arrivalPaxCount = arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0); return `<h2 class="arrival-heading">Arrivals · ${arrivalPaxCount} passengers</h2>`; })()}
                       ${(() => {
                         const arrivalAssignment = tableAssignments.get(arrivalAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
-                        return arrivals.length === 0 ? '<p style="color: #999; font-style: italic;">No arrivals in this period</p>' : `
-                          <div style="margin-bottom: 12px; font-size: 11px; color: #666;">
-                            <div><strong>Vans and staff:</strong><br/>${getVehicleAssignmentHtml(arrivalAssignment)}</div>
-                          </div>
-                          <table><thead><tr style="background-color: #f3f4f6; border: 1px solid #ddd;"><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Name</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Language</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Pax</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">T/D</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Hotel</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Agent</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Arrival Time</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Arrival Flight</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Notes</th></tr></thead><tbody>${arrivalsTableRows}</tbody></table>
+                        return arrivals.length === 0 ? '<p class="empty-state">No arrivals in this period</p>' : `
+                          <div class="assignment-strip"><strong>Vans and staff</strong><br/>${getVehicleAssignmentHtml(arrivalAssignment)}</div>
+                          <table class="report-table arrival-table"><thead><tr><th>Name</th><th>Language</th><th>Pax</th><th>T/D</th><th>Hotel</th><th>Agent</th><th>Arrival Time</th><th>Arrival Flight</th><th>Notes</th></tr></thead><tbody>${arrivalsTableRows}</tbody></table>
                         `;
                       })()}
-                      ${(() => { const departurePaxCount = departures.reduce((sum, guest) => sum + (guest.pax || 0), 0); return `<h2>Departures (${departurePaxCount} guest${departurePaxCount !== 1 ? 's' : ''})</h2>`; })()}
+                      ${(() => { const departurePaxCount = departures.reduce((sum, guest) => sum + (guest.pax || 0), 0); return `<h2 class="departure-heading">Departures · ${departurePaxCount} passengers</h2>`; })()}
                       ${(() => {
                         const departureAssignment = tableAssignments.get(departureAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
-                        return departures.length === 0 ? '<p style="color: #999; font-style: italic;">No departures in this period</p>' : `
-                          <div style="margin-bottom: 12px; font-size: 11px; color: #666;">
-                            <div><strong>Vans and staff:</strong><br/>${getVehicleAssignmentHtml(departureAssignment)}</div>
-                          </div>
-                          <table><thead><tr style="background-color: #f3f4f6; border: 1px solid #ddd;"><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Name</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Language</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Pax</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">T/D</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Hotel</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Agent</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Departure Time</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Departure Flight</th><th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Notes</th></tr></thead><tbody>${departuresTableRows}</tbody></table>
+                        return departures.length === 0 ? '<p class="empty-state">No departures in this period</p>' : `
+                          <div class="assignment-strip"><strong>Vans and staff</strong><br/>${getVehicleAssignmentHtml(departureAssignment)}</div>
+                          <table class="report-table departure-table"><thead><tr><th>Name</th><th>Language</th><th>Pax</th><th>T/D</th><th>Hotel</th><th>Agent</th><th>Departure Time</th><th>Departure Flight</th><th>Notes</th></tr></thead><tbody>${departuresTableRows}</tbody></table>
                         `;
                       })()}
-                      <div style="margin-top: 40px;"><h2 style="margin-top: 0;">Activities by Type</h2>${filteredActivities.every((a) => a.guests.length === 0) ? '<p style="color: #999; font-style: italic;">No activities scheduled in this period</p>' : activitiesSections}</div>
+                      <div><h2 class="activity-heading">Activities by Type</h2>${filteredActivities.every((a) => a.guests.length === 0) ? '<p class="empty-state">No activities scheduled in this period</p>' : activitiesSections}</div>
                     </body>
                   </html>
                 `;
