@@ -5,56 +5,37 @@ import fs from "fs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+export async function startServer(port = Number(process.env.PORT ?? 3000), host = process.env.HOST ?? "0.0.0.0") {
+  await initializeServer();
+  const { httpServer } = createServer();
+  const spaPath = path.join(__dirname, "../spa");
+  if (!fs.existsSync(spaPath)) throw new Error(`SPA directory not found: ${spaPath}`);
+
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once("error", reject);
+    httpServer.listen(port, host, () => {
+      httpServer.off("error", reject);
+      resolve();
+    });
+  });
+
+  const address = httpServer.address();
+  if (!address || typeof address === "string") throw new Error("Could not determine the local server port");
+  console.log(`[Startup] Local server listening at http://${host}:${address.port}`);
+  return { httpServer, port: address.port };
+}
+
 async function start() {
   try {
-    // Initialize database first
-    await initializeServer();
-
-    // Then create and start the server
-    const { app, httpServer } = createServer();
-    const port = process.env.PORT || 3000;
-
-    // Check if spa files exist
-    const spaPath = path.join(__dirname, "../spa");
-    console.log(`[Startup] Checking for SPA files at: ${spaPath}`);
-    if (fs.existsSync(spaPath)) {
-      console.log(`[Startup] ✓ SPA directory found`);
-      const indexPath = path.join(spaPath, "index.html");
-      if (fs.existsSync(indexPath)) {
-        console.log(`[Startup] ✓ index.html found`);
-      } else {
-        console.warn(`[Startup] ⚠ index.html NOT found at ${indexPath}`);
-      }
-    } else {
-      console.warn(`[Startup] ⚠ SPA directory NOT found at ${spaPath}`);
-      console.log(`[Startup] Working directory: ${process.cwd()}`);
-      console.log(`[Startup] __dirname: ${__dirname}`);
-    }
-
-    httpServer.listen(port, () => {
-      console.log(`🚀 Fusion Starter server running on port ${port}`);
-      console.log(`📱 Frontend: http://localhost:${port}`);
-      console.log(`🔧 API: http://localhost:${port}/api`);
-    });
+    await startServer();
   } catch (error) {
     console.error("[Startup] Failed to start server:", error);
     process.exit(1);
   }
 }
 
-// Graceful shutdown
-process.on("SIGTERM", () => {
-  console.log("🛑 Received SIGTERM, shutting down gracefully");
-  process.exit(0);
-});
-
-process.on("SIGINT", () => {
-  console.log("🛑 Received SIGINT, shutting down gracefully");
-  process.exit(0);
-});
-
-// Start the server
-start().catch((error) => {
-  console.error("[Startup] Fatal error:", error);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.on("SIGTERM", () => process.exit(0));
+  process.on("SIGINT", () => process.exit(0));
+  start();
+}
