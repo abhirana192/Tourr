@@ -213,7 +213,7 @@ export default function Invoices() {
 
   const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "") => {
     setSelectedSavedId("");
-    setSelectedGuestId(tour.id);
+    setSelectedGuestId("");
     setInvoiceSaved(false);
     setInvoice((current) => ({
       ...current,
