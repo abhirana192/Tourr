@@ -213,7 +213,7 @@ export default function Invoices() {
 
   const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "") => {
     setSelectedSavedId("");
-    setSelectedGuestId("");
+    setSelectedGuestId(tour.id);
     setInvoiceSaved(false);
     setInvoice((current) => ({
       ...current,
@@ -285,7 +285,7 @@ export default function Invoices() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save invoice");
       setInvoice(result);
-      setSelectedGuestId(result.tourId);
+      setSelectedGuestId("");
       setSelectedSavedId(result.id);
       setInvoiceSaved(true);
       if (result.tourId) {
