@@ -128,7 +128,7 @@
       "output": "release"
     },
     "win": {
-      "compression": "normal",
+      "compression": "store",
       "target": [
         "nsis",
         "portable"
