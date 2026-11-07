@@ -621,17 +621,16 @@ export default function Invoices() {
               <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} className="pl-9" placeholder="Search guest, email, invoice, or tour" aria-label="Search scheduled guests" />
             </div>
             <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Search by guest name, email, invoice number, or tour.</p> : matchingTours.length ? matchingTours.map((tour) => {
-                const assigned = invoice.tourId === tour.id;
-                return <div key={tour.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${assigned ? "border-blue-300 bg-blue-50" : "border-slate-200"}`}>
+              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Search by guest name, email, invoice number, or tour.</p> : matchingTours.length ? matchingTours.map((tour) => (
+                <div key={tour.id} className="flex items-center justify-between gap-3 rounded-md border border-slate-200 p-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</p>
                     <p className="truncate text-xs text-slate-600">{tour.invoice || "No invoice #"} · {tour.name || "Tour"}</p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><CalendarDays className="h-3 w-3" />{tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</p>
                   </div>
-                  <Button size="sm" variant={assigned ? "secondary" : "outline"} onClick={() => handleTourSelect(tour.id)} title={assigned ? "Guest selected; invoice must still be saved" : undefined}>{assigned ? "Selected" : "Select guest"}</Button>
-                </div>;
-              }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
+                  <Button size="sm" variant="outline" onClick={() => handleTourSelect(tour.id)}>Assign</Button>
+                </div>
+              )) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
             </div>
           </section>
 
