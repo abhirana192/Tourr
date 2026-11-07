@@ -317,8 +317,8 @@ export async function sendNotificationEmail(
 export async function sendInvoiceEmail(
   recipients: string[],
   subject: string,
-  html: string,
-  text: string,
+  pdf: Buffer,
+  filename: string,
   replyToEmail: string,
   senderName: string,
 ): Promise<void> {
@@ -341,8 +341,8 @@ export async function sendInvoiceEmail(
     bcc: recipients,
     replyTo: replyToEmail,
     subject,
-    html,
-    text,
+    text: "Please find your invoice attached as a PDF.",
+    attachments: [{ filename, content: pdf, contentType: "application/pdf" }],
   });
 }
 

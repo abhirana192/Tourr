@@ -269,6 +269,84 @@ export default function Invoices() {
     window.setTimeout(() => { document.title = originalTitle; }, 1000);
   };
 
+  const createInvoicePdf = async () => {
+    const paper = document.getElementById("invoice-paper");
+    if (!paper) throw new Error("Invoice is not ready to export");
+    const { default: html2canvas } = await import("html2canvas");
+    const canvas = await html2canvas(paper, {
+      backgroundColor: "#ffffff",
+      scale: 2,
+      useCORS: true,
+      windowWidth: 1000,
+      onclone: (clonedDocument) => {
+        const clonedPaper = clonedDocument.getElementById("invoice-paper");
+        if (!clonedPaper) return;
+        clonedPaper.style.width = "960px";
+        clonedPaper.style.padding = "12px 20px";
+        clonedPaper.style.boxShadow = "none";
+        clonedPaper.querySelectorAll<HTMLElement>(".invoice-screen-textarea").forEach((element) => {
+          element.style.display = "none";
+        });
+        clonedPaper.querySelectorAll<HTMLElement>(".invoice-print-text").forEach((element) => {
+          element.style.display = "block";
+          element.style.whiteSpace = "pre-wrap";
+        });
+        clonedPaper.querySelectorAll<HTMLElement>(".invoice-item-remove, .no-print").forEach((element) => {
+          element.style.display = "none";
+        });
+        clonedPaper.querySelectorAll<HTMLElement>(".invoice-field").forEach((element) => {
+          element.style.borderColor = "transparent";
+          element.style.background = "transparent";
+          element.style.paddingLeft = "0";
+          element.style.paddingRight = "0";
+        });
+      },
+    });
+
+    const imageBlob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not encode invoice image")), "image/jpeg", 0.92));
+    const imageBytes = new Uint8Array(await imageBlob.arrayBuffer());
+    const pageWidth = 612;
+    const pageHeight = 792;
+    const margin = 14;
+    const ratio = Math.min((pageWidth - margin * 2) / canvas.width, (pageHeight - margin * 2) / canvas.height);
+    const width = canvas.width * ratio;
+    const height = canvas.height * ratio;
+    const x = (pageWidth - width) / 2;
+    const y = margin;
+    const encoder = new TextEncoder();
+    const imageHeader = encoder.encode(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imageBytes.length} >>\nstream\n`);
+    const imageFooter = encoder.encode("\nendstream");
+    const imageObject = new Uint8Array(imageHeader.length + imageBytes.length + imageFooter.length);
+    imageObject.set(imageHeader);
+    imageObject.set(imageBytes, imageHeader.length);
+    imageObject.set(imageFooter, imageHeader.length + imageBytes.length);
+    const content = `q ${width} 0 0 ${height} ${x} ${pageHeight - y - height} cm /Im0 Do Q`;
+    const objects: (string | Uint8Array)[] = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
+      imageObject,
+      `<< /Length ${encoder.encode(content).length} >>\nstream\n${content}\nendstream`,
+    ];
+    const chunks: Uint8Array[] = [encoder.encode("%PDF-1.4\n")];
+    const offsets = [0];
+    let length = chunks[0].length;
+    objects.forEach((content, index) => {
+      offsets.push(length);
+      const header = encoder.encode(`${index + 1} 0 obj\n`);
+      const body = typeof content === "string" ? encoder.encode(content) : content;
+      const footer = encoder.encode("\nendobj\n");
+      chunks.push(header, body, footer);
+      length += header.length + body.length + footer.length;
+    });
+    const xrefOffset = length;
+    let xref = `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
+    offsets.slice(1).forEach((offset) => { xref += `${String(offset).padStart(10, "0")} 00000 n \n`; });
+    xref += `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+    chunks.push(encoder.encode(xref));
+    return new Blob(chunks as BlobPart[], { type: "application/pdf" });
+  };
+
   const openEmailDialog = () => {
     setRecipientInput(invoice.customerEmail);
     setSelectedStaff([]);
@@ -289,10 +367,20 @@ export default function Invoices() {
     try {
       const saved = await saveInvoice();
       if (!saved) return;
+      const pdfBlob = await createInvoicePdf();
+      if (pdfBlob.size > 6 * 1024 * 1024) throw new Error("Invoice PDF exceeds the 6 MB email attachment limit");
+      const pdfDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = () => reject(reader.error || new Error("Could not encode invoice PDF"));
+        reader.readAsDataURL(pdfBlob);
+      });
+      const safeName = saved.customerName.trim().replace(/[^a-z0-9-_ ]/gi, "").replace(/\s+/g, "-") || "Guest";
+      const safeNumber = saved.invoiceNumber.trim().replace(/[^a-z0-9-_]/gi, "") || "Invoice";
       const response = await fetch("/api/invoices/send", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify({ invoice: saved, recipients }),
+        body: JSON.stringify({ invoiceNumber: saved.invoiceNumber, recipients, pdfBase64: pdfDataUrl, filename: `${safeNumber}-${safeName}.pdf` }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not send invoice");
@@ -536,7 +624,7 @@ export default function Invoices() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Email invoice</DialogTitle>
-            <DialogDescription>Send this invoice to the customer, staff, or both.</DialogDescription>
+            <DialogDescription>Send this invoice as a PDF attachment to the customer, staff, or both.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <label className="block text-sm font-medium">Customer or other email addresses
@@ -551,7 +639,7 @@ export default function Invoices() {
                 </label>) : <p className="text-sm text-slate-500">No staff email addresses available.</p>}
               </div>
             </div>
-            <p className="rounded-md bg-blue-50 p-3 text-xs text-blue-900">The invoice is saved before sending. It will be sent as a formatted email; use Print / Save PDF to create a PDF copy.</p>
+            <p className="rounded-md bg-blue-50 p-3 text-xs text-blue-900">The invoice is saved before sending, and a PDF copy of the invoice is attached to the email.</p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEmailOpen(false)} disabled={sending}>Cancel</Button>

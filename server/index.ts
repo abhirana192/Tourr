@@ -35,6 +35,7 @@ export function createServer() {
     origin: true,
     credentials: true,
   }));
+  app.use("/api/invoices/send", express.json({ limit: "9mb" }));
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
 
