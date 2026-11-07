@@ -174,10 +174,10 @@ export default function Invoices() {
     [invoice.items],
   );
   const balanceDue = subtotal + (Number(invoice.gst) || 0) - (Number(invoice.paymentCredit) || 0);
-  const matchingTours = tours.filter((tour) =>
+  const matchingTours = tourSearch.trim() ? tours.filter((tour) =>
     `${tourCustomerName(tour)} ${tour.email || ""} ${tour.invoice || ""} ${tour.start_date || ""} ${tour.name || ""}`
       .toLowerCase().includes(tourSearch.trim().toLowerCase()),
-  ).slice(0, 6);
+  ).slice(0, 6) : [];
   const matchingInvoices = savedInvoices.filter((entry) =>
     `${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description}`
       .toLowerCase().includes(savedSearch.trim().toLowerCase()),
@@ -581,7 +581,7 @@ export default function Invoices() {
               <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} className="pl-9" placeholder="Search guest, email, invoice, or tour" aria-label="Search scheduled guests" />
             </div>
             <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-              {matchingTours.length ? matchingTours.map((tour) => {
+              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Search by guest name, email, invoice number, or tour.</p> : matchingTours.length ? matchingTours.map((tour) => {
                 const assigned = invoice.tourId === tour.id;
                 return <div key={tour.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${assigned ? "border-blue-300 bg-blue-50" : "border-slate-200"}`}>
                   <div className="min-w-0">
