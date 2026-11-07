@@ -148,6 +148,7 @@ export default function Invoices() {
   const [tours, setTours] = useState<Tour[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState("");
+  const [selectedGuestId, setSelectedGuestId] = useState("");
   const [invoiceSaved, setInvoiceSaved] = useState(false);
   const [guestWithExistingInvoices, setGuestWithExistingInvoices] = useState<Tour | null>(null);
   const [existingGuestInvoices, setExistingGuestInvoices] = useState<InvoiceDocument[]>([]);
@@ -212,6 +213,7 @@ export default function Invoices() {
 
   const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "") => {
     setSelectedSavedId("");
+    setSelectedGuestId(tour.id);
     setInvoiceSaved(false);
     setInvoice((current) => ({
       ...current,
@@ -236,12 +238,14 @@ export default function Invoices() {
   const handleTourSelect = (tourId: string) => {
     const tour = tours.find((entry) => entry.id === tourId);
     if (!tour) {
+      setSelectedGuestId("");
       setInvoiceSaved(false);
       setSelectedSavedId("");
       updateInvoice("tourId", "");
       return;
     }
 
+    setSelectedGuestId(tour.id);
     const customerName = tourCustomerName(tour).trim().toLowerCase();
     const customerEmail = (tour.email || "").trim().toLowerCase();
     const matchingSavedInvoices = savedInvoices.filter((entry) =>
@@ -260,6 +264,7 @@ export default function Invoices() {
 
   const openExistingGuestInvoice = (existingInvoice: InvoiceDocument) => {
     setInvoice(existingInvoice);
+    setSelectedGuestId(existingInvoice.tourId);
     setSelectedSavedId(existingInvoice.id);
     setInvoiceSaved(true);
     setGuestWithExistingInvoices(null);
@@ -280,6 +285,7 @@ export default function Invoices() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save invoice");
       setInvoice(result);
+      setSelectedGuestId(result.tourId);
       setSelectedSavedId(result.id);
       setInvoiceSaved(true);
       if (result.tourId) {
@@ -312,6 +318,7 @@ export default function Invoices() {
       }
       if (selectedSavedId === deleteInvoiceId) {
         setInvoice(createEmptyInvoice());
+        setSelectedGuestId("");
         setSelectedSavedId("");
         setInvoiceSaved(false);
       }
@@ -608,7 +615,7 @@ export default function Invoices() {
             <p className="mt-1 text-sm text-slate-600">Assign a scheduled guest, then create or manage their invoice.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice()); setSelectedSavedId(""); setInvoiceSaved(false); }}>
+            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice()); setSelectedGuestId(""); setSelectedSavedId(""); setInvoiceSaved(false); }}>
               <FilePlus2 /> New invoice
             </Button>
             <Button variant="outline" onClick={saveInvoice} disabled={saving}>
@@ -628,8 +635,8 @@ export default function Invoices() {
             <div className="mb-3 flex items-center gap-2">
               <UserRound className="h-5 w-5 text-blue-700" />
               <div>
-                <h2 className="font-semibold text-slate-900">Assign a guest</h2>
-                <p className="text-xs text-slate-500">Selecting a guest fills in invoice details; click Save invoice to save it.</p>
+                <h2 className="font-semibold text-slate-900">Select a guest</h2>
+                <p className="text-xs text-slate-500">Choose a scheduled guest to fill in invoice details; click Save invoice to save it.</p>
               </div>
             </div>
             <div className="relative">
@@ -639,14 +646,21 @@ export default function Invoices() {
             <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
               {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Search by guest name, email, invoice number, or tour.</p> : matchingTours.length ? matchingTours.map((tour) => {
                 const invoiceNumbers = tourInvoiceNumbers(tour, savedInvoices);
-                return <div key={tour.id} className="flex items-center justify-between gap-3 rounded-md border border-slate-200 p-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</p>
-                    <p className="truncate text-xs text-slate-600">Invoices: {invoiceNumbers.length ? invoiceNumbers.join(", ") : "None"} · {tour.name || "Tour"}</p>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><CalendarDays className="h-3 w-3" />{tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</p>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => handleTourSelect(tour.id)}>Assign</Button>
-                </div>;
+                const selected = selectedGuestId === tour.id;
+                return <button
+                  key={tour.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => handleTourSelect(tour.id)}
+                  className={`flex w-full items-center justify-between gap-3 rounded-md border p-3 text-left transition-colors ${selected ? "border-blue-400 bg-blue-50 ring-1 ring-blue-200" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
+                    <span className="block truncate text-xs text-slate-600">Invoices: {invoiceNumbers.length ? invoiceNumbers.join(", ") : "None"} · {tour.name || "Tour"}</span>
+                    <span className="mt-1 flex items-center gap-1 text-xs text-slate-500"><CalendarDays className="h-3 w-3" />{tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
+                  </span>
+                  {selected && <span className="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800">Selected</span>}
+                </button>;
               }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
             </div>
           </section>
@@ -672,7 +686,7 @@ export default function Invoices() {
                     <p className="text-xs text-slate-500">{entry.invoiceDate || "No invoice date"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => { setInvoice(entry); setSelectedSavedId(entry.id); setInvoiceSaved(true); }}>{active ? "Editing" : "Open / edit"}</Button>
+                    <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => { setInvoice(entry); setSelectedGuestId(entry.tourId); setSelectedSavedId(entry.id); setInvoiceSaved(true); }}>{active ? "Editing" : "Open / edit"}</Button>
                     <Button size="sm" variant="outline" disabled={!entry.tourId || !tours.some((tour) => tour.id === entry.tourId)} onClick={() => openSavedInvoiceEmail(entry)} title={!entry.tourId ? "Assign a guest and save before emailing" : undefined}><Mail /> Email</Button>
                     <Button size="icon" variant="ghost" aria-label={`Delete invoice ${entry.invoiceNumber || "unnumbered"} for ${entry.customerName || "unnamed customer"}`} onClick={() => setDeleteInvoiceId(entry.id)} className="text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></Button>
                   </div>
