@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { deleteInvoice as deleteInvoiceFromSqlite, getInvoices as getInvoicesFromSqlite, saveInvoice as saveInvoiceToSqlite } from "../db";
+import { deleteInvoice as deleteInvoiceFromSqlite, getInvoices as getInvoicesFromSqlite, getTourById, saveInvoice as saveInvoiceToSqlite } from "../db";
 import { sendInvoiceEmail } from "../email";
 import { getSessionFromRequest } from "./auth";
 
@@ -71,8 +71,8 @@ export const emailInvoice: RequestHandler = async (req, res) => {
     return;
   }
 
-  const { invoiceNumber, recipients, pdfBase64, filename } = req.body;
-  if (!Array.isArray(recipients) || recipients.length === 0 || recipients.length > 20 ||
+  const { invoiceId, invoiceNumber, recipients, pdfBase64, filename } = req.body;
+  if (typeof invoiceId !== "string" || !invoiceId || !Array.isArray(recipients) || recipients.length === 0 || recipients.length > 20 ||
     recipients.some((email: unknown) => typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
     typeof pdfBase64 !== "string" || pdfBase64.length > 8 * 1024 * 1024 ||
     !/^[A-Za-z0-9+/]+={0,2}$/.test(pdfBase64) || pdfBase64.length % 4 !== 0 ||
@@ -93,6 +93,17 @@ export const emailInvoice: RequestHandler = async (req, res) => {
   const subject = `Invoice ${subjectNumber || "from JiGuang Tour"}`;
 
   try {
+    const savedInvoice = (await getInvoicesFromSqlite()).find((entry: any) => entry.id === invoiceId);
+    if (!savedInvoice?.tourId) {
+      res.status(409).json({ error: "Assign a guest and save the invoice before sending" });
+      return;
+    }
+    const assignedTour = await getTourById(savedInvoice.tourId);
+    if (!assignedTour || assignedTour.is_cancelled) {
+      res.status(409).json({ error: "The assigned guest tour is no longer available" });
+      return;
+    }
+
     await sendInvoiceEmail(recipients, subject, pdf, filename, sender.email, sender.name);
     res.json({ success: true, recipientCount: recipients.length });
   } catch (error) {

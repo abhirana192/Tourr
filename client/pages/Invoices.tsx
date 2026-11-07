@@ -129,6 +129,7 @@ export default function Invoices() {
   const [tours, setTours] = useState<Tour[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState("");
+  const [invoiceSaved, setInvoiceSaved] = useState(false);
   const [tourSearch, setTourSearch] = useState("");
   const [savedSearch, setSavedSearch] = useState("");
   const [deleteInvoiceId, setDeleteInvoiceId] = useState("");
@@ -181,19 +182,24 @@ export default function Invoices() {
     `${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description}`
       .toLowerCase().includes(savedSearch.trim().toLowerCase()),
   );
+  const canEmailInvoice = Boolean(invoice.tourId && invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id));
 
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
+    setInvoiceSaved(false);
     setInvoice((current) => ({ ...current, [key]: value }));
   };
 
   const handleTourSelect = (tourId: string) => {
     const tour = tours.find((entry) => entry.id === tourId);
     if (!tour) {
+      setInvoiceSaved(false);
+      setSelectedSavedId("");
       updateInvoice("tourId", "");
       return;
     }
     const customerName = tourCustomerName(tour);
     setSelectedSavedId("");
+    setInvoiceSaved(false);
     setInvoice((current) => ({
       ...current,
       tourId: tour.id,
@@ -225,6 +231,7 @@ export default function Invoices() {
       if (!response.ok) throw new Error(result.error || "Could not save invoice");
       setInvoice(result);
       setSelectedSavedId(result.id);
+      setInvoiceSaved(true);
       setSavedInvoices((current) => [result, ...current.filter((entry) => entry.id !== result.id)]);
       toast.success("Invoice saved");
       return result as InvoiceDocument;
@@ -250,6 +257,7 @@ export default function Invoices() {
       if (selectedSavedId === deleteInvoiceId) {
         setInvoice(createEmptyInvoice());
         setSelectedSavedId("");
+        setInvoiceSaved(false);
       }
       toast.success("Invoice deleted");
       setDeleteInvoiceId("");
@@ -446,6 +454,10 @@ export default function Invoices() {
   };
 
   const sendInvoice = async () => {
+    if (!canEmailInvoice) {
+      toast.error("Assign a guest and save the invoice before sending");
+      return;
+    }
     const manualRecipients = recipientInput.split(/[;,\s]+/).map((email) => email.trim()).filter(Boolean);
     const staffRecipients = staff.filter((person) => selectedStaff.includes(person.id)).map((person) => person.email);
     const recipients = Array.from(new Set([...manualRecipients, ...staffRecipients]));
@@ -457,8 +469,8 @@ export default function Invoices() {
 
     setSending(true);
     try {
-      const saved = await saveInvoice();
-      if (!saved) return;
+      const saved = savedInvoices.find((entry) => entry.id === invoice.id);
+      if (!saved) throw new Error("Save the invoice before sending");
       const pdfBlob = await createInvoicePdf();
       if (pdfBlob.size > 6 * 1024 * 1024) throw new Error("Invoice PDF exceeds the 6 MB email attachment limit");
       const pdfDataUrl = await new Promise<string>((resolve, reject) => {
@@ -472,7 +484,7 @@ export default function Invoices() {
       const response = await fetch("/api/invoices/send", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify({ invoiceNumber: saved.invoiceNumber, recipients, pdfBase64: pdfDataUrl, filename: `${safeNumber}-${safeName}.pdf` }),
+        body: JSON.stringify({ invoiceId: saved.id, invoiceNumber: saved.invoiceNumber, recipients, pdfBase64: pdfDataUrl, filename: `${safeNumber}-${safeName}.pdf` }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not send invoice");
@@ -531,7 +543,7 @@ export default function Invoices() {
             <p className="mt-1 text-sm text-slate-600">Assign a scheduled guest, then create or manage their invoice.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice()); setSelectedSavedId(""); }}>
+            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice()); setSelectedSavedId(""); setInvoiceSaved(false); }}>
               <FilePlus2 /> New invoice
             </Button>
             <Button variant="outline" onClick={saveInvoice} disabled={saving}>
@@ -540,9 +552,10 @@ export default function Invoices() {
             <Button variant="outline" onClick={handlePrint}>
               <Printer /> Print / Save PDF
             </Button>
-            <Button onClick={openEmailDialog}>
+            <Button onClick={openEmailDialog} disabled={!canEmailInvoice || sending} title={!invoice.tourId ? "Assign a guest before sending" : !invoiceSaved ? "Save the assigned invoice before sending" : undefined}>
               <Mail /> Email invoice
             </Button>
+            {!canEmailInvoice && <p className="basis-full text-right text-xs text-amber-700">{invoice.tourId ? "Save the assigned invoice before emailing." : "Assign a scheduled guest and save the invoice before emailing."}</p>}
           </div>
         </div>
         <div className="grid items-start gap-3 lg:grid-cols-[1fr_1.25fr]">
@@ -594,7 +607,7 @@ export default function Invoices() {
                     <p className="text-xs text-slate-500">{entry.invoiceDate || "No invoice date"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => { setInvoice(entry); setSelectedSavedId(entry.id); }}>{active ? "Editing" : "Open / edit"}</Button>
+                    <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => { setInvoice(entry); setSelectedSavedId(entry.id); setInvoiceSaved(true); }}>{active ? "Editing" : "Open / edit"}</Button>
                     <Button size="icon" variant="ghost" aria-label={`Delete invoice ${entry.invoiceNumber || "unnumbered"} for ${entry.customerName || "unnamed customer"}`} onClick={() => setDeleteInvoiceId(entry.id)} className="text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></Button>
                   </div>
                 </div>;
