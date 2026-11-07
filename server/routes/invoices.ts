@@ -25,7 +25,7 @@ export const saveInvoice: RequestHandler = async (req, res) => {
 
   const invoice = req.body;
   if (!invoice || typeof invoice !== "object" || typeof invoice.id !== "string" || !invoice.id ||
-    typeof invoice.invoiceNumber !== "string" || typeof invoice.customerName !== "string" ||
+    typeof invoice.invoiceNumber !== "string" || !invoice.invoiceNumber.trim() || typeof invoice.customerName !== "string" ||
     !Array.isArray(invoice.items)) {
     res.status(400).json({ error: "Invalid invoice data" });
     return;
@@ -35,7 +35,8 @@ export const saveInvoice: RequestHandler = async (req, res) => {
     res.json(await saveInvoiceToSqlite(invoice));
   } catch (error) {
     console.error("Error saving invoice:", error);
-    res.status(500).json({ error: "Failed to save invoice" });
+    const duplicateInvoice = error instanceof Error && error.message === "Invoice number already exists. Enter a unique invoice number.";
+    res.status(duplicateInvoice ? 409 : 500).json({ error: duplicateInvoice ? error.message : "Failed to save invoice" });
   }
 };
 

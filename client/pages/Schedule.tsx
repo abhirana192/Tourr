@@ -362,6 +362,7 @@ export default function Schedule() {
         }
 
         const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Failed to save tour");
 
         if (pendingTourData.operation === "create") {
           setTours([...tours, result]);
@@ -388,9 +389,7 @@ export default function Schedule() {
       setPendingStatusChange(null);
     } catch (error) {
       console.error("Error processing tour:", error);
-      toast.error("Failed to process tour", {
-        description: "Something went wrong. Please try again.",
-      });
+      toast.error(error instanceof Error ? error.message : "Failed to process tour");
     } finally {
       setSendingEmail(false);
     }

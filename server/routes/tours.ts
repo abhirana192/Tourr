@@ -76,7 +76,8 @@ export const createTour: RequestHandler = async (req, res) => {
     res.status(201).json({ ...newTour, emailSent: emailResult });
   } catch (error) {
     console.error("Error creating tour:", error);
-    res.status(500).json({ error: "Failed to create tour" });
+    const duplicateInvoice = error instanceof Error && error.message === "Invoice number already exists. Enter a unique invoice number.";
+    res.status(duplicateInvoice ? 409 : 500).json({ error: duplicateInvoice ? error.message : "Failed to create tour" });
   }
 };
 
@@ -132,7 +133,8 @@ export const updateTour: RequestHandler = async (req, res) => {
     res.json({ ...updated, emailSent: emailResult });
   } catch (error) {
     console.error("Error updating tour:", error);
-    res.status(500).json({ error: "Failed to update tour" });
+    const duplicateInvoice = error instanceof Error && error.message === "Invoice number already exists. Enter a unique invoice number.";
+    res.status(duplicateInvoice ? 409 : 500).json({ error: duplicateInvoice ? error.message : "Failed to update tour" });
   }
 };
 

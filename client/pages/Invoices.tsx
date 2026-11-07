@@ -136,6 +136,8 @@ export default function Invoices() {
   const [staff, setStaff] = useState<Staff[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState("");
   const [invoiceSaved, setInvoiceSaved] = useState(false);
+  const [guestWithExistingInvoices, setGuestWithExistingInvoices] = useState<Tour | null>(null);
+  const [existingGuestInvoices, setExistingGuestInvoices] = useState<InvoiceDocument[]>([]);
   const [tourSearch, setTourSearch] = useState("");
   const [savedSearch, setSavedSearch] = useState("");
   const [deleteInvoiceId, setDeleteInvoiceId] = useState("");
@@ -195,30 +197,15 @@ export default function Invoices() {
     setInvoice((current) => ({ ...current, [key]: value }));
   };
 
-  const handleTourSelect = (tourId: string) => {
-    const tour = tours.find((entry) => entry.id === tourId);
-    if (!tour) {
-      setInvoiceSaved(false);
-      setSelectedSavedId("");
-      updateInvoice("tourId", "");
-      return;
-    }
-    const linkedInvoice = savedInvoices.find((entry) => entry.tourId === tour.id);
-    if (linkedInvoice) {
-      setInvoice(linkedInvoice);
-      setSelectedSavedId(linkedInvoice.id);
-      setInvoiceSaved(true);
-      return;
-    }
-    const customerName = tourCustomerName(tour);
+  const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "") => {
     setSelectedSavedId("");
     setInvoiceSaved(false);
     setInvoice((current) => ({
       ...current,
       id: newId(),
       tourId: tour.id,
-      invoiceNumber: tour.invoice || "",
-      customerName,
+      invoiceNumber,
+      customerName: tourCustomerName(tour),
       customerEmail: tour.email || "",
       description: `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
       periodStart: tour.start_date || "",
@@ -233,7 +220,43 @@ export default function Invoices() {
     }));
   };
 
+  const handleTourSelect = (tourId: string) => {
+    const tour = tours.find((entry) => entry.id === tourId);
+    if (!tour) {
+      setInvoiceSaved(false);
+      setSelectedSavedId("");
+      updateInvoice("tourId", "");
+      return;
+    }
+
+    const customerName = tourCustomerName(tour).trim().toLowerCase();
+    const customerEmail = (tour.email || "").trim().toLowerCase();
+    const matchingSavedInvoices = savedInvoices.filter((entry) =>
+      entry.tourId === tour.id ||
+      (customerEmail && entry.customerEmail.trim().toLowerCase() === customerEmail) ||
+      (customerName && entry.customerName.trim().toLowerCase() === customerName),
+    );
+    if (matchingSavedInvoices.length) {
+      setGuestWithExistingInvoices(tour);
+      setExistingGuestInvoices(matchingSavedInvoices);
+      return;
+    }
+
+    createInvoiceForTour(tour);
+  };
+
+  const openExistingGuestInvoice = (existingInvoice: InvoiceDocument) => {
+    setInvoice(existingInvoice);
+    setSelectedSavedId(existingInvoice.id);
+    setInvoiceSaved(true);
+    setGuestWithExistingInvoices(null);
+  };
+
   const saveInvoice = async () => {
+    if (!invoice.invoiceNumber.trim()) {
+      toast.error("Enter a unique invoice number before saving");
+      return null;
+    }
     setSaving(true);
     try {
       const response = await fetch("/api/invoices", {
@@ -738,6 +761,31 @@ export default function Invoices() {
           </label>
         </article>
       )}
+
+      <Dialog open={Boolean(guestWithExistingInvoices)} onOpenChange={(open) => { if (!open) setGuestWithExistingInvoices(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Existing invoice found</DialogTitle>
+            <DialogDescription>{tourCustomerName(guestWithExistingInvoices || ({} as Tour))} already has {existingGuestInvoices.length === 1 ? "an invoice" : `${existingGuestInvoices.length} invoices`}. View one to review or edit it, or create an additional invoice with a different number.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-56 space-y-2 overflow-y-auto">
+            {existingGuestInvoices.map((entry) => <div key={entry.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">Invoice {entry.invoiceNumber || "Unnumbered"}</p>
+                <p className="truncate text-xs text-slate-500">{entry.invoiceDate || "No date"} · {entry.description || "No description"}</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => openExistingGuestInvoice(entry)}>View / edit</Button>
+            </div>)}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGuestWithExistingInvoices(null)}>Cancel</Button>
+            <Button onClick={() => {
+              if (guestWithExistingInvoices) createInvoiceForTour(guestWithExistingInvoices, "");
+              setGuestWithExistingInvoices(null);
+            }}>Create another invoice</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={Boolean(deleteInvoiceId)} onOpenChange={(open) => { if (!open && !deleting) setDeleteInvoiceId(""); }}>
         <AlertDialogContent>

@@ -85,6 +85,27 @@ function queryOne<T extends Record<string, any>>(
   return queryRows<T>(database, query, values)[0] || null;
 }
 
+function ensureUniqueInvoiceNumber(
+  database: SqlJsDatabase,
+  value: unknown,
+  ignoredTourId = "",
+  ignoredInvoiceId = "",
+) {
+  const invoiceNumber = String(value ?? "").trim();
+  if (!invoiceNumber) return invoiceNumber;
+
+  const conflictingTour = queryOne(database,
+    "SELECT id FROM tours WHERE trim(invoice) <> '' AND lower(trim(invoice)) = lower(?) AND id <> ? LIMIT 1",
+    [invoiceNumber, ignoredTourId],
+  );
+  const conflictingInvoice = queryOne(database,
+    "SELECT id FROM invoices WHERE trim(invoice_number) <> '' AND lower(trim(invoice_number)) = lower(?) AND id <> ? LIMIT 1",
+    [invoiceNumber, ignoredInvoiceId],
+  );
+  if (conflictingTour || conflictingInvoice) throw new Error("Invoice number already exists. Enter a unique invoice number.");
+  return invoiceNumber;
+}
+
 function initializeSchema(database: SqlJsDatabase) {
   database.run(`
     CREATE TABLE IF NOT EXISTS staff (
@@ -371,6 +392,7 @@ export async function createTour(data: any): Promise<any> {
     is_cancelled: data.is_cancelled === true,
     created_at: data.created_at || new Date().toISOString(),
   };
+  tour.invoice = ensureUniqueInvoiceNumber(database, tour.invoice, tour.id);
   const columns = ["id", ...tourColumns, "created_at"];
   database.run(
     `INSERT INTO tours (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
@@ -388,7 +410,16 @@ export async function updateTour(id: string, updates: any) {
   const fields = tourColumns.filter((column) => Object.prototype.hasOwnProperty.call(updates, column) && updates[column] !== undefined);
   if (fields.length === 0) return current;
 
-  const values = fields.map((field) => serializeValue(updates[field]));
+  if (fields.includes("invoice")) {
+    const latestInvoice = queryOne<{ id: string }>(
+      database,
+      "SELECT id FROM invoices WHERE tour_id = ? ORDER BY updated_at DESC LIMIT 1",
+      [id],
+    );
+    ensureUniqueInvoiceNumber(database, updates.invoice, id, latestInvoice?.id || "");
+  }
+
+  const values = fields.map((field) => serializeValue(fields.includes("invoice") && field === "invoice" ? String(updates[field] ?? "").trim() : updates[field]));
   values.push(id);
   database.run(`UPDATE tours SET ${fields.map((field) => `${field} = ?`).join(", ")}, updated_at = ? WHERE id = ?`, [
     ...values.slice(0, -1),
@@ -397,21 +428,20 @@ export async function updateTour(id: string, updates: any) {
   ]);
 
   if (fields.includes("invoice")) {
-    const invoiceNumber = String(updates.invoice ?? "");
-    const now = new Date().toISOString();
-    const linkedInvoices = queryRows<{ id: string; document_json: string }>(
+    const invoiceNumber = String(updates.invoice ?? "").trim();
+    const latestInvoice = queryOne<{ id: string; document_json: string }>(
       database,
-      "SELECT id, document_json FROM invoices WHERE tour_id = ?",
+      "SELECT id, document_json FROM invoices WHERE tour_id = ? ORDER BY updated_at DESC LIMIT 1",
       [id],
     );
-    linkedInvoices.forEach(({ id: invoiceId, document_json }) => {
-      const document = JSON.parse(document_json);
+    if (latestInvoice) {
+      const document = JSON.parse(latestInvoice.document_json);
       document.invoiceNumber = invoiceNumber;
       database.run(
         "UPDATE invoices SET invoice_number = ?, document_json = ?, updated_at = ? WHERE id = ?",
-        [invoiceNumber, JSON.stringify(document), now, invoiceId],
+        [invoiceNumber, JSON.stringify(document), new Date().toISOString(), latestInvoice.id],
       );
-    });
+    }
   }
 
   saveDatabase();
@@ -512,7 +542,8 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   const database = await getDatabase();
   const now = new Date().toISOString();
   const tourId = typeof invoice.tourId === "string" ? invoice.tourId : "";
-  const invoiceNumber = typeof invoice.invoiceNumber === "string" ? invoice.invoiceNumber : "";
+  const invoiceNumber = ensureUniqueInvoiceNumber(database, invoice.invoiceNumber, tourId, String(invoice.id));
+  const savedInvoice = { ...invoice, invoiceNumber };
   const existing = queryOne<{ tour_id: string }>(database, "SELECT tour_id FROM invoices WHERE id = ?", [invoice.id]);
 
   database.run(
@@ -524,21 +555,23 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
        customer_name = excluded.customer_name,
        document_json = excluded.document_json,
        updated_at = excluded.updated_at`,
-    [invoice.id, tourId, invoiceNumber, invoice.customerName || "", JSON.stringify(invoice), now, now],
+    [invoice.id, tourId, invoiceNumber, invoice.customerName || "", JSON.stringify(savedInvoice), now, now],
   );
 
   if (existing?.tour_id && existing.tour_id !== tourId) {
-    const otherInvoice = queryOne(database, "SELECT id FROM invoices WHERE tour_id = ? LIMIT 1", [existing.tour_id]);
-    if (!otherInvoice) {
-      database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", ["", now, existing.tour_id]);
-    }
+    const otherInvoice = queryOne<{ invoice_number: string }>(
+      database,
+      "SELECT invoice_number FROM invoices WHERE tour_id = ? AND id <> ? ORDER BY updated_at DESC LIMIT 1",
+      [existing.tour_id, invoice.id],
+    );
+    database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [otherInvoice?.invoice_number || "", now, existing.tour_id]);
   }
   if (tourId) {
     database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, now, tourId]);
   }
 
   saveDatabase();
-  return invoice;
+  return savedInvoice;
 }
 
 export async function deleteInvoice(id: string) {
