@@ -182,7 +182,7 @@ export default function Invoices() {
     `${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description}`
       .toLowerCase().includes(savedSearch.trim().toLowerCase()),
   );
-  const canEmailInvoice = Boolean(invoice.tourId && invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id));
+  const canEmailInvoice = Boolean(invoice.tourId && invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id) && tours.some((tour) => tour.id === invoice.tourId));
 
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
     setInvoiceSaved(false);
@@ -453,6 +453,15 @@ export default function Invoices() {
     setEmailOpen(true);
   };
 
+  const openSavedInvoiceEmail = (savedInvoice: InvoiceDocument) => {
+    setInvoice(savedInvoice);
+    setSelectedSavedId(savedInvoice.id);
+    setInvoiceSaved(true);
+    setRecipientInput(savedInvoice.customerEmail);
+    setSelectedStaff([]);
+    setEmailOpen(true);
+  };
+
   const sendInvoice = async () => {
     if (!canEmailInvoice) {
       toast.error("Assign a guest and save the invoice before sending");
@@ -590,7 +599,7 @@ export default function Invoices() {
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-semibold text-slate-900">Saved invoices <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{savedInvoices.length}</span></h2>
-                <p className="text-xs text-slate-500">Open one to continue editing, or remove an invoice you no longer need.</p>
+                <p className="text-xs text-slate-500">Open, email, or remove a saved invoice.</p>
               </div>
             </div>
             <div className="relative">
@@ -608,6 +617,7 @@ export default function Invoices() {
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => { setInvoice(entry); setSelectedSavedId(entry.id); setInvoiceSaved(true); }}>{active ? "Editing" : "Open / edit"}</Button>
+                    <Button size="sm" variant="outline" disabled={!entry.tourId || !tours.some((tour) => tour.id === entry.tourId)} onClick={() => openSavedInvoiceEmail(entry)} title={!entry.tourId ? "Assign a guest and save before emailing" : undefined}><Mail /> Email</Button>
                     <Button size="icon" variant="ghost" aria-label={`Delete invoice ${entry.invoiceNumber || "unnumbered"} for ${entry.customerName || "unnamed customer"}`} onClick={() => setDeleteInvoiceId(entry.id)} className="text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></Button>
                   </div>
                 </div>;
