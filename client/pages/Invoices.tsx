@@ -263,33 +263,37 @@ export default function Invoices() {
   const removeItem = (id: string) => updateInvoice("items", invoice.items.filter((item) => item.id !== id));
 
   return (
-    <main className="invoice-page min-h-screen bg-slate-100 px-4 py-8">
+    <main className="invoice-page min-h-[calc(100vh-72px)] bg-slate-100 px-4 py-3">
       <style>{`
-        .invoice-paper { width: min(100%, 960px); min-height: 1080px; margin: 0 auto; padding: 36px 42px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; }
-        .invoice-field { min-width: 0; width: 100%; border: 1px solid transparent; background: transparent; padding: 2px 4px; color: inherit; font: inherit; outline: none; }
+        .invoice-paper { width: min(100%, 960px); margin: 0 auto; padding: 12px 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
+        .invoice-field { min-width: 0; width: 100%; border: 1px solid transparent; background: transparent; padding: 1px 3px; color: inherit; font: inherit; outline: none; }
         .invoice-field:hover, .invoice-field:focus { border-color: #aab7c6; background: #f8fafc; }
-        .invoice-cell { border: 1px solid #555; padding: 4px 6px; vertical-align: middle; }
+        .invoice-cell { border: 1px solid #555; padding: 2px 4px; vertical-align: middle; }
         .invoice-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        .invoice-table th { background: #f3f4f6; border: 1px solid #555; padding: 7px 5px; font-size: 12px; text-align: center; }
-        .invoice-table td { border: 1px solid #555; padding: 2px 4px; }
-        .invoice-total-row td { border: 1px solid #555; padding: 5px 7px; font-weight: 700; }
+        .invoice-table th { background: #f3f4f6; border: 1px solid #555; padding: 4px; font-size: 10px; text-align: center; }
+        .invoice-table td { border: 1px solid #555; padding: 1px 3px; }
+        .invoice-total-row td { border: 1px solid #555; padding: 3px 6px; font-weight: 700; }
         .invoice-page input[type=number]::-webkit-inner-spin-button, .invoice-page input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
-        @media (max-width: 700px) { .invoice-paper { padding: 22px 14px; min-height: 0; } .invoice-head { grid-template-columns: 1fr !important; } .invoice-period { grid-template-columns: 1fr !important; } }
+        @media (max-width: 700px) { .invoice-paper { padding: 14px 10px; } .invoice-head { grid-template-columns: 1fr !important; } }
         @media print {
-          @page { size: letter portrait; margin: .32in; }
+          @page { size: letter portrait; margin: .2in; }
           body { background: white !important; }
           body * { visibility: hidden !important; }
           #invoice-paper, #invoice-paper * { visibility: visible !important; }
-          #invoice-paper { position: absolute; left: 0; top: 0; width: 100%; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+          #invoice-paper { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; box-shadow: none; font-size: 9px; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
           .invoice-item-remove { display: none !important; }
           textarea.invoice-field { resize: none; overflow: visible; }
           .invoice-table tr { break-inside: avoid; }
+          .invoice-table th { padding: 3px; font-size: 8px; }
+          .invoice-cell { padding: 1px 3px; }
+          .invoice-terms { min-height: 0 !important; height: 92px !important; font-size: 7.5px !important; line-height: 1.1 !important; }
+          .invoice-remarks { height: 36px !important; }
         }
       `}</style>
 
-      <div className="invoice-toolbar mx-auto mb-5 flex max-w-[960px] flex-wrap items-end justify-between gap-3">
+      <div className="invoice-toolbar mx-auto mb-3 flex max-w-[960px] flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Guest Invoices</h1>
           <p className="mt-1 text-sm text-slate-600">Create, save, print, or email a guest invoice.</p>
@@ -329,20 +333,20 @@ export default function Invoices() {
 
       {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : (
         <article id="invoice-paper" className="invoice-paper">
-          <div className="invoice-head grid grid-cols-[1fr_1fr] gap-5">
+          <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
             <div className="flex items-start gap-3">
-              <svg viewBox="0 0 72 72" className="mt-1 h-[70px] w-[70px] shrink-0" aria-label="Tour company logo">
+              <svg viewBox="0 0 72 72" className="mt-1 h-[56px] w-[56px] shrink-0" aria-label="Tour company logo">
                 <circle cx="53" cy="15" r="8" fill="#e3b957" />
                 <path d="M4 54 23 25l9 14 10-18 25 33v6H4z" fill="#dce9df" stroke="#5c795f" strokeWidth="2" />
                 <path d="m16 54 13-19 9 13 7-10 16 16z" fill="#789773" />
                 <path d="M13 62h49M18 58c9-4 13 6 22 1s12-1 18 2" fill="none" stroke="#bd9a43" strokeLinecap="round" strokeWidth="2.5" />
               </svg>
               <div className="min-w-0 flex-1">
-                <input aria-label="Company name" value={invoice.companyName} onChange={(event) => updateInvoice("companyName", event.target.value)} className="invoice-field !p-0 text-2xl font-extrabold tracking-tight" />
+                <input aria-label="Company name" value={invoice.companyName} onChange={(event) => updateInvoice("companyName", event.target.value)} className="invoice-field !p-0 text-xl font-extrabold tracking-tight" />
                 <input aria-label="Company address" value={invoice.companyAddress} onChange={(event) => updateInvoice("companyAddress", event.target.value)} className="invoice-field !p-0 text-xs" />
                 <input aria-label="Company phone numbers" value={invoice.companyPhones} onChange={(event) => updateInvoice("companyPhones", event.target.value)} className="invoice-field !p-0 text-xs" />
                 <input aria-label="Company email" value={invoice.companyEmail} onChange={(event) => updateInvoice("companyEmail", event.target.value)} className="invoice-field !p-0 text-xs" />
-                <div className="mt-2 flex items-center gap-1 text-[10px] font-semibold">GST No.: <input aria-label="GST number" value={invoice.gstNumber} onChange={(event) => updateInvoice("gstNumber", event.target.value)} className="invoice-field !p-0" /></div>
+                <div className="mt-1 flex items-center gap-1 text-[9px] font-semibold">GST No.: <input aria-label="GST number" value={invoice.gstNumber} onChange={(event) => updateInvoice("gstNumber", event.target.value)} className="invoice-field !p-0" /></div>
               </div>
             </div>
             <div className="grid grid-cols-[105px_1fr] self-start border border-slate-600 text-xs">
@@ -354,34 +358,34 @@ export default function Invoices() {
                 ["O/Ref", "orderRef", "text"],
               ] as const).map(([label, key, type]) => (
                 <div key={key} className="contents">
-                  <strong className="border-b border-r border-slate-600 px-2 py-2">{label}:</strong>
-                  <input type={type} value={invoice[key]} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field border-b border-slate-600 px-2 py-2" />
+                  <strong className="border-b border-r border-slate-600 px-2 py-1">{label}:</strong>
+                  <input type={type} value={invoice[key]} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field border-b border-slate-600 px-2 py-1" />
                 </div>
               ))}
             </div>
           </div>
 
-          <section className="mt-6">
-            <h2 className="text-lg font-extrabold uppercase">Bill To:</h2>
+          <section className="mt-2">
+            <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
             <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />
             <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="invoice-field !p-0 text-xs text-slate-600" />
           </section>
 
-          <table className="invoice-table mt-3">
+          <table className="invoice-table mt-2">
             <thead>
               <tr><th colSpan={2}>Description</th><th colSpan={2}>Period of Tour</th></tr>
               <tr><th colSpan={2} className="!bg-white">Details</th><th className="!bg-white">Date of Begin</th><th className="!bg-white">Date of End</th></tr>
             </thead>
             <tbody>
               <tr>
-                <td colSpan={2} className="invoice-cell h-[104px] align-top"><textarea value={invoice.description} onChange={(event) => updateInvoice("description", event.target.value)} className="invoice-field h-full resize-y align-top" placeholder="Tour description, package, guest count, and inclusions" /></td>
+                <td colSpan={2} className="invoice-cell h-[56px] align-top"><textarea value={invoice.description} onChange={(event) => updateInvoice("description", event.target.value)} className="invoice-field h-full resize-y align-top" placeholder="Tour description, package, guest count, and inclusions" /></td>
                 <td className="invoice-cell text-center"><input type="date" value={invoice.periodStart} onChange={(event) => updateInvoice("periodStart", event.target.value)} className="invoice-field text-center text-[11px]" /></td>
                 <td className="invoice-cell text-center"><input type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} className="invoice-field text-center text-[11px]" /></td>
               </tr>
             </tbody>
           </table>
 
-          <table className="invoice-table mt-3">
+          <table className="invoice-table mt-2">
             <thead><tr><th colSpan={2}>Items</th><th>Unit</th><th>Price</th><th>Discount</th><th>Net Amount (CAD)</th></tr></thead>
             <tbody>
               {invoice.items.map((item) => {
@@ -394,7 +398,7 @@ export default function Invoices() {
                   <td className="invoice-cell text-right text-xs">{currency(net)} <button type="button" aria-label="Remove item" onClick={() => removeItem(item.id)} className="invoice-item-remove ml-1 text-slate-400 hover:text-red-600"><Trash2 size={13} /></button></td>
                 </tr>;
               })}
-              {Array.from({ length: Math.max(0, 7 - invoice.items.length) }).map((_, index) => <tr key={`blank-${index}`} className="h-7"><td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /></tr>)}
+              {Array.from({ length: Math.max(0, 3 - invoice.items.length) }).map((_, index) => <tr key={`blank-${index}`} className="h-4"><td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /></tr>)}
               <tr>
                 <td colSpan={2} className="invoice-cell"><Button type="button" variant="ghost" size="sm" className="no-print h-7 px-2 text-xs" onClick={addItem}><Plus size={14} /> Add line item</Button></td>
                 <td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" />
@@ -403,8 +407,8 @@ export default function Invoices() {
           </table>
 
           <div className="mt-0 grid grid-cols-[1.35fr_1fr]">
-            <label className="border border-slate-600 p-1 text-[10px] font-bold">Remarks:
-              <textarea value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} className="invoice-field mt-1 h-[74px] resize-y align-top font-normal" />
+            <label className="border border-slate-600 p-1 text-[9px] font-bold">Remarks:
+              <textarea value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} className="invoice-field invoice-remarks mt-1 h-[42px] resize-y align-top font-normal" />
             </label>
             <table className="invoice-table">
               <tbody>
@@ -416,8 +420,8 @@ export default function Invoices() {
             </table>
           </div>
 
-          <label className="mt-4 block text-[10px] leading-[1.35] text-slate-700">Booking Payment Policy & Terms:
-            <textarea value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} className="invoice-field mt-1 min-h-[112px] resize-y whitespace-pre-wrap text-[10px] leading-[1.35]" />
+          <label className="mt-1 block text-[8px] leading-[1.15] text-slate-700">Booking Payment Policy & Terms:
+            <textarea value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} className="invoice-field invoice-terms mt-1 h-[92px] min-h-[92px] resize-y whitespace-pre-wrap text-[8px] leading-[1.15]" />
           </label>
         </article>
       )}
