@@ -622,33 +622,61 @@ export default function Summary() {
                   ["Name", "Language", "Pax", "Tour Duration", "Hotel", "Agent", "Departure Date", "Departure Time", "Departure Flight", "Notes"],
                   ...departures.map((guest) => [guest.guestName, guest.language, guest.pax, guest.tourDuration, guest.accommodation, guest.agent, guest.departure, guest.departureTime, guest.departureFlight, guest.departure_notes || ""]),
                 ]);
+                const activityHotelSummary = filteredActivities.flatMap((activity) =>
+                  groupGuestsByAccommodation(activity.guests).map(([accommodation, guests]) => [
+                    activity.activityName,
+                    accommodation,
+                    guests.length,
+                    guests.reduce((sum, guest) => sum + (guest.pax || 0), 0),
+                  ])
+                );
+                const activityDetailRows = filteredActivities.flatMap((activity) =>
+                  groupGuestsByAccommodation(activity.guests).flatMap(([accommodation, guests]) => {
+                    const hotelPaxTotal = guests.reduce((sum, guest) => sum + (guest.pax || 0), 0);
+                    return guests.map((guest, index) => [
+                      activity.activityName,
+                      accommodation,
+                      index + 1,
+                      guests.length,
+                      hotelPaxTotal,
+                      guest.activityDate || guest.arrival,
+                      guest.dayNumber || "",
+                      guest.activityTiming || "",
+                      guest.guestName,
+                      guest.language,
+                      guest.pax,
+                      guest.tourName,
+                      guest.invoiceNumber,
+                      guest.agent,
+                      [guest.arrival, guest.arrivalTime, guest.arrivalFlight].filter(Boolean).join(" "),
+                      [guest.departure, guest.departureTime, guest.departureFlight].filter(Boolean).join(" "),
+                      guest.activityNotes || "",
+                    ]);
+                  })
+                );
+                const activityDetailsHeaderRow = 10 + activityHotelSummary.length;
                 const activitiesSheet = XLSX.utils.aoa_to_sheet([
+                  ["ACTIVITY PARTICIPANT REPORT"],
+                  ["Date Range", `${filterFromDate} to ${filterToDate}`],
+                  ["Activity Types", filteredActivities.filter((activity) => activity.guests.length > 0).length],
+                  ["Activity Guest Entries", activityDetailRows.length],
+                  [],
+                  ["ACTIVITY SUMMARY BY HOTEL"],
+                  ["Activity", "Hotel", "Guest Groups", "Pax Total"],
+                  ...activityHotelSummary,
+                  [],
+                  ["ACTIVITY DETAILS"],
                   ["Activity", "Hotel", "Hotel Guest #", "Hotel Guest Count", "Hotel Pax Total", "Activity Date", "Day", "Time", "Guest", "Language", "Pax", "Tour", "Invoice", "Agent", "Arrival", "Departure", "Activity Notes"],
-                  ...filteredActivities.flatMap((activity) =>
-                    groupGuestsByAccommodation(activity.guests).flatMap(([accommodation, guests]) => {
-                      const hotelPaxTotal = guests.reduce((sum, guest) => sum + (guest.pax || 0), 0);
-                      return guests.map((guest, index) => [
-                        activity.activityName,
-                        accommodation,
-                        index + 1,
-                        guests.length,
-                        hotelPaxTotal,
-                        guest.activityDate || guest.arrival,
-                        guest.dayNumber || "",
-                        guest.activityTiming || "",
-                        guest.guestName,
-                        guest.language,
-                        guest.pax,
-                        guest.tourName,
-                        guest.invoiceNumber,
-                        guest.agent,
-                        [guest.arrival, guest.arrivalTime, guest.arrivalFlight].filter(Boolean).join(" "),
-                        [guest.departure, guest.departureTime, guest.departureFlight].filter(Boolean).join(" "),
-                        guest.activityNotes || "",
-                      ]);
-                    })
-                  ),
+                  ...activityDetailRows,
                 ]);
+                activitiesSheet["!autofilter"] = {
+                  ref: `A${activityDetailsHeaderRow}:Q${Math.max(activityDetailsHeaderRow, activityDetailsHeaderRow + activityDetailRows.length)}`,
+                };
+                activitiesSheet["!merges"] = [
+                  XLSX.utils.decode_range("A1:Q1"),
+                  XLSX.utils.decode_range("A6:D6"),
+                  XLSX.utils.decode_range(`A${activityDetailsHeaderRow - 1}:Q${activityDetailsHeaderRow - 1}`),
+                ];
                 const assignmentsSheet = XLSX.utils.aoa_to_sheet([
                   ["Assignment", "Van", "Staff", "Notes"],
                   ...Array.from(tableAssignments)
