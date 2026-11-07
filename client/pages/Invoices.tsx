@@ -613,7 +613,7 @@ export default function Invoices() {
               <UserRound className="h-5 w-5 text-blue-700" />
               <div>
                 <h2 className="font-semibold text-slate-900">Assign a guest</h2>
-                <p className="text-xs text-slate-500">Find a scheduled guest to fill in their invoice details.</p>
+                <p className="text-xs text-slate-500">Selecting a guest fills in invoice details; click Save invoice to save it.</p>
               </div>
             </div>
             <div className="relative">
@@ -629,7 +629,7 @@ export default function Invoices() {
                     <p className="truncate text-xs text-slate-600">{tour.invoice || "No invoice #"} · {tour.name || "Tour"}</p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><CalendarDays className="h-3 w-3" />{tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</p>
                   </div>
-                  <Button size="sm" variant={assigned ? "secondary" : "outline"} onClick={() => handleTourSelect(tour.id)}>{assigned ? "Assigned" : "Assign"}</Button>
+                  <Button size="sm" variant={assigned ? "secondary" : "outline"} onClick={() => handleTourSelect(tour.id)} title={assigned ? "Guest selected; invoice must still be saved" : undefined}>{assigned ? "Selected" : "Select guest"}</Button>
                 </div>;
               }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
             </div>
