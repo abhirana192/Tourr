@@ -156,6 +156,7 @@ export default function Invoices() {
   const [existingGuestInvoices, setExistingGuestInvoices] = useState<InvoiceDocument[]>([]);
   const [tourSearch, setTourSearch] = useState("");
   const [savedSearch, setSavedSearch] = useState("");
+  const [savedDateSearch, setSavedDateSearch] = useState("");
   const [savedInvoicesOpen, setSavedInvoicesOpen] = useState(false);
   const [deleteInvoiceId, setDeleteInvoiceId] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -211,6 +212,9 @@ export default function Invoices() {
     `${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description}`
       .toLowerCase().includes(savedSearch.trim().toLowerCase()),
   );
+  const dateFilteredInvoices = savedDateSearch
+    ? savedInvoicesByDate.filter((entry) => (entry.updatedAt || entry.createdAt || entry.invoiceDate).slice(0, 10) === savedDateSearch)
+    : savedInvoicesByDate;
   const canEmailInvoice = Boolean(invoice.tourId && invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id) && tours.some((tour) => tour.id === invoice.tourId));
 
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
@@ -713,10 +717,14 @@ export default function Invoices() {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>All saved invoices</DialogTitle>
-            <DialogDescription>Sorted by the most recent save or edit date.</DialogDescription>
+            <DialogDescription>Sorted by the most recent save or edit date. Filter by that date below.</DialogDescription>
           </DialogHeader>
+          <div className="flex items-center gap-2">
+            <Input type="date" aria-label="Filter saved invoices by date" value={savedDateSearch} onChange={(event) => setSavedDateSearch(event.target.value)} />
+            {savedDateSearch && <Button variant="outline" onClick={() => setSavedDateSearch("")}>Clear date</Button>}
+          </div>
           <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
-            {savedInvoicesByDate.length ? renderSavedInvoiceRows(savedInvoicesByDate) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved invoices yet.</p>}
+            {dateFilteredInvoices.length ? renderSavedInvoiceRows(dateFilteredInvoices) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">{savedDateSearch ? "No invoices were saved or edited on that date." : "No saved invoices yet."}</p>}
           </div>
         </DialogContent>
       </Dialog>
