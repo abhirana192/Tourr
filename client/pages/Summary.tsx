@@ -36,6 +36,7 @@ interface Tour {
 interface Activity {
   name: string;
   timings: string[];
+  participants?: number;
   notes?: string;
 }
 
@@ -78,6 +79,7 @@ interface GuestActivityRow {
   dayNumber?: number;
   activityDate?: string;
   activityName?: string;
+  activityParticipants?: number;
   activityNotes?: string;
 }
 
@@ -462,6 +464,10 @@ export default function Summary() {
                         dayNumber: dayIndex,
                         activityDate: activityDateStr,
                         activityName: timingData.name,
+                        activityParticipants: Math.min(
+                          Math.max(1, Math.floor(activity.participants ?? tour.pax)),
+                          Math.max(1, tour.pax),
+                        ),
                         activityNotes: activityNote,
                       };
 
@@ -612,7 +618,7 @@ export default function Summary() {
                   ["Arrival Pax", arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0)],
                   ["Departures", departures.length],
                   ["Departure Pax", departures.reduce((sum, guest) => sum + (guest.pax || 0), 0)],
-                  ["Activity Participants", filteredActivities.reduce((sum, activity) => sum + activity.guests.length, 0)],
+                  ["Activity Participants", filteredActivities.reduce((sum, activity) => sum + activity.guests.reduce((total, guest) => total + (guest.activityParticipants ?? guest.pax ?? 0), 0), 0)],
                 ]);
                 const arrivalsSheet = XLSX.utils.aoa_to_sheet([
                   ["Name", "Language", "Pax", "Tour Duration", "Hotel", "Agent", "Arrival Date", "Arrival Time", "Arrival Flight", "Notes"],
@@ -635,20 +641,20 @@ export default function Summary() {
                 const accommodationSectionRows: number[] = [];
                 const activityHeaderRows: number[] = [];
                 const activityGuestRows: number[] = [];
-                const activityHeaders = ["No.", "Guest", "Language", "Pax", "Tour", "Invoice", "Agent", "Activity Date", "Day", "Time", "Arrival", "Departure", "Activity Notes"];
+                const activityHeaders = ["No.", "Guest", "Language", "Pax", "Activity Participants", "Tour", "Invoice", "Agent", "Activity Date", "Day", "Time", "Arrival", "Departure", "Activity Notes"];
 
                 for (const activity of filteredActivities) {
                   if (activity.guests.length === 0) continue;
-                  const activityPaxTotal = activity.guests.reduce((sum, guest) => sum + (guest.pax || 0), 0);
-                  activitySheetRows.push([`${activity.activityName} — ${activity.guests.length} guest${activity.guests.length !== 1 ? "s" : ""} scheduled (${activityPaxTotal} pax)`]);
+                  const activityParticipantTotal = activity.guests.reduce((sum, guest) => sum + (guest.activityParticipants ?? guest.pax ?? 0), 0);
+                  activitySheetRows.push([`${activity.activityName} — ${activity.guests.length} guest${activity.guests.length !== 1 ? "s" : ""} scheduled (${activityParticipantTotal} participants)`]);
                   activitySectionRows.push(activitySheetRows.length);
-                  activitySectionMerges.push(XLSX.utils.decode_range(`A${activitySheetRows.length}:M${activitySheetRows.length}`));
+                  activitySectionMerges.push(XLSX.utils.decode_range(`A${activitySheetRows.length}:N${activitySheetRows.length}`));
 
                   for (const [accommodation, guests] of groupGuestsByAccommodation(activity.guests)) {
-                    const hotelPaxTotal = guests.reduce((sum, guest) => sum + (guest.pax || 0), 0);
-                    activitySheetRows.push([`${accommodation} — ${guests.length} guest${guests.length !== 1 ? "s" : ""} (${hotelPaxTotal} pax)`]);
+                    const hotelParticipantTotal = guests.reduce((sum, guest) => sum + (guest.activityParticipants ?? guest.pax ?? 0), 0);
+                    activitySheetRows.push([`${accommodation} — ${guests.length} guest${guests.length !== 1 ? "s" : ""} (${hotelParticipantTotal} participants)`]);
                     accommodationSectionRows.push(activitySheetRows.length);
-                    accommodationSectionMerges.push(XLSX.utils.decode_range(`A${activitySheetRows.length}:M${activitySheetRows.length}`));
+                    accommodationSectionMerges.push(XLSX.utils.decode_range(`A${activitySheetRows.length}:N${activitySheetRows.length}`));
                     activitySheetRows.push(activityHeaders);
                     activityHeaderRows.push(activitySheetRows.length);
                     guests.forEach((guest, index) => {
@@ -657,6 +663,7 @@ export default function Summary() {
                         guest.guestName,
                         guest.language,
                         guest.pax,
+                        guest.activityParticipants ?? guest.pax,
                         guest.tourName,
                         guest.invoiceNumber,
                         guest.agent,
@@ -675,7 +682,7 @@ export default function Summary() {
 
                 const activitiesSheet = XLSX.utils.aoa_to_sheet(activitySheetRows);
                 activitiesSheet["!merges"] = [
-                  XLSX.utils.decode_range("A1:M1"),
+                  XLSX.utils.decode_range("A1:N1"),
                   ...activitySectionMerges,
                   ...accommodationSectionMerges,
                 ];
@@ -692,7 +699,7 @@ export default function Summary() {
                   alignment: { horizontal: "center", vertical: "center", wrapText: true },
                   border: activityCellBorder,
                 };
-                for (let column = 0; column < 13; column += 1) {
+                for (let column = 0; column < 14; column += 1) {
                   const titleCell = XLSX.utils.encode_cell({ r: 0, c: column });
                   if (!activitiesSheet[titleCell]) activitiesSheet[titleCell] = { t: "z" };
                   activitiesSheet[titleCell].s = {
@@ -702,7 +709,7 @@ export default function Summary() {
                   };
                 }
                 for (let row = 1; row <= 3; row += 1) {
-                  for (let column = 0; column < 13; column += 1) {
+                  for (let column = 0; column < 14; column += 1) {
                     const cell = activitiesSheet[XLSX.utils.encode_cell({ r: row, c: column })];
                     if (cell) cell.s = {
                       fill: { fgColor: { rgb: row % 2 === 1 ? "DCE6F1" : "EAF1F8" } },
@@ -714,7 +721,7 @@ export default function Summary() {
                 }
                 for (const row of activitySectionRows) {
                   activitiesSheet["!rows"][row - 1] = { hpt: 26 };
-                  for (let column = 0; column < 13; column += 1) {
+                  for (let column = 0; column < 14; column += 1) {
                     const cellRef = XLSX.utils.encode_cell({ r: row - 1, c: column });
                     if (!activitiesSheet[cellRef]) activitiesSheet[cellRef] = { t: "z" };
                     activitiesSheet[cellRef].s = {
@@ -726,7 +733,7 @@ export default function Summary() {
                 }
                 for (const row of accommodationSectionRows) {
                   activitiesSheet["!rows"][row - 1] = { hpt: 23 };
-                  for (let column = 0; column < 13; column += 1) {
+                  for (let column = 0; column < 14; column += 1) {
                     const cellRef = XLSX.utils.encode_cell({ r: row - 1, c: column });
                     if (!activitiesSheet[cellRef]) activitiesSheet[cellRef] = { t: "z" };
                     activitiesSheet[cellRef].s = {
@@ -742,20 +749,20 @@ export default function Summary() {
                 }
                 for (const row of activityHeaderRows) {
                   activitiesSheet["!rows"][row - 1] = { hpt: 24 };
-                  for (let column = 0; column < 13; column += 1) {
+                  for (let column = 0; column < 14; column += 1) {
                     const cell = activitiesSheet[XLSX.utils.encode_cell({ r: row - 1, c: column })];
                     if (cell) cell.s = activityHeaderStyle;
                   }
                 }
                 for (const [index, row] of activityGuestRows.entries()) {
                   activitiesSheet["!rows"][row - 1] = { hpt: 24 };
-                  for (let column = 0; column < 13; column += 1) {
+                  for (let column = 0; column < 14; column += 1) {
                     const cell = activitiesSheet[XLSX.utils.encode_cell({ r: row - 1, c: column })];
                     if (!cell) continue;
                     cell.s = {
                       fill: { fgColor: { rgb: index % 2 === 0 ? "FFFFFF" : "F1F6FB" } },
                       font: { name: "Aptos", sz: 10, color: { rgb: "24364B" } },
-                      alignment: { vertical: "center", horizontal: [0, 3, 8].includes(column) ? "center" : "left", wrapText: [1, 10, 11, 12].includes(column) },
+                      alignment: { vertical: "center", horizontal: [0, 3, 4, 8, 9].includes(column) ? "center" : "left", wrapText: [1, 11, 12, 13].includes(column) },
                       border: activityCellBorder,
                     };
                   }
@@ -772,7 +779,7 @@ export default function Summary() {
                 overviewSheet["!cols"] = [{ wch: 28 }, { wch: 24 }];
                 arrivalsSheet["!cols"] = [{ wch: 26 }, { wch: 14 }, { wch: 8 }, { wch: 16 }, { wch: 22 }, { wch: 18 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 32 }];
                 departuresSheet["!cols"] = arrivalsSheet["!cols"];
-                activitiesSheet["!cols"] = [{ wch: 8 }, { wch: 26 }, { wch: 14 }, { wch: 8 }, { wch: 24 }, { wch: 16 }, { wch: 18 }, { wch: 14 }, { wch: 8 }, { wch: 24 }, { wch: 28 }, { wch: 28 }, { wch: 32 }];
+                activitiesSheet["!cols"] = [{ wch: 8 }, { wch: 26 }, { wch: 14 }, { wch: 8 }, { wch: 20 }, { wch: 24 }, { wch: 16 }, { wch: 18 }, { wch: 14 }, { wch: 8 }, { wch: 24 }, { wch: 28 }, { wch: 28 }, { wch: 32 }];
                 assignmentsSheet["!cols"] = [{ wch: 36 }, { wch: 18 }, { wch: 36 }, { wch: 32 }];
                 XLSX.utils.book_append_sheet(workbook, overviewSheet, "Overview");
                 XLSX.utils.book_append_sheet(workbook, arrivalsSheet, "Arrivals");
@@ -824,7 +831,7 @@ export default function Summary() {
                 let activitiesSections = "";
                 filteredActivities.forEach((activity) => {
                   if (activity.guests.length === 0) return;
-                  const activityPaxCount = activity.guests.reduce((sum, guest) => sum + (guest.pax || 0), 0);
+                  const activityParticipantCount = activity.guests.reduce((sum, guest) => sum + (guest.activityParticipants ?? guest.pax ?? 0), 0);
                   const isAuroraVillage = activity.activityKey === "aurora_village_activity";
                   let tableHeaders = "";
                   let tableRows = "";
@@ -835,6 +842,7 @@ export default function Summary() {
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Name</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Language</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Pax</th>
+                        <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Activity Participants</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">T/D</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Hotel</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Agent</th>
@@ -850,6 +858,7 @@ export default function Summary() {
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.guestName}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.language}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.activityParticipants ?? guest.pax}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.tourDuration || "-"}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.accommodation}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.agent}</td>
@@ -866,6 +875,7 @@ export default function Summary() {
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Name</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Language</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Pax</th>
+                        <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd; text-align: center;">Activity Participants</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Tour</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Invoice</th>
                         <th style="padding: 8px; font-size: 11px; font-weight: bold; border: 1px solid #ddd;">Agent</th>
@@ -883,6 +893,7 @@ export default function Summary() {
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.guestName}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.language}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.activityParticipants ?? guest.pax}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.tourName}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.invoiceNumber}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${guest.agent}</td>
@@ -897,7 +908,7 @@ export default function Summary() {
                   const activityAssignment = tableAssignments.get(`activity-${activity.activityKey}`) || { van: "", employees: [], notes: "" };
                   activitiesSections += `
                     <div style="margin-top: 30px; page-break-inside: avoid;">
-                      <h3 style="font-size: 14px; font-weight: bold; color: #1e40af; margin-bottom: 12px; border-bottom: 2px solid #1e40af; padding-bottom: 8px;">${activity.activityName} (${activityPaxCount} guest${activityPaxCount !== 1 ? 's' : ''})</h3>
+                      <h3 style="font-size: 14px; font-weight: bold; color: #1e40af; margin-bottom: 12px; border-bottom: 2px solid #1e40af; padding-bottom: 8px;">${activity.activityName} (${activity.guests.length} guest${activity.guests.length !== 1 ? 's' : ''} scheduled, ${activityParticipantCount} participants)</h3>
                       <div style="margin-bottom: 12px; font-size: 11px; color: #666;">
                         <div><strong>Van:</strong> ${activityAssignment.van || "-"}</div>
                         <div><strong>Staff:</strong> ${activityAssignment.employees.length > 0 ? activityAssignment.employees.join(", ") : "-"}</div>
@@ -1400,7 +1411,7 @@ export default function Summary() {
                 <div className="flex justify-between items-start">
                   <div>
                     <h2 className="text-xl font-bold text-blue-900">{activityData.activityName}</h2>
-                    <p className="text-sm text-blue-700 mt-1">{activityData.guests.reduce((sum, guest) => sum + (guest.pax || 0), 0)} guest{activityData.guests.reduce((sum, guest) => sum + (guest.pax || 0), 0) !== 1 ? "s" : ""} scheduled</p>
+                    <p className="text-sm text-blue-700 mt-1">{activityData.guests.length} guest{activityData.guests.length !== 1 ? "s" : ""} scheduled · {activityData.guests.reduce((sum, guest) => sum + (guest.activityParticipants ?? guest.pax ?? 0), 0)} participants</p>
                   </div>
                   <div className="flex gap-4 items-end">
                     {editingTableKey === `activity-${activityData.activityKey}` ? (
@@ -1553,6 +1564,7 @@ export default function Summary() {
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">Name</th>
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">Language</th>
                             <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 border-r border-gray-200">Pax</th>
+                            <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 border-r border-gray-200">Activity Participants</th>
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">T/D</th>
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">Hotel</th>
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">Agent</th>
@@ -1568,6 +1580,7 @@ export default function Summary() {
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">Name</th>
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">Language</th>
                             <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 border-r border-gray-200">Pax</th>
+                            <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 border-r border-gray-200">Activity Participants</th>
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">Tour</th>
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">Invoice</th>
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-r border-gray-200">Agent</th>
@@ -1582,8 +1595,8 @@ export default function Summary() {
                     {groupGuestsByAccommodation(activityData.guests).map(([accommodation, guests]) => (
                       <tbody key={accommodation}>
                         <tr className="bg-blue-50 border-b border-blue-200">
-                          <td colSpan={activityData.activityKey === "aurora_village_activity" ? 12 : 11} className="px-4 py-2 text-sm font-semibold text-blue-900">
-                            {accommodation} — {guests.length} guest{guests.length !== 1 ? "s" : ""} <span className="font-normal text-blue-700">({guests.reduce((sum, guest) => sum + (guest.pax || 0), 0)} pax)</span>
+                          <td colSpan={activityData.activityKey === "aurora_village_activity" ? 13 : 12} className="px-4 py-2 text-sm font-semibold text-blue-900">
+                            {accommodation} — {guests.length} guest{guests.length !== 1 ? "s" : ""} <span className="font-normal text-blue-700">({guests.reduce((sum, guest) => sum + (guest.activityParticipants ?? guest.pax ?? 0), 0)} participants)</span>
                           </td>
                         </tr>
                         {guests.map((guest, idx) => {
@@ -1599,6 +1612,7 @@ export default function Summary() {
                               <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}</td>
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.language}</td>
                               <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.pax}</td>
+                              <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.activityParticipants ?? guest.pax}</td>
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.tourDuration || "-"}</td>
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.accommodation}</td>
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.agent}</td>
@@ -1661,6 +1675,7 @@ export default function Summary() {
                             <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}</td>
                             <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.language}</td>
                             <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.pax}</td>
+                            <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.activityParticipants ?? guest.pax}</td>
                             <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.tourName}</td>
                             <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.invoiceNumber}</td>
                             <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.agent}</td>
