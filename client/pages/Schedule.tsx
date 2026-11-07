@@ -713,7 +713,16 @@ export default function Schedule() {
       left: { style: "thin", color: { rgb: "D7E0EA" } },
       right: { style: "thin", color: { rgb: "D7E0EA" } },
     };
+    const activityBorder = {
+      top: { style: "thin", color: { rgb: "7B8FA3" } },
+      bottom: { style: "thin", color: { rgb: "7B8FA3" } },
+      left: { style: "medium", color: { rgb: "536B82" } },
+      right: { style: "medium", color: { rgb: "536B82" } },
+    };
+    const activityActiveFills = ["A9D18E", "9DC3E6", "8EAADB", "C6E0B4", "F4B183", "B4A7D6", "E6B8B7", "A4C2F4", "FFE699"];
+    const activityInactiveFills = ["F2F8EC", "EFF6FC", "EFF3FA", "F3F8ED", "FEF4EB", "F4F1F8", "FCF0F0", "EFF4FC", "FFFAE8"];
     const headerFills = headers.map((_, index) => {
+      if (index >= 15 && index <= 23) return activityActiveFills[index - 15];
       if (index === 6) return "FCE4D6";
       if (index === 13 || index === 14) return "DDEBF7";
       if (index === 15) return "E2F0D9";
@@ -755,25 +764,31 @@ export default function Schedule() {
 
     for (let rowIndex = 5; rowIndex < rows.length + 5; rowIndex += 1) {
       const isCancelled = rows[rowIndex - 5][27] === "CANCELLED";
-      const fill = isCancelled ? "FCE4D6" : rowIndex % 2 === 0 ? "F3F7FB" : "FFFFFF";
+      const rowFill = isCancelled ? "FCE4D6" : rowIndex % 2 === 0 ? "F3F7FB" : "FFFFFF";
       worksheet["!rows"][rowIndex] = { hpt: 28 };
       for (let column = 0; column < headers.length; column += 1) {
         const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: column })];
         if (!cell) continue;
+        const isActivity = column >= 15 && column <= 23;
+        const activityValue = rows[rowIndex - 5][column];
+        const hasActivity = isActivity && typeof activityValue === "string" && activityValue.trim() !== "" && !/^(no|-)$/i.test(activityValue.trim());
+        const fill = isActivity
+          ? hasActivity ? activityActiveFills[column - 15] : activityInactiveFills[column - 15]
+          : rowFill;
         cell.s = {
           fill: { fgColor: { rgb: fill } },
           font: {
             name: "Aptos",
             sz: 10,
-            bold: isCancelled || column === 3 || column === 4 || column === 27,
-            color: { rgb: isCancelled ? "9C0006" : "24364B" },
+            bold: isCancelled || column === 3 || column === 4 || column === 27 || hasActivity,
+            color: { rgb: isCancelled ? "9C0006" : isActivity && !hasActivity ? "697887" : "24364B" },
           },
           alignment: {
             vertical: "center",
             horizontal: column === 5 ? "center" : "left",
-            wrapText: column === 6 || column === 26,
+            wrapText: column === 6 || column === 26 || isActivity,
           },
-          border,
+          border: isActivity ? activityBorder : border,
         };
       }
       const statusCell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: 27 })];
