@@ -534,8 +534,8 @@ export async function deleteAssignment(id: string) {
 
 export async function getInvoices() {
   const database = await getDatabase();
-  return queryRows<{ document_json: string }>(database, "SELECT document_json FROM invoices ORDER BY updated_at DESC")
-    .map(({ document_json }) => JSON.parse(document_json));
+  return queryRows<{ document_json: string; created_at: string; updated_at: string }>(database, "SELECT document_json, created_at, updated_at FROM invoices ORDER BY updated_at DESC")
+    .map(({ document_json, created_at, updated_at }) => ({ ...JSON.parse(document_json), createdAt: created_at, updatedAt: updated_at }));
 }
 
 export async function saveInvoice(invoice: Record<string, unknown>) {
@@ -543,8 +543,8 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   const now = new Date().toISOString();
   const tourId = typeof invoice.tourId === "string" ? invoice.tourId : "";
   const invoiceNumber = ensureUniqueInvoiceNumber(database, invoice.invoiceNumber, tourId, String(invoice.id));
-  const savedInvoice = { ...invoice, invoiceNumber };
-  const existing = queryOne<{ tour_id: string }>(database, "SELECT tour_id FROM invoices WHERE id = ?", [invoice.id]);
+  const existing = queryOne<{ tour_id: string; created_at: string }>(database, "SELECT tour_id, created_at FROM invoices WHERE id = ?", [invoice.id]);
+  const savedInvoice = { ...invoice, invoiceNumber, createdAt: existing?.created_at || now, updatedAt: now };
 
   database.run(
     `INSERT INTO invoices (id, tour_id, invoice_number, customer_name, document_json, created_at, updated_at)

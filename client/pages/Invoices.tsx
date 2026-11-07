@@ -32,6 +32,8 @@ type InvoiceItem = {
 
 type InvoiceDocument = {
   id: string;
+  createdAt?: string;
+  updatedAt?: string;
   tourId: string;
   companyName: string;
   companyAddress: string;
@@ -154,6 +156,7 @@ export default function Invoices() {
   const [existingGuestInvoices, setExistingGuestInvoices] = useState<InvoiceDocument[]>([]);
   const [tourSearch, setTourSearch] = useState("");
   const [savedSearch, setSavedSearch] = useState("");
+  const [savedInvoicesOpen, setSavedInvoicesOpen] = useState(false);
   const [deleteInvoiceId, setDeleteInvoiceId] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -200,7 +203,11 @@ export default function Invoices() {
     `${tourCustomerName(tour)} ${tour.email || ""} ${tour.invoice || ""} ${tour.start_date || ""} ${tour.name || ""}`
       .toLowerCase().includes(tourSearch.trim().toLowerCase()),
   ).slice(0, 6) : [];
-  const matchingInvoices = savedInvoices.filter((entry) =>
+  const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
+    (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
+    (Date.parse(a.updatedAt || a.createdAt || a.invoiceDate) || 0),
+  );
+  const matchingInvoices = savedInvoicesByDate.filter((entry) =>
     `${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description}`
       .toLowerCase().includes(savedSearch.trim().toLowerCase()),
   );
@@ -517,6 +524,7 @@ export default function Invoices() {
   };
 
   const openSavedInvoiceEmail = (savedInvoice: InvoiceDocument) => {
+    setSavedInvoicesOpen(false);
     setInvoice(savedInvoice);
     setSelectedSavedId(savedInvoice.id);
     setInvoiceSaved(true);
@@ -568,6 +576,23 @@ export default function Invoices() {
       setSending(false);
     }
   };
+
+  const renderSavedInvoiceRows = (entries: InvoiceDocument[]) => entries.map((entry) => {
+    const active = selectedSavedId === entry.id;
+    const savedAt = entry.updatedAt || entry.createdAt || entry.invoiceDate;
+    return <div key={entry.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${active ? "border-emerald-300 bg-emerald-50" : "border-slate-200"}`}>
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-slate-900">{entry.customerName || "Unnamed customer"}</p>
+        <p className="truncate text-xs text-slate-600">Invoice {entry.invoiceNumber || "Unnumbered"}{entry.description ? ` · ${entry.description}` : ""}</p>
+        <p className="text-xs text-slate-500">Saved {savedAt ? new Date(savedAt).toLocaleDateString() : "date unavailable"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => { setInvoice(entry); setSelectedGuestId(entry.tourId); setSelectedSavedId(entry.id); setInvoiceSaved(true); setSavedInvoicesOpen(false); }}>{active ? "Editing" : "Open / edit"}</Button>
+        <Button size="sm" variant="outline" disabled={!entry.tourId || !tours.some((tour) => tour.id === entry.tourId)} onClick={() => openSavedInvoiceEmail(entry)} title={!entry.tourId ? "Assign a guest and save before emailing" : undefined}><Mail /> Email</Button>
+        <Button size="icon" variant="ghost" aria-label={`Delete invoice ${entry.invoiceNumber || "unnumbered"} for ${entry.customerName || "unnamed customer"}`} onClick={() => { setSavedInvoicesOpen(false); setDeleteInvoiceId(entry.id); }} className="text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></Button>
+      </div>
+    </div>;
+  });
 
   const addItem = () => updateInvoice("items", [...invoice.items, { id: newId(), description: "", quantity: 1, unitPrice: 0, discount: 0 }]);
   const updateItem = (id: string, key: keyof InvoiceItem, value: string | number) =>
@@ -668,34 +693,33 @@ export default function Invoices() {
           <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
-                <h2 className="font-semibold text-slate-900">Saved invoices <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{savedInvoices.length}</span></h2>
-                <p className="text-xs text-slate-500">Open, email, or remove a saved invoice.</p>
+                <h2 className="font-semibold text-slate-900">Find a saved invoice</h2>
+                <p className="text-xs text-slate-500">Search by invoice number, guest, email, or tour.</p>
               </div>
+              <Button variant="outline" size="sm" onClick={() => setSavedInvoicesOpen(true)}>See all ({savedInvoices.length})</Button>
             </div>
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <Input value={savedSearch} onChange={(event) => setSavedSearch(event.target.value)} className="pl-9" placeholder="Search invoice number, guest, email, or tour" aria-label="Search saved invoices" />
             </div>
-            <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-              {matchingInvoices.length ? matchingInvoices.map((entry) => {
-                const active = selectedSavedId === entry.id;
-                return <div key={entry.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${active ? "border-emerald-300 bg-emerald-50" : "border-slate-200"}`}>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">{entry.customerName || "Unnamed customer"}</p>
-                    <p className="truncate text-xs text-slate-600">Invoice {entry.invoiceNumber || "Unnumbered"}{entry.description ? ` · ${entry.description}` : ""}</p>
-                    <p className="text-xs text-slate-500">{entry.invoiceDate || "No invoice date"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => { setInvoice(entry); setSelectedGuestId(entry.tourId); setSelectedSavedId(entry.id); setInvoiceSaved(true); }}>{active ? "Editing" : "Open / edit"}</Button>
-                    <Button size="sm" variant="outline" disabled={!entry.tourId || !tours.some((tour) => tour.id === entry.tourId)} onClick={() => openSavedInvoiceEmail(entry)} title={!entry.tourId ? "Assign a guest and save before emailing" : undefined}><Mail /> Email</Button>
-                    <Button size="icon" variant="ghost" aria-label={`Delete invoice ${entry.invoiceNumber || "unnumbered"} for ${entry.customerName || "unnamed customer"}`} onClick={() => setDeleteInvoiceId(entry.id)} className="text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                </div>;
-              }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">{savedInvoices.length ? "No invoices match that search." : "No saved invoices yet. Save an invoice and it will appear here."}</p>}
-            </div>
+            {savedSearch.trim() && <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
+              {matchingInvoices.length ? renderSavedInvoiceRows(matchingInvoices) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved invoices match that search.</p>}
+            </div>}
           </section>
         </div>
       </div>
+
+      <Dialog open={savedInvoicesOpen} onOpenChange={setSavedInvoicesOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>All saved invoices</DialogTitle>
+            <DialogDescription>Sorted by the most recent save or edit date.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
+            {savedInvoicesByDate.length ? renderSavedInvoiceRows(savedInvoicesByDate) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved invoices yet.</p>}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : (
         <article id="invoice-paper" className="invoice-paper">
