@@ -602,7 +602,7 @@ export default function Summary() {
             </button>
             <button
               onClick={async () => {
-                const XLSX = await import("xlsx");
+                const XLSX = await import("xlsx-js-style");
                 const workbook = XLSX.utils.book_new();
                 const overviewSheet = XLSX.utils.aoa_to_sheet([
                   ["Summary Report"],
@@ -631,19 +631,26 @@ export default function Summary() {
                 ];
                 const activitySectionMerges: ReturnType<typeof XLSX.utils.decode_range>[] = [];
                 const accommodationSectionMerges: ReturnType<typeof XLSX.utils.decode_range>[] = [];
+                const activitySectionRows: number[] = [];
+                const accommodationSectionRows: number[] = [];
+                const activityHeaderRows: number[] = [];
+                const activityGuestRows: number[] = [];
                 const activityHeaders = ["No.", "Guest", "Language", "Pax", "Tour", "Invoice", "Agent", "Activity Date", "Day", "Time", "Arrival", "Departure", "Activity Notes"];
 
                 for (const activity of filteredActivities) {
                   if (activity.guests.length === 0) continue;
                   const activityPaxTotal = activity.guests.reduce((sum, guest) => sum + (guest.pax || 0), 0);
                   activitySheetRows.push([`${activity.activityName} — ${activity.guests.length} guest${activity.guests.length !== 1 ? "s" : ""} scheduled (${activityPaxTotal} pax)`]);
+                  activitySectionRows.push(activitySheetRows.length);
                   activitySectionMerges.push(XLSX.utils.decode_range(`A${activitySheetRows.length}:M${activitySheetRows.length}`));
 
                   for (const [accommodation, guests] of groupGuestsByAccommodation(activity.guests)) {
                     const hotelPaxTotal = guests.reduce((sum, guest) => sum + (guest.pax || 0), 0);
                     activitySheetRows.push([`${accommodation} — ${guests.length} guest${guests.length !== 1 ? "s" : ""} (${hotelPaxTotal} pax)`]);
+                    accommodationSectionRows.push(activitySheetRows.length);
                     accommodationSectionMerges.push(XLSX.utils.decode_range(`A${activitySheetRows.length}:M${activitySheetRows.length}`));
                     activitySheetRows.push(activityHeaders);
+                    activityHeaderRows.push(activitySheetRows.length);
                     guests.forEach((guest, index) => {
                       activitySheetRows.push([
                         index + 1,
@@ -660,6 +667,7 @@ export default function Summary() {
                         [guest.departure, guest.departureTime, guest.departureFlight].filter(Boolean).join(" "),
                         guest.activityNotes || "",
                       ]);
+                      activityGuestRows.push(activitySheetRows.length);
                     });
                     activitySheetRows.push([]);
                   }
@@ -671,6 +679,87 @@ export default function Summary() {
                   ...activitySectionMerges,
                   ...accommodationSectionMerges,
                 ];
+                activitiesSheet["!rows"] = [{ hpt: 32 }, { hpt: 22 }, { hpt: 22 }, { hpt: 22 }];
+                const activityCellBorder = {
+                  top: { style: "thin", color: { rgb: "B8C7D8" } },
+                  bottom: { style: "thin", color: { rgb: "B8C7D8" } },
+                  left: { style: "medium", color: { rgb: "6B8299" } },
+                  right: { style: "medium", color: { rgb: "6B8299" } },
+                };
+                const activityHeaderStyle = {
+                  fill: { fgColor: { rgb: "4472C4" } },
+                  font: { name: "Aptos", sz: 10, bold: true, color: { rgb: "FFFFFF" } },
+                  alignment: { horizontal: "center", vertical: "center", wrapText: true },
+                  border: activityCellBorder,
+                };
+                for (let column = 0; column < 13; column += 1) {
+                  const titleCell = XLSX.utils.encode_cell({ r: 0, c: column });
+                  if (!activitiesSheet[titleCell]) activitiesSheet[titleCell] = { t: "z" };
+                  activitiesSheet[titleCell].s = {
+                    fill: { fgColor: { rgb: "17365D" } },
+                    font: { name: "Aptos Display", sz: 16, bold: true, color: { rgb: "FFFFFF" } },
+                    alignment: { vertical: "center", horizontal: "left" },
+                  };
+                }
+                for (let row = 1; row <= 3; row += 1) {
+                  for (let column = 0; column < 13; column += 1) {
+                    const cell = activitiesSheet[XLSX.utils.encode_cell({ r: row, c: column })];
+                    if (cell) cell.s = {
+                      fill: { fgColor: { rgb: row % 2 === 1 ? "DCE6F1" : "EAF1F8" } },
+                      font: { name: "Aptos", sz: 10, bold: column === 0 || column === 1, color: { rgb: "17365D" } },
+                      alignment: { vertical: "center" },
+                      border: activityCellBorder,
+                    };
+                  }
+                }
+                for (const row of activitySectionRows) {
+                  activitiesSheet["!rows"][row - 1] = { hpt: 26 };
+                  for (let column = 0; column < 13; column += 1) {
+                    const cellRef = XLSX.utils.encode_cell({ r: row - 1, c: column });
+                    if (!activitiesSheet[cellRef]) activitiesSheet[cellRef] = { t: "z" };
+                    activitiesSheet[cellRef].s = {
+                      fill: { fgColor: { rgb: "17365D" } },
+                      font: { name: "Aptos", sz: 12, bold: true, color: { rgb: "FFFFFF" } },
+                      alignment: { vertical: "center" },
+                    };
+                  }
+                }
+                for (const row of accommodationSectionRows) {
+                  activitiesSheet["!rows"][row - 1] = { hpt: 23 };
+                  for (let column = 0; column < 13; column += 1) {
+                    const cellRef = XLSX.utils.encode_cell({ r: row - 1, c: column });
+                    if (!activitiesSheet[cellRef]) activitiesSheet[cellRef] = { t: "z" };
+                    activitiesSheet[cellRef].s = {
+                      fill: { fgColor: { rgb: "DDEBF7" } },
+                      font: { name: "Aptos", sz: 10, bold: true, color: { rgb: "1F4E78" } },
+                      alignment: { vertical: "center" },
+                      border: {
+                        top: { style: "medium", color: { rgb: "6B8299" } },
+                        bottom: { style: "medium", color: { rgb: "6B8299" } },
+                      },
+                    };
+                  }
+                }
+                for (const row of activityHeaderRows) {
+                  activitiesSheet["!rows"][row - 1] = { hpt: 24 };
+                  for (let column = 0; column < 13; column += 1) {
+                    const cell = activitiesSheet[XLSX.utils.encode_cell({ r: row - 1, c: column })];
+                    if (cell) cell.s = activityHeaderStyle;
+                  }
+                }
+                for (const [index, row] of activityGuestRows.entries()) {
+                  activitiesSheet["!rows"][row - 1] = { hpt: 24 };
+                  for (let column = 0; column < 13; column += 1) {
+                    const cell = activitiesSheet[XLSX.utils.encode_cell({ r: row - 1, c: column })];
+                    if (!cell) continue;
+                    cell.s = {
+                      fill: { fgColor: { rgb: index % 2 === 0 ? "FFFFFF" : "F1F6FB" } },
+                      font: { name: "Aptos", sz: 10, color: { rgb: "24364B" } },
+                      alignment: { vertical: "center", horizontal: [0, 3, 8].includes(column) ? "center" : "left", wrapText: [1, 10, 11, 12].includes(column) },
+                      border: activityCellBorder,
+                    };
+                  }
+                }
                 const assignmentsSheet = XLSX.utils.aoa_to_sheet([
                   ["Assignment", "Van", "Staff", "Notes"],
                   ...Array.from(tableAssignments)
@@ -690,7 +779,7 @@ export default function Summary() {
                 XLSX.utils.book_append_sheet(workbook, departuresSheet, "Departures");
                 XLSX.utils.book_append_sheet(workbook, activitiesSheet, "Activities");
                 XLSX.utils.book_append_sheet(workbook, assignmentsSheet, "Assignments");
-                XLSX.writeFile(workbook, `summary-${filterFromDate}-to-${filterToDate}.xlsx`);
+                XLSX.writeFile(workbook, `summary-hotel-sections-${filterFromDate}-to-${filterToDate}.xlsx`);
               }}
               className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm font-medium flex items-center gap-2"
             >
