@@ -24,6 +24,7 @@ export const saveAssignment: RequestHandler = async (req, res) => {
       activityDate,
       van,
       employees,
+      vehicles,
     } = req.body;
 
     if (!assignmentType || !assignmentKey || !activityDate) {
@@ -33,12 +34,21 @@ export const saveAssignment: RequestHandler = async (req, res) => {
       return;
     }
 
+    if (vehicles !== undefined && (!Array.isArray(vehicles) || vehicles.some((vehicle) =>
+      typeof vehicle?.van !== "string" || !Array.isArray(vehicle.employees) ||
+      vehicle.employees.some((employee: unknown) => typeof employee !== "string")
+    ))) {
+      res.status(400).json({ error: "Invalid vehicle assignments" });
+      return;
+    }
+
     const assignment = await saveAssignmentInSqlite(
       assignmentType,
       assignmentKey,
       activityDate,
       van || "",
       employees || "",
+      vehicles === undefined ? undefined : JSON.stringify(vehicles),
     );
 
     res.json(assignment);

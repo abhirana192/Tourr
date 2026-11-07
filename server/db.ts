@@ -181,11 +181,19 @@ function initializeSchema(database: SqlJsDatabase) {
       activity_date TEXT NOT NULL,
       van TEXT NOT NULL DEFAULT '',
       employees TEXT NOT NULL DEFAULT '',
+      vehicles TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       UNIQUE (assignment_type, assignment_key, activity_date)
     )
   `);
+
+  const assignmentColumns = new Set(
+    queryRows<{ name: string }>(database, "PRAGMA table_info(assignments)").map((column) => column.name),
+  );
+  if (!assignmentColumns.has("vehicles")) {
+    database.run("ALTER TABLE assignments ADD COLUMN vehicles TEXT NOT NULL DEFAULT '[]'");
+  }
 
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_start_date ON tours(start_date)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_invoice ON tours(invoice)");
@@ -430,17 +438,21 @@ export async function saveAssignment(
   activityDate: string,
   van: string,
   employees: string,
+  vehicles?: string,
 ) {
   const database = await getDatabase();
   const existing = await getAssignmentByKey(assignmentType, assignmentKey, activityDate);
   const now = new Date().toISOString();
   if (existing) {
-    database.run("UPDATE assignments SET van = ?, employees = ?, updated_at = ? WHERE id = ?", [van, employees, now, existing.id]);
+    database.run(
+      "UPDATE assignments SET van = ?, employees = ?, vehicles = ?, updated_at = ? WHERE id = ?",
+      [van, employees, vehicles ?? existing.vehicles ?? "[]", now, existing.id],
+    );
   } else {
     database.run(
-      `INSERT INTO assignments (id, assignment_type, assignment_key, activity_date, van, employees, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [`assignment-${Date.now()}`, assignmentType, assignmentKey, activityDate, van, employees, now, now],
+      `INSERT INTO assignments (id, assignment_type, assignment_key, activity_date, van, employees, vehicles, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [`assignment-${Date.now()}`, assignmentType, assignmentKey, activityDate, van, employees, vehicles ?? "[]", now, now],
     );
   }
   saveDatabase();
