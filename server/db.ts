@@ -195,6 +195,18 @@ function initializeSchema(database: SqlJsDatabase) {
     database.run("ALTER TABLE assignments ADD COLUMN vehicles TEXT NOT NULL DEFAULT '[]'");
   }
 
+  database.run(`
+    CREATE TABLE IF NOT EXISTS invoices (
+      id TEXT PRIMARY KEY,
+      tour_id TEXT NOT NULL DEFAULT '',
+      invoice_number TEXT NOT NULL DEFAULT '',
+      customer_name TEXT NOT NULL DEFAULT '',
+      document_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_start_date ON tours(start_date)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_invoice ON tours(invoice)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_name ON tours(name)");
@@ -466,4 +478,28 @@ export async function deleteAssignment(id: string) {
   database.run("DELETE FROM assignments WHERE id = ?", [id]);
   saveDatabase();
   return true;
+}
+
+export async function getInvoices() {
+  const database = await getDatabase();
+  return queryRows<{ document_json: string }>(database, "SELECT document_json FROM invoices ORDER BY updated_at DESC")
+    .map(({ document_json }) => JSON.parse(document_json));
+}
+
+export async function saveInvoice(invoice: Record<string, unknown>) {
+  const database = await getDatabase();
+  const now = new Date().toISOString();
+  database.run(
+    `INSERT INTO invoices (id, tour_id, invoice_number, customer_name, document_json, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       tour_id = excluded.tour_id,
+       invoice_number = excluded.invoice_number,
+       customer_name = excluded.customer_name,
+       document_json = excluded.document_json,
+       updated_at = excluded.updated_at`,
+    [invoice.id, invoice.tourId || "", invoice.invoiceNumber || "", invoice.customerName || "", JSON.stringify(invoice), now, now],
+  );
+  saveDatabase();
+  return invoice;
 }

@@ -48,6 +48,7 @@ export default function Navigation() {
     { label: "Monthly Plan", path: "/monthly-plan" },
     { label: "Arrival", path: "/arrival" },
     { label: "Summary", path: "/summary" },
+    { label: "Invoices", path: "/invoices" },
     ...(user?.role === "admin" ? [{ label: "Staff Management", path: "/staff" }] : []),
   ];
 

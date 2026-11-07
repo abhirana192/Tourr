@@ -13,6 +13,7 @@ import { getAllStaff, createStaff, updateStaff, deleteStaff } from "./routes/sta
 import { login, logout, getSession } from "./routes/auth";
 import { initializeDemo, initializePasswords } from "./routes/setup";
 import { getAssignments, saveAssignment, deleteAssignment } from "./routes/assignments";
+import { getInvoices, saveInvoice, emailInvoice } from "./routes/invoices";
 import { debugStatus, debugCreateAdminManual } from "./routes/debug";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -93,6 +94,11 @@ export function createServer() {
   app.get("/api/assignments", getAssignments);
   app.post("/api/assignments", saveAssignment);
   app.delete("/api/assignments/:id", deleteAssignment);
+
+  // Invoice routes
+  app.get("/api/invoices", getInvoices);
+  app.post("/api/invoices", saveInvoice);
+  app.post("/api/invoices/send", emailInvoice);
 
   // SPA Fallback - serve index.html for all non-API routes
   // This allows client-side routing to work properly

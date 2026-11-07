@@ -314,6 +314,38 @@ export async function sendNotificationEmail(
   }
 }
 
+export async function sendInvoiceEmail(
+  recipients: string[],
+  subject: string,
+  html: string,
+  text: string,
+  replyToEmail: string,
+  senderName: string,
+): Promise<void> {
+  const gmailUser = process.env.GMAIL_USER;
+  const gmailPassword = process.env.GMAIL_PASSWORD;
+  if (!gmailUser || !gmailPassword) {
+    throw new Error("Email is not configured. Set GMAIL_USER and GMAIL_PASSWORD on the app server.");
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 587,
+    secure: false,
+    auth: { user: gmailUser, pass: gmailPassword },
+  });
+
+  await transporter.sendMail({
+    from: `${senderName.replace(/[\\r\\n]/g, " ")} <${gmailUser}>`,
+    to: gmailUser,
+    bcc: recipients,
+    replyTo: replyToEmail,
+    subject,
+    html,
+    text,
+  });
+}
+
 async function sendViaNodemailer(
   to: string[],
   subject: string,
