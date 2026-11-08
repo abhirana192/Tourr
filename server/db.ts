@@ -623,6 +623,28 @@ export async function deleteQuotationPreset(id: string) {
   return true;
 }
 
+function invoiceBalanceDue(invoice: Record<string, any>) {
+  const subtotal = (Array.isArray(invoice.items) ? invoice.items : []).reduce((sum: number, item: Record<string, unknown>) => {
+    const quantity = Math.max(0, Number(item.quantity) || 0);
+    const unitPrice = Number(item.unitPrice) || 0;
+    const discount = Number(item.discount) || 0;
+    return sum + quantity * unitPrice - discount;
+  }, 0);
+  return Math.max(0, subtotal + (Number(invoice.gst) || 0) - (Number(invoice.paymentCredit) || 0));
+}
+
+function syncTourPaymentFromInvoices(database: SqlJsDatabase, tourId: string, updatedAt: string) {
+  const documents = queryRows<{ document_json: string }>(database,
+    "SELECT document_json FROM invoices WHERE tour_id = ? AND document_type = 'invoice'",
+    [tourId],
+  );
+  const balanceDue = documents.reduce((total, row) => total + invoiceBalanceDue(JSON.parse(row.document_json)), 0).toFixed(2);
+  const tour = queryOne<{ payment: string }>(database, "SELECT payment FROM tours WHERE id = ?", [tourId]);
+  if (tour && tour.payment !== balanceDue) {
+    database.run("UPDATE tours SET payment = ?, updated_at = ? WHERE id = ?", [balanceDue, updatedAt, tourId]);
+  }
+}
+
 export async function saveInvoice(invoice: Record<string, unknown>) {
   const database = await getDatabase();
   const now = new Date().toISOString();
@@ -674,9 +696,11 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
       [existing.tour_id, invoice.id],
     );
     database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [otherInvoice?.invoice_number || "", now, existing.tour_id]);
+    syncTourPaymentFromInvoices(database, existing.tour_id, now);
   }
   if (documentType === "invoice" && tourId) {
     database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, now, tourId]);
+    syncTourPaymentFromInvoices(database, tourId, now);
   }
   if (sourceQuotation) {
     const quotation = JSON.parse(sourceQuotation.document_json);
@@ -742,7 +766,9 @@ export async function deleteInvoice(id: string) {
   ) : null;
   const invoiceNumber = nextInvoice?.invoice_number || "";
   if (existing.document_type === "invoice" && existing.tour_id) {
-    database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, new Date().toISOString(), existing.tour_id]);
+    const updatedAt = new Date().toISOString();
+    database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, updatedAt, existing.tour_id]);
+    syncTourPaymentFromInvoices(database, existing.tour_id, updatedAt);
   }
 
   saveDatabase();

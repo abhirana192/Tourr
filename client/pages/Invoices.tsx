@@ -120,6 +120,11 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
 const currency = (amount: number) =>
   new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(Number.isFinite(amount) ? amount : 0);
 
+const invoiceBalanceDueValue = (document: InvoiceDocument) => Math.max(0,
+  document.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0), 0) +
+  (Number(document.gst) || 0) - (Number(document.paymentCredit) || 0),
+);
+
 const invoiceNumberValue = (input: HTMLInputElement) => {
   const normalized = input.value.replace(/^0+(?=[1-9])/, "");
   if (normalized !== input.value) input.value = normalized;
@@ -374,8 +379,17 @@ export default function Invoices() {
       setSelectedGuestId(result.documentType === "quotation" ? result.tourId : "");
       setSelectedSavedId(result.id);
       setInvoiceSaved(true);
-      if (result.documentType === "invoice" && result.tourId) {
-        setTours((current) => current.map((tour) => tour.id === result.tourId ? { ...tour, invoice: result.invoiceNumber } : tour));
+      const previousDocument = savedInvoices.find((entry) => entry.id === result.id);
+      const updatedInvoices = [result, ...savedInvoices.filter((entry) => entry.id !== result.id)];
+      if (result.documentType === "invoice") {
+        const affectedTourIds = new Set([previousDocument?.tourId, result.tourId].filter(Boolean));
+        setTours((current) => current.map((tour) => {
+          if (!affectedTourIds.has(tour.id)) return tour;
+          const tourInvoices = updatedInvoices.filter((entry) => entry.documentType === "invoice" && entry.tourId === tour.id);
+          const latestInvoice = [...tourInvoices].sort((a, b) => Date.parse(b.updatedAt || b.createdAt || "") - Date.parse(a.updatedAt || a.createdAt || ""))[0];
+          const balanceDue = tourInvoices.reduce((sum, entry) => sum + invoiceBalanceDueValue(entry), 0);
+          return { ...tour, invoice: latestInvoice?.invoiceNumber || "", payment: balanceDue.toFixed(2) };
+        }));
       }
       setSavedInvoices((current) => [
         result,
@@ -585,11 +599,15 @@ export default function Invoices() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not delete invoice");
-      setSavedInvoices((current) => current.filter((entry) => entry.id !== deleteInvoiceId).map((entry) => entry.id === result.reopenedQuotationId
+      const deletedDocument = savedInvoices.find((entry) => entry.id === deleteInvoiceId);
+      const remainingDocuments = savedInvoices.filter((entry) => entry.id !== deleteInvoiceId);
+      setSavedInvoices(remainingDocuments.map((entry) => entry.id === result.reopenedQuotationId
         ? { ...entry, convertedToInvoiceId: undefined }
         : entry));
-      if (result.tourId && savedInvoices.find((entry) => entry.id === deleteInvoiceId)?.documentType !== "quotation") {
-        setTours((current) => current.map((tour) => tour.id === result.tourId ? { ...tour, invoice: result.invoiceNumber } : tour));
+      if (result.tourId && deletedDocument?.documentType === "invoice") {
+        const remainingInvoices = remainingDocuments.filter((entry) => entry.documentType === "invoice" && entry.tourId === result.tourId);
+        const balanceDue = remainingInvoices.reduce((sum, entry) => sum + invoiceBalanceDueValue(entry), 0);
+        setTours((current) => current.map((tour) => tour.id === result.tourId ? { ...tour, invoice: result.invoiceNumber, payment: balanceDue.toFixed(2) } : tour));
       }
       if (selectedSavedId === deleteInvoiceId) {
         setInvoice(createEmptyInvoice());

@@ -444,6 +444,19 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               )}
             </div>
 
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Payment / Balance Due</label>
+              <Input
+                type="text"
+                name="payment"
+                value={formData.payment}
+                onChange={handleChange}
+                placeholder="Amount still due"
+                className="border border-gray-300 rounded px-3 py-2 w-full"
+              />
+              <p className="mt-1 text-xs text-gray-500">Invoice saves update this amount automatically. You can also edit it here.</p>
+            </div>
+
             {/* LANGUAGE */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -832,20 +845,6 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
                   );
                 })}
               </div>
-            </div>
-
-            {/* PAYMENT */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Payment
-              </label>
-              <Input
-                type="text"
-                name="payment"
-                value={formData.payment}
-                onChange={handleChange}
-                className="border border-gray-300 rounded px-3 py-2 w-full"
-              />
             </div>
 
             {/* RESERVATION NUMBER */}
