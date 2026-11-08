@@ -27,10 +27,10 @@ export const saveInvoice: RequestHandler = async (req, res) => {
   const isQuotation = invoice?.documentType === "quotation";
   if (!invoice || typeof invoice !== "object" || typeof invoice.id !== "string" || !invoice.id ||
     (isQuotation
-      ? typeof invoice.quotationNumber !== "string" || !invoice.quotationNumber.trim()
+      ? invoice.quotationNumber !== undefined && typeof invoice.quotationNumber !== "string"
       : typeof invoice.invoiceNumber !== "string" || !invoice.invoiceNumber.trim()) ||
     typeof invoice.customerName !== "string" || !Array.isArray(invoice.items)) {
-    res.status(400).json({ error: isQuotation ? "Enter a quotation reference before saving" : "Enter an invoice number before saving" });
+    res.status(400).json({ error: isQuotation ? "Quotation reference must be text" : "Enter an invoice number before saving" });
     return;
   }
 

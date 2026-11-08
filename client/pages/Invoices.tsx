@@ -311,8 +311,8 @@ export default function Invoices() {
   };
 
   const saveInvoice = async () => {
-    if (isQuotation ? !invoice.quotationNumber.trim() : !invoice.invoiceNumber.trim()) {
-      toast.error(isQuotation ? "Enter a unique quotation reference before saving" : "Enter a unique invoice number before saving");
+    if (!isQuotation && !invoice.invoiceNumber.trim()) {
+      toast.error("Enter a unique invoice number before saving");
       return null;
     }
     setSaving(true);
@@ -755,7 +755,7 @@ export default function Invoices() {
               <UserRound className="h-5 w-5 text-blue-700" />
               <div>
                 <h2 className="font-semibold text-slate-900">Select a guest</h2>
-                <p className="text-xs text-slate-500">Choose a scheduled guest to fill in {documentLabel.toLowerCase()} details.</p>
+                <p className="text-xs text-slate-500">Choose a scheduled guest to fill in {documentLabel.toLowerCase()} details. New quotations receive a unique reference when saved.</p>
               </div>
             </div>
             <div className="relative">
@@ -847,7 +847,7 @@ export default function Invoices() {
               ] as const).map(([label, key, type]) => (
                 <div key={key} className="contents">
                   <strong className="border-b border-r border-slate-600 px-2 py-1">{label}:</strong>
-                  <input type={type} value={invoice[key]} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field border-b border-slate-600 px-2 py-1" />
+                  <input type={type} value={invoice[key]} readOnly={isQuotation && key === "quotationNumber"} placeholder={isQuotation && key === "quotationNumber" ? "Assigned when saved" : undefined} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field border-b border-slate-600 px-2 py-1 read-only:cursor-default" />
                 </div>
               ))}
             </div>

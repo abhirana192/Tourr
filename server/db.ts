@@ -106,9 +106,24 @@ function ensureUniqueInvoiceNumber(
   return invoiceNumber;
 }
 
+function generateQuotationNumber(database: SqlJsDatabase) {
+  const sequence = queryOne<{ next_number: number }>(database, "SELECT next_number FROM quotation_reference_sequence WHERE id = 1");
+  let nextNumber = sequence?.next_number || 1;
+  let quotationNumber = "";
+  while (!quotationNumber) {
+    const candidate = `QT-${String(nextNumber).padStart(4, "0")}`;
+    nextNumber += 1;
+    if (!queryOne(database, "SELECT id FROM invoices WHERE document_type = 'quotation' AND lower(trim(quotation_number)) = lower(?) LIMIT 1", [candidate])) {
+      quotationNumber = candidate;
+    }
+  }
+  database.run("UPDATE quotation_reference_sequence SET next_number = ? WHERE id = 1", [nextNumber]);
+  return quotationNumber;
+}
+
 function ensureUniqueQuotationNumber(database: SqlJsDatabase, value: unknown, ignoredInvoiceId = "") {
   const quotationNumber = String(value ?? "").trim();
-  if (!quotationNumber) return quotationNumber;
+  if (!quotationNumber) return generateQuotationNumber(database);
   const conflictingQuotation = queryOne(database,
     "SELECT id FROM invoices WHERE document_type = 'quotation' AND trim(quotation_number) <> '' AND lower(trim(quotation_number)) = lower(?) AND id <> ? LIMIT 1",
     [quotationNumber, ignoredInvoiceId],
@@ -247,6 +262,8 @@ function initializeSchema(database: SqlJsDatabase) {
   const invoiceColumns = new Set(queryRows<{ name: string }>(database, "PRAGMA table_info(invoices)").map((column) => column.name));
   if (!invoiceColumns.has("document_type")) database.run("ALTER TABLE invoices ADD COLUMN document_type TEXT NOT NULL DEFAULT 'invoice'");
   if (!invoiceColumns.has("quotation_number")) database.run("ALTER TABLE invoices ADD COLUMN quotation_number TEXT NOT NULL DEFAULT ''");
+  database.run("CREATE TABLE IF NOT EXISTS quotation_reference_sequence (id INTEGER PRIMARY KEY CHECK (id = 1), next_number INTEGER NOT NULL)");
+  database.run("INSERT OR IGNORE INTO quotation_reference_sequence (id, next_number) VALUES (1, 1)");
 
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_start_date ON tours(start_date)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_invoice ON tours(invoice)");
