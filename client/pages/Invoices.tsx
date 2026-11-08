@@ -65,6 +65,7 @@ type InvoiceDocument = {
 type Tour = {
   id: string;
   invoice: string;
+  group_id?: string;
   name: string;
   leader?: string;
   leader_first_name?: string;
@@ -187,9 +188,6 @@ export default function Invoices() {
   const [selectedGuestId, setSelectedGuestId] = useState("");
   const [invoiceSaved, setInvoiceSaved] = useState(false);
   const [tourSearch, setTourSearch] = useState("");
-  const [savedSearch, setSavedSearch] = useState("");
-  const [savedDateSearch, setSavedDateSearch] = useState("");
-  const [savedInvoicesOpen, setSavedInvoicesOpen] = useState(false);
   const [deleteInvoiceId, setDeleteInvoiceId] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -260,21 +258,21 @@ export default function Invoices() {
   const isQuotation = invoice.documentType === "quotation";
   const documentLabel = isQuotation ? "Quotation" : "Invoice";
   const documentReference = isQuotation ? invoice.quotationNumber : invoice.invoiceNumber;
-  const matchingTours = tourSearch.trim() ? tours.filter((tour) =>
-    `${tourCustomerName(tour)} ${tour.email || ""} ${tour.invoice || ""} ${tour.start_date || ""} ${tour.name || ""}`
-      .toLowerCase().includes(tourSearch.trim().toLowerCase()),
-  ).slice(0, 6) : [];
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
     (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
     (Date.parse(a.updatedAt || a.createdAt || a.invoiceDate) || 0),
   );
-  const matchingInvoices = savedInvoicesByDate.filter((entry) =>
-    `${entry.documentType === "quotation" ? entry.quotationNumber : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""}`
-      .toLowerCase().includes(savedSearch.trim().toLowerCase()),
-  );
-  const dateFilteredInvoices = savedDateSearch
-    ? savedInvoicesByDate.filter((entry) => (entry.updatedAt || entry.createdAt || entry.invoiceDate).slice(0, 10) === savedDateSearch)
-    : savedInvoicesByDate;
+  const normalizedSearch = tourSearch.trim().toLowerCase();
+  const matchingTours = normalizedSearch ? tours.filter((tour) => {
+    const guestDocuments = savedInvoices.filter((entry) => entry.tourId === tour.id);
+    return `${tourCustomerName(tour)} ${tour.email || ""} ${tour.invoice || ""} ${tour.group_id || ""} ${tour.start_date || ""} ${tour.name || ""} ${guestDocuments.map((entry) => `${entry.invoiceNumber} ${entry.quotationNumber}`).join(" ")}`
+      .toLowerCase().includes(normalizedSearch);
+  }).slice(0, 6) : [];
+  const matchingInvoices = normalizedSearch ? savedInvoicesByDate.filter((entry) => {
+    const linkedTour = tours.find((tour) => tour.id === entry.tourId);
+    return `${entry.documentType === "quotation" ? entry.quotationNumber : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
+      .toLowerCase().includes(normalizedSearch);
+  }) : [];
   const canEmailDocument = Boolean(invoice.tourId && invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id) && tours.some((tour) => tour.id === invoice.tourId));
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
     if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
@@ -349,7 +347,6 @@ export default function Invoices() {
     setInvoice(existingInvoice);
     setStandalonePresetDraft(false);
 
-    setSavedInvoicesOpen(false);
     setSelectedGuestId(existingInvoice.tourId);
     setSelectedSavedId(existingInvoice.id);
     setInvoiceSaved(true);
@@ -388,7 +385,7 @@ export default function Invoices() {
       ]);
       toast.success(`${result.documentType === "quotation" ? "Quotation" : "Invoice"} saved`);
       if (workflowOpen && workflowStep === "edit") {
-        setSavedSearch(result.customerName || result.quotationNumber || result.invoiceNumber);
+        setTourSearch(result.customerName || result.quotationNumber || result.invoiceNumber);
         setDocumentStarted(false);
         setInvoice(createEmptyInvoice());
         setSelectedGuestId("");
@@ -553,7 +550,6 @@ export default function Invoices() {
     setSelectedGuestId(quotation.tourId);
     setSelectedSavedId("");
     setInvoiceSaved(false);
-    setSavedInvoicesOpen(false);
     if (inDialog) {
       setWorkflowGuest(tours.find((tour) => tour.id === quotation.tourId) || null);
       setWorkflowStep("edit");
@@ -800,7 +796,6 @@ export default function Invoices() {
   };
 
   const openSavedInvoiceEmail = (savedInvoice: InvoiceDocument) => {
-    setSavedInvoicesOpen(false);
     setInvoice(savedInvoice);
     setSelectedSavedId(savedInvoice.id);
     setInvoiceSaved(true);
@@ -876,7 +871,7 @@ export default function Invoices() {
         <Button size="sm" variant="outline" disabled={!entry.tourId || !tours.some((tour) => tour.id === entry.tourId)} onClick={() => openSavedInvoiceEmail(entry)} title={!entry.tourId ? "Select a guest before emailing" : undefined}><Mail /> Email</Button>
         {isSavedQuotation && entry.status !== "accepted" && !entry.convertedToInvoiceId && <Button size="sm" variant="outline" onClick={() => void markQuotationAccepted(entry)}>Mark accepted</Button>}
         {isSavedQuotation && entry.status === "accepted" && !entry.convertedToInvoiceId && <Button size="sm" onClick={() => convertAcceptedQuotation(entry)}>Convert to invoice</Button>}
-        <Button size="icon" variant="ghost" aria-label={`Delete ${isSavedQuotation ? "quotation" : "invoice"} ${reference || "unnumbered"} for ${entry.customerName || "unnamed customer"}`} onClick={() => { setSavedInvoicesOpen(false); setDeleteInvoiceId(entry.id); }} className="text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></Button>
+        <Button size="icon" variant="ghost" aria-label={`Delete ${isSavedQuotation ? "quotation" : "invoice"} ${reference || "unnumbered"} for ${entry.customerName || "unnamed customer"}`} onClick={() => setDeleteInvoiceId(entry.id)} className="text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></Button>
       </div>
     </div>;
   });
@@ -920,7 +915,6 @@ export default function Invoices() {
     setSelectedSavedId("");
     setInvoiceSaved(false);
     setTourSearch("");
-    setSavedSearch("");
   };
 
   const closeGuestWorkflow = () => {
@@ -1062,38 +1056,44 @@ export default function Invoices() {
               {!editingPresetId && !standalonePresetDraft && <>
                 <Button variant="outline" onClick={beginBlankPreset}><FilePlus2 /> Start blank quotation</Button>
                 <Button onClick={openPresetLibrary}><FilePlus2 /> Quotation preset</Button>
-                <Button variant="outline" onClick={() => setSavedInvoicesOpen(true)}>Find saved documents ({savedInvoices.length})</Button>
               </>}
             </div>
           </div>
 
-          {!standalonePresetDraft && !editingPresetId && <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-label="Guest and saved document search">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold text-slate-900">Find a scheduled guest</h2>
-                <p className="text-xs text-slate-500">Select a guest to choose an invoice, blank quotation, or saved quotation preset.</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => setSavedInvoicesOpen(true)}>See all saved ({savedInvoices.length})</Button>
+          {!standalonePresetDraft && !editingPresetId && <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-label="Search guests and saved documents">
+            <div className="mb-3">
+              <h2 className="font-semibold text-slate-900">Search guests and saved documents</h2>
+              <p className="text-xs text-slate-500">Search by guest name, group number, email, tour, invoice number, or quotation number.</p>
             </div>
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} disabled={Boolean(editingPresetId)} className="pl-9" placeholder="Search guest name, email, invoice, or tour" aria-label="Search scheduled guests" />
+              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} disabled={Boolean(editingPresetId)} className="pl-9" placeholder="Name, group number, invoice or quotation number" aria-label="Search guests and saved documents" />
             </div>
-            <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Type a guest name, email, invoice number, or tour to see matching guests.</p> : matchingTours.length ? matchingTours.map((tour) => {
-                const invoiceNumbers = tourInvoiceNumbers(tour, savedInvoices);
-                return <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50">
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
-                    <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
-                    <span className="block truncate text-xs text-slate-500">Invoice already assigned: {invoiceNumbers.length ? invoiceNumbers.join(", ") : "None"}</span>
-                    {savedInvoices.some((entry) => entry.documentType !== "quotation" && (entry.tourId === tour.id || (tour.email && entry.customerEmail.trim().toLowerCase() === tour.email.trim().toLowerCase()) || (tourCustomerName(tour) && entry.customerName.trim().toLowerCase() === tourCustomerName(tour).trim().toLowerCase()))) && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {invoiceNumbers.join(", ")}</span>}
-                  {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id) && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id).map((entry) => entry.quotationNumber || "Draft").join(", ")}</span>}
-                  </span>
-                  <span className="shrink-0 text-sm font-medium text-blue-700">Choose</span>
-                </button>;
-              }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
-            </div>
+            {normalizedSearch ? <div className="mt-3 space-y-3">
+              {matchingTours.length > 0 && <div>
+                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Guests</h3>
+                <div className="max-h-56 space-y-2 overflow-y-auto">
+                  {matchingTours.map((tour) => {
+                    const invoiceNumbers = tourInvoiceNumbers(tour, savedInvoices);
+                    const quotations = savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id);
+                    return <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
+                        <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}{tour.group_id ? ` · Group ${tour.group_id}` : ""}</span>
+                        {invoiceNumbers.length > 0 && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {invoiceNumbers.join(", ")}</span>}
+                        {quotations.length > 0 && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {quotations.map((entry) => entry.quotationNumber || "Draft").join(", ")}</span>}
+                      </span>
+                      <span className="shrink-0 text-sm font-medium text-blue-700">Choose</span>
+                    </button>;
+                  })}
+                </div>
+              </div>}
+              {matchingInvoices.length > 0 && <div>
+                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Saved invoices and quotations</h3>
+                <div className="max-h-56 space-y-2 overflow-y-auto">{renderSavedInvoiceRows(matchingInvoices)}</div>
+              </div>}
+              {!matchingTours.length && !matchingInvoices.length && <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No guests or saved documents match “{tourSearch.trim()}”.</p>}
+            </div> : <p className="mt-2 rounded-md bg-slate-50 p-3 text-sm text-slate-500">Enter a guest name, group number, invoice number, or quotation number to search.</p>}
           </section>}
 
           {documentStarted && <div className="flex flex-wrap items-center gap-2">
@@ -1119,21 +1119,6 @@ export default function Invoices() {
             </Button>}
           </div>}
         </div>
-        {!editingPresetId && !standalonePresetDraft && <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-slate-900">Find a saved invoice or quotation</h2>
-              <p className="text-xs text-slate-500">Search by reference, guest, or email to continue editing.</p>
-            </div>
-          </div>
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <Input value={savedSearch} onChange={(event) => setSavedSearch(event.target.value)} className="pl-9" placeholder="Search document reference, guest, or email" aria-label="Search saved invoices and quotations" />
-          </div>
-          {savedSearch.trim() && <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-            {matchingInvoices.length ? renderSavedInvoiceRows(matchingInvoices) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved documents match that search.</p>}
-          </div>}
-        </section>}
       </div>
 
       {!loading && documentStarted && (invoice.tourId || editingPresetId) && <section className="invoice-toolbar mx-auto mb-3 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
@@ -1356,23 +1341,6 @@ export default function Invoices() {
             <Button variant="outline" onClick={() => setSavePresetDialogOpen(false)} disabled={savingPreset}>Cancel</Button>
             <Button onClick={() => void saveQuotationPreset()} disabled={savingPreset}>{savingPreset ? <Loader2 className="animate-spin" /> : <Save />} {editingPresetId ? "Update preset" : "Save preset"}</Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={savedInvoicesOpen} onOpenChange={setSavedInvoicesOpen}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>All saved invoices and quotations</DialogTitle>
-            <DialogDescription>Sorted by the most recent save or edit date. Filter by that date below.</DialogDescription>
-          </DialogHeader>
-          <div className="flex items-center gap-2">
-            <Input type="date" aria-label="Filter saved invoices by date" value={savedDateSearch} onChange={(event) => setSavedDateSearch(event.target.value)} />
-            {savedDateSearch && <Button variant="outline" onClick={() => setSavedDateSearch("")}>Clear date</Button>}
-          </div>
-          <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
-            {dateFilteredInvoices.length ? renderSavedInvoiceRows(dateFilteredInvoices) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">{savedDateSearch ? "No invoices were saved or edited on that date." : "No saved invoices yet."}</p>}
-          </div>
-          <DialogFooter><Button variant="outline" onClick={returnHome}><Home /> Home</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
