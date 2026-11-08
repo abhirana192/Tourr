@@ -99,11 +99,22 @@ function ensureUniqueInvoiceNumber(
     [invoiceNumber, ignoredTourId],
   );
   const conflictingInvoice = queryOne(database,
-    "SELECT id FROM invoices WHERE trim(invoice_number) <> '' AND lower(trim(invoice_number)) = lower(?) AND id <> ? LIMIT 1",
+    "SELECT id FROM invoices WHERE document_type = 'invoice' AND trim(invoice_number) <> '' AND lower(trim(invoice_number)) = lower(?) AND id <> ? LIMIT 1",
     [invoiceNumber, ignoredInvoiceId],
   );
   if (conflictingTour || conflictingInvoice) throw new Error("Invoice number already exists. Enter a unique invoice number.");
   return invoiceNumber;
+}
+
+function ensureUniqueQuotationNumber(database: SqlJsDatabase, value: unknown, ignoredInvoiceId = "") {
+  const quotationNumber = String(value ?? "").trim();
+  if (!quotationNumber) return quotationNumber;
+  const conflictingQuotation = queryOne(database,
+    "SELECT id FROM invoices WHERE document_type = 'quotation' AND trim(quotation_number) <> '' AND lower(trim(quotation_number)) = lower(?) AND id <> ? LIMIT 1",
+    [quotationNumber, ignoredInvoiceId],
+  );
+  if (conflictingQuotation) throw new Error("Quotation reference already exists. Enter a unique quotation reference.");
+  return quotationNumber;
 }
 
 function initializeSchema(database: SqlJsDatabase) {
@@ -227,9 +238,15 @@ function initializeSchema(database: SqlJsDatabase) {
       customer_name TEXT NOT NULL DEFAULT '',
       document_json TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      document_type TEXT NOT NULL DEFAULT 'invoice',
+      quotation_number TEXT NOT NULL DEFAULT ''
     )
   `);
+
+  const invoiceColumns = new Set(queryRows<{ name: string }>(database, "PRAGMA table_info(invoices)").map((column) => column.name));
+  if (!invoiceColumns.has("document_type")) database.run("ALTER TABLE invoices ADD COLUMN document_type TEXT NOT NULL DEFAULT 'invoice'");
+  if (!invoiceColumns.has("quotation_number")) database.run("ALTER TABLE invoices ADD COLUMN quotation_number TEXT NOT NULL DEFAULT ''");
 
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_start_date ON tours(start_date)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_invoice ON tours(invoice)");
@@ -413,7 +430,7 @@ export async function updateTour(id: string, updates: any) {
   if (fields.includes("invoice")) {
     const latestInvoice = queryOne<{ id: string }>(
       database,
-      "SELECT id FROM invoices WHERE tour_id = ? ORDER BY updated_at DESC LIMIT 1",
+      "SELECT id FROM invoices WHERE tour_id = ? AND document_type = 'invoice' ORDER BY updated_at DESC LIMIT 1",
       [id],
     );
     ensureUniqueInvoiceNumber(database, updates.invoice, id, latestInvoice?.id || "");
@@ -431,7 +448,7 @@ export async function updateTour(id: string, updates: any) {
     const invoiceNumber = String(updates.invoice ?? "").trim();
     const latestInvoice = queryOne<{ id: string; document_json: string }>(
       database,
-      "SELECT id, document_json FROM invoices WHERE tour_id = ? ORDER BY updated_at DESC LIMIT 1",
+      "SELECT id, document_json FROM invoices WHERE tour_id = ? AND document_type = 'invoice' ORDER BY updated_at DESC LIMIT 1",
       [id],
     );
     if (latestInvoice) {
@@ -534,62 +551,132 @@ export async function deleteAssignment(id: string) {
 
 export async function getInvoices() {
   const database = await getDatabase();
-  return queryRows<{ document_json: string; created_at: string; updated_at: string }>(database, "SELECT document_json, created_at, updated_at FROM invoices ORDER BY updated_at DESC")
-    .map(({ document_json, created_at, updated_at }) => ({ ...JSON.parse(document_json), createdAt: created_at, updatedAt: updated_at }));
+  return queryRows<{ document_json: string; created_at: string; updated_at: string; document_type: string; quotation_number: string }>(database, "SELECT document_json, created_at, updated_at, document_type, quotation_number FROM invoices ORDER BY updated_at DESC")
+    .map(({ document_json, created_at, updated_at, document_type, quotation_number }) => ({ ...JSON.parse(document_json), documentType: document_type, quotationNumber: quotation_number, createdAt: created_at, updatedAt: updated_at }));
 }
 
 export async function saveInvoice(invoice: Record<string, unknown>) {
   const database = await getDatabase();
   const now = new Date().toISOString();
+  const documentType = invoice.documentType === "quotation" ? "quotation" : "invoice";
   const tourId = typeof invoice.tourId === "string" ? invoice.tourId : "";
-  const invoiceNumber = ensureUniqueInvoiceNumber(database, invoice.invoiceNumber, tourId, String(invoice.id));
-  const existing = queryOne<{ tour_id: string; created_at: string }>(database, "SELECT tour_id, created_at FROM invoices WHERE id = ?", [invoice.id]);
-  const savedInvoice = { ...invoice, invoiceNumber, createdAt: existing?.created_at || now, updatedAt: now };
+  const invoiceNumber = documentType === "invoice"
+    ? ensureUniqueInvoiceNumber(database, invoice.invoiceNumber, tourId, String(invoice.id))
+    : "";
+  const quotationNumber = documentType === "quotation"
+    ? ensureUniqueQuotationNumber(database, invoice.quotationNumber, String(invoice.id))
+    : "";
+  const existing = queryOne<{ tour_id: string; created_at: string; document_type: string; document_json: string }>(database, "SELECT tour_id, created_at, document_type, document_json FROM invoices WHERE id = ?", [invoice.id]);
+  if (existing && existing.document_type !== documentType) throw new Error("A saved document cannot change type.");
+  if (existing?.document_type === "quotation" && JSON.parse(existing.document_json).convertedToInvoiceId) throw new Error("A converted quotation cannot be changed.");
+  const savedInvoice = { ...invoice, documentType, invoiceNumber, quotationNumber, createdAt: existing?.created_at || now, updatedAt: now };
+  const convertedFromQuotationId = documentType === "invoice" && typeof invoice.convertedFromQuotationId === "string"
+    ? invoice.convertedFromQuotationId
+    : "";
+  let sourceQuotation: { id: string; document_json: string } | null = null;
+  if (convertedFromQuotationId) {
+    sourceQuotation = queryOne(database,
+      "SELECT id, document_json FROM invoices WHERE id = ? AND document_type = 'quotation'",
+      [convertedFromQuotationId],
+    );
+    if (!sourceQuotation) throw new Error("The source quotation no longer exists.");
+    const quotation = JSON.parse(sourceQuotation.document_json);
+    if (quotation.status !== "accepted") throw new Error("Only accepted quotations can be converted to invoices.");
+    if (quotation.convertedToInvoiceId && quotation.convertedToInvoiceId !== invoice.id) throw new Error("This quotation has already been converted.");
+  }
 
   database.run(
-    `INSERT INTO invoices (id, tour_id, invoice_number, customer_name, document_json, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO invoices (id, tour_id, invoice_number, customer_name, document_json, created_at, updated_at, document_type, quotation_number)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        tour_id = excluded.tour_id,
        invoice_number = excluded.invoice_number,
        customer_name = excluded.customer_name,
        document_json = excluded.document_json,
-       updated_at = excluded.updated_at`,
-    [invoice.id, tourId, invoiceNumber, invoice.customerName || "", JSON.stringify(savedInvoice), now, now],
+       updated_at = excluded.updated_at,
+       document_type = excluded.document_type,
+       quotation_number = excluded.quotation_number`,
+    [invoice.id, tourId, invoiceNumber, invoice.customerName || "", JSON.stringify(savedInvoice), existing?.created_at || now, now, documentType, quotationNumber],
   );
 
-  if (existing?.tour_id && existing.tour_id !== tourId) {
+  if (existing?.document_type === "invoice" && existing.tour_id && existing.tour_id !== tourId) {
     const otherInvoice = queryOne<{ invoice_number: string }>(
       database,
-      "SELECT invoice_number FROM invoices WHERE tour_id = ? AND id <> ? ORDER BY updated_at DESC LIMIT 1",
+      "SELECT invoice_number FROM invoices WHERE tour_id = ? AND document_type = 'invoice' AND id <> ? ORDER BY updated_at DESC LIMIT 1",
       [existing.tour_id, invoice.id],
     );
     database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [otherInvoice?.invoice_number || "", now, existing.tour_id]);
   }
-  if (tourId) {
+  if (documentType === "invoice" && tourId) {
     database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, now, tourId]);
+  }
+  if (sourceQuotation) {
+    const quotation = JSON.parse(sourceQuotation.document_json);
+    quotation.convertedToInvoiceId = invoice.id;
+    quotation.updatedAt = now;
+    database.run("UPDATE invoices SET document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(quotation), now, sourceQuotation.id]);
   }
 
   saveDatabase();
   return savedInvoice;
 }
 
+export async function updateQuotationStatus(id: string, status: "sent" | "accepted") {
+  const database = await getDatabase();
+  const existing = queryOne<{ document_json: string }>(database, "SELECT document_json FROM invoices WHERE id = ? AND document_type = 'quotation'", [id]);
+  if (!existing) return null;
+  const quotation = JSON.parse(existing.document_json);
+  if (quotation.convertedToInvoiceId) throw new Error("This quotation has already been converted.");
+  if (quotation.status === "accepted") return quotation;
+  quotation.status = status;
+  quotation.updatedAt = new Date().toISOString();
+  database.run("UPDATE invoices SET document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(quotation), quotation.updatedAt, id]);
+  saveDatabase();
+  return quotation;
+}
+
 export async function deleteInvoice(id: string) {
   const database = await getDatabase();
-  const existing = queryOne<{ tour_id: string }>(database, "SELECT tour_id FROM invoices WHERE id = ?", [id]);
+  const existing = queryOne<{ tour_id: string; document_type: string; document_json: string }>(database, "SELECT tour_id, document_type, document_json FROM invoices WHERE id = ?", [id]);
   if (!existing) return null;
+  const document = JSON.parse(existing.document_json);
+  if (existing.document_type === "quotation" && typeof document.convertedToInvoiceId === "string") {
+    const invoiceRow = queryOne<{ id: string; document_json: string }>(database, "SELECT id, document_json FROM invoices WHERE id = ? AND document_type = 'invoice'", [document.convertedToInvoiceId]);
+    if (invoiceRow) {
+      const invoiceDocument = JSON.parse(invoiceRow.document_json);
+      if (invoiceDocument.convertedFromQuotationId === id) {
+        delete invoiceDocument.convertedFromQuotationId;
+        invoiceDocument.updatedAt = new Date().toISOString();
+        database.run("UPDATE invoices SET document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(invoiceDocument), invoiceDocument.updatedAt, invoiceRow.id]);
+      }
+    }
+  }
   database.run("DELETE FROM invoices WHERE id = ?", [id]);
 
-  const nextInvoice = existing.tour_id ? queryOne<{ invoice_number: string }>(
+  let reopenedQuotationId = "";
+  if (existing.document_type === "invoice" && typeof document.convertedFromQuotationId === "string") {
+    const quotationRow = queryOne<{ id: string; document_json: string }>(database, "SELECT id, document_json FROM invoices WHERE id = ? AND document_type = 'quotation'", [document.convertedFromQuotationId]);
+    if (quotationRow) {
+      const quotation = JSON.parse(quotationRow.document_json);
+      if (quotation.convertedToInvoiceId === id) {
+        delete quotation.convertedToInvoiceId;
+        quotation.updatedAt = new Date().toISOString();
+        database.run("UPDATE invoices SET document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(quotation), quotation.updatedAt, quotationRow.id]);
+        reopenedQuotationId = quotationRow.id;
+      }
+    }
+  }
+
+  const nextInvoice = existing.document_type === "invoice" && existing.tour_id ? queryOne<{ invoice_number: string }>(
     database,
-    "SELECT invoice_number FROM invoices WHERE tour_id = ? ORDER BY updated_at DESC LIMIT 1",
+    "SELECT invoice_number FROM invoices WHERE tour_id = ? AND document_type = 'invoice' ORDER BY updated_at DESC LIMIT 1",
     [existing.tour_id],
   ) : null;
   const invoiceNumber = nextInvoice?.invoice_number || "";
-  if (existing.tour_id) {
+  if (existing.document_type === "invoice" && existing.tour_id) {
     database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, new Date().toISOString(), existing.tour_id]);
   }
 
   saveDatabase();
-  return { tourId: existing.tour_id, invoiceNumber };
+  return { tourId: existing.tour_id, invoiceNumber, reopenedQuotationId };
 }

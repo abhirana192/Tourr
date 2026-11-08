@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { deleteInvoice as deleteInvoiceFromSqlite, getInvoices as getInvoicesFromSqlite, getTourById, saveInvoice as saveInvoiceToSqlite } from "../db";
+import { deleteInvoice as deleteInvoiceFromSqlite, getInvoices as getInvoicesFromSqlite, getTourById, saveInvoice as saveInvoiceToSqlite, updateQuotationStatus as updateQuotationStatusInSqlite } from "../db";
 import { sendInvoiceEmail } from "../email";
 import { getSessionFromRequest } from "./auth";
 
@@ -24,10 +24,13 @@ export const saveInvoice: RequestHandler = async (req, res) => {
   }
 
   const invoice = req.body;
+  const isQuotation = invoice?.documentType === "quotation";
   if (!invoice || typeof invoice !== "object" || typeof invoice.id !== "string" || !invoice.id ||
-    typeof invoice.invoiceNumber !== "string" || !invoice.invoiceNumber.trim() || typeof invoice.customerName !== "string" ||
-    !Array.isArray(invoice.items)) {
-    res.status(400).json({ error: "Invalid invoice data" });
+    (isQuotation
+      ? typeof invoice.quotationNumber !== "string" || !invoice.quotationNumber.trim()
+      : typeof invoice.invoiceNumber !== "string" || !invoice.invoiceNumber.trim()) ||
+    typeof invoice.customerName !== "string" || !Array.isArray(invoice.items)) {
+    res.status(400).json({ error: isQuotation ? "Enter a quotation reference before saving" : "Enter an invoice number before saving" });
     return;
   }
 
@@ -35,8 +38,33 @@ export const saveInvoice: RequestHandler = async (req, res) => {
     res.json(await saveInvoiceToSqlite(invoice));
   } catch (error) {
     console.error("Error saving invoice:", error);
-    const duplicateInvoice = error instanceof Error && error.message === "Invoice number already exists. Enter a unique invoice number.";
-    res.status(duplicateInvoice ? 409 : 500).json({ error: duplicateInvoice ? error.message : "Failed to save invoice" });
+    const duplicateReference = error instanceof Error && /already exists/.test(error.message);
+    const conflict = error instanceof Error && /already exists|Only accepted quotations|already been converted|no longer exists|cannot change type|converted quotation cannot be changed/.test(error.message);
+    res.status(conflict ? 409 : 500).json({ error: duplicateReference || conflict ? error.message : "Failed to save invoice" });
+  }
+};
+
+export const updateQuotationStatus: RequestHandler = async (req, res) => {
+  if (!getSessionFromRequest(req)) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  const id = req.params.id;
+  const status = req.body?.status;
+  if (!id || !["sent", "accepted"].includes(status)) {
+    res.status(400).json({ error: "Provide a quotation and valid status" });
+    return;
+  }
+  try {
+    const quotation = await updateQuotationStatusInSqlite(id, status);
+    if (!quotation) {
+      res.status(404).json({ error: "Quotation not found" });
+      return;
+    }
+    res.json(quotation);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not update quotation";
+    res.status(409).json({ error: message });
   }
 };
 
@@ -72,7 +100,7 @@ export const emailInvoice: RequestHandler = async (req, res) => {
     return;
   }
 
-  const { invoiceId, invoiceNumber, recipients, pdfBase64, filename } = req.body;
+  const { invoiceId, recipients, pdfBase64, filename } = req.body;
   if (typeof invoiceId !== "string" || !invoiceId || !Array.isArray(recipients) || recipients.length === 0 || recipients.length > 20 ||
     recipients.some((email: unknown) => typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
     typeof pdfBase64 !== "string" || pdfBase64.length > 8 * 1024 * 1024 ||
@@ -88,11 +116,6 @@ export const emailInvoice: RequestHandler = async (req, res) => {
     return;
   }
 
-  const subjectNumber = typeof invoiceNumber === "string"
-    ? invoiceNumber.replace(/[\r\n]/g, " ").slice(0, 80)
-    : "";
-  const subject = `Invoice ${subjectNumber || "from JiGuang Tour"}`;
-
   try {
     const savedInvoice = (await getInvoicesFromSqlite()).find((entry: any) => entry.id === invoiceId);
     if (!savedInvoice?.tourId) {
@@ -104,9 +127,15 @@ export const emailInvoice: RequestHandler = async (req, res) => {
       res.status(409).json({ error: "The assigned guest tour is no longer available" });
       return;
     }
+    const isQuotation = savedInvoice.documentType === "quotation";
+    const reference = (isQuotation ? savedInvoice.quotationNumber : savedInvoice.invoiceNumber) || "from JiGuang Tour";
+    const subject = `${isQuotation ? "Quotation" : "Invoice"} ${String(reference).replace(/[\r\n]/g, " ").slice(0, 80)}`;
 
     await sendInvoiceEmail(recipients, subject, pdf, filename, sender.email, sender.name);
-    res.json({ success: true, recipientCount: recipients.length });
+    const quotation = isQuotation && savedInvoice.status !== "accepted"
+      ? await updateQuotationStatusInSqlite(savedInvoice.id, "sent")
+      : savedInvoice;
+    res.json({ success: true, recipientCount: recipients.length, status: quotation?.status });
   } catch (error) {
     console.error("Error sending invoice:", error);
     res.status(503).json({ error: error instanceof Error ? error.message : "Could not send invoice" });
