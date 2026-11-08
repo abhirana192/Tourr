@@ -1232,6 +1232,9 @@ export default function Invoices() {
               <Button variant="outline" className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={startWorkflowPresetSearch}>
                 <span className="font-semibold">Assign a preset quotation</span><span className="text-xs font-normal">Use saved package details and pricing</span>
               </Button>
+              <Button variant="outline" className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={() => { if (workflowGuest) { createInvoiceForTour(workflowGuest, "", "quotation", true); setWorkflowStep("edit"); } }}>
+                <span className="font-semibold">Create a blank quotation</span><span className="text-xs font-normal">Start a new guest-specific quotation without a preset</span>
+              </Button>
             </div>
           </div>}
 
