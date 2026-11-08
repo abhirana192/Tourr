@@ -582,10 +582,20 @@ export async function getInvoices() {
     .map(({ document_json, created_at, updated_at, document_type, quotation_number }) => ({ ...JSON.parse(document_json), documentType: document_type, quotationNumber: quotation_number, createdAt: created_at, updatedAt: updated_at }));
 }
 
-export async function getQuotationPresets() {
+export async function getQuotationPresets(search = "", page = 1, pageSize = 20) {
   const database = await getDatabase();
-  return queryRows<{ id: string; name: string; document_json: string; created_at: string; updated_at: string }>(database, "SELECT id, name, document_json, created_at, updated_at FROM quotation_presets ORDER BY name COLLATE NOCASE")
-    .map(({ id, name, document_json, created_at, updated_at }) => ({ id, name, document: JSON.parse(document_json), createdAt: created_at, updatedAt: updated_at }));
+  const normalizedSearch = search.trim().toLowerCase();
+  const where = normalizedSearch ? "WHERE lower(name) LIKE ? OR lower(document_json) LIKE ?" : "";
+  const searchPattern = `%${normalizedSearch}%`;
+  const values = normalizedSearch ? [searchPattern, searchPattern] : [];
+  const total = queryOne<{ count: number }>(database, `SELECT COUNT(*) AS count FROM quotation_presets ${where}`, values)?.count || 0;
+  const offset = (page - 1) * pageSize;
+  const presets = queryRows<{ id: string; name: string; document_json: string; created_at: string; updated_at: string }>(
+    database,
+    `SELECT id, name, document_json, created_at, updated_at FROM quotation_presets ${where} ORDER BY name COLLATE NOCASE LIMIT ? OFFSET ?`,
+    [...values, pageSize, offset],
+  ).map(({ id, name, document_json, created_at, updated_at }) => ({ id, name, document: JSON.parse(document_json), createdAt: created_at, updatedAt: updated_at }));
+  return { presets, total, page, pageSize };
 }
 
 export async function saveQuotationPreset(preset: { id: string; name: string; document: Record<string, unknown> }) {

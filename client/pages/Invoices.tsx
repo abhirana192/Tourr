@@ -158,6 +158,9 @@ export default function Invoices() {
   const [invoice, setInvoice] = useState<InvoiceDocument>(createEmptyInvoice);
   const [savedInvoices, setSavedInvoices] = useState<InvoiceDocument[]>([]);
   const [quotationPresets, setQuotationPresets] = useState<QuotationPreset[]>([]);
+  const [quotationPresetTotal, setQuotationPresetTotal] = useState(0);
+  const [quotationPresetPage, setQuotationPresetPage] = useState(1);
+  const [quotationPresetsLoading, setQuotationPresetsLoading] = useState(false);
   const [quotationPresetApplied, setQuotationPresetApplied] = useState(false);
   const [presetDialogOpen, setPresetDialogOpen] = useState(false);
   const [savePresetDialogOpen, setSavePresetDialogOpen] = useState(false);
@@ -171,6 +174,8 @@ export default function Invoices() {
   const [invoiceSaved, setInvoiceSaved] = useState(false);
   const [guestWithExistingInvoices, setGuestWithExistingInvoices] = useState<Tour | null>(null);
   const [existingGuestInvoices, setExistingGuestInvoices] = useState<InvoiceDocument[]>([]);
+  const [guestWithExistingQuotations, setGuestWithExistingQuotations] = useState<Tour | null>(null);
+  const [existingGuestQuotations, setExistingGuestQuotations] = useState<InvoiceDocument[]>([]);
   const [tourSearch, setTourSearch] = useState("");
   const [savedSearch, setSavedSearch] = useState("");
   const [savedDateSearch, setSavedDateSearch] = useState("");
@@ -203,7 +208,8 @@ export default function Invoices() {
         setTours(Array.isArray(tourData) ? tourData.filter((tour: Tour) => !tour.is_cancelled) : []);
         setSavedInvoices(Array.isArray(invoiceData) ? invoiceData : []);
         setStaff(Array.isArray(staffData) ? staffData : []);
-        setQuotationPresets(Array.isArray(presetData) ? presetData : []);
+        setQuotationPresets(Array.isArray(presetData?.presets) ? presetData.presets : []);
+        setQuotationPresetTotal(Number(presetData?.total) || 0);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not load invoice data");
       } finally {
@@ -213,6 +219,29 @@ export default function Invoices() {
     load();
     return () => { document.title = "Tour Manager"; };
   }, []);
+
+  useEffect(() => {
+    if (!presetDialogOpen) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setQuotationPresetsLoading(true);
+      try {
+        const query = new URLSearchParams({ search: presetSearch, page: String(quotationPresetPage), pageSize: "20" });
+        const response = await fetch(`/api/quotation-presets?${query}`, { headers: sessionHeaders() });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not load quotation presets");
+        if (active) {
+          setQuotationPresets(Array.isArray(result.presets) ? result.presets : []);
+          setQuotationPresetTotal(Number(result.total) || 0);
+        }
+      } catch (error) {
+        if (active) toast.error(error instanceof Error ? error.message : "Could not load quotation presets");
+      } finally {
+        if (active) setQuotationPresetsLoading(false);
+      }
+    }, 200);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [presetDialogOpen, presetSearch, quotationPresetPage]);
 
   const subtotal = useMemo(
     () => invoice.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0), 0),
@@ -234,10 +263,6 @@ export default function Invoices() {
     `${entry.documentType === "quotation" ? entry.quotationNumber : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""}`
       .toLowerCase().includes(savedSearch.trim().toLowerCase()),
   );
-  const matchingQuotationPresets = quotationPresets.filter((preset) =>
-    `${preset.name} ${preset.document.description} ${preset.document.items.map((item) => item.description).join(" ")}`
-      .toLowerCase().includes(presetSearch.trim().toLowerCase()),
-  );
   const dateFilteredInvoices = savedDateSearch
     ? savedInvoicesByDate.filter((entry) => (entry.updatedAt || entry.createdAt || entry.invoiceDate).slice(0, 10) === savedDateSearch)
     : savedInvoicesByDate;
@@ -257,6 +282,7 @@ export default function Invoices() {
   };
 
   const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "", documentType: "invoice" | "quotation" = "invoice") => {
+    setQuotationPresetApplied(false);
     setSelectedSavedId("");
     setSelectedGuestId(tour.id);
     setInvoiceSaved(false);
@@ -321,6 +347,12 @@ export default function Invoices() {
         setSelectedSavedId("");
         return;
       }
+      const guestQuotations = savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id && !entry.convertedToInvoiceId);
+      if (guestQuotations.length) {
+        setGuestWithExistingQuotations(tour);
+        setExistingGuestQuotations(guestQuotations);
+        return;
+      }
       createInvoiceForTour(tour, "", "quotation");
       return;
     }
@@ -342,10 +374,21 @@ export default function Invoices() {
 
   const openExistingGuestInvoice = (existingInvoice: InvoiceDocument) => {
     setInvoice(existingInvoice);
+    setQuotationPresetApplied(false);
+    setSavedInvoicesOpen(false);
     setSelectedGuestId(existingInvoice.tourId);
     setSelectedSavedId(existingInvoice.id);
     setInvoiceSaved(true);
     setGuestWithExistingInvoices(null);
+  };
+
+  const openExistingGuestQuotation = (quotation: InvoiceDocument) => {
+    setInvoice(quotation);
+    setQuotationPresetApplied(false);
+    setSelectedGuestId(quotation.tourId);
+    setSelectedSavedId(quotation.id);
+    setInvoiceSaved(true);
+    setGuestWithExistingQuotations(null);
   };
 
   const saveInvoice = async () => {
@@ -402,6 +445,7 @@ export default function Invoices() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save quotation preset");
       setQuotationPresets((current) => [...current, result].sort((a, b) => a.name.localeCompare(b.name)));
+      setQuotationPresetTotal((current) => current + 1);
       setPresetName("");
       setSavePresetDialogOpen(false);
       toast.success(`Preset “${result.name}” saved`);
@@ -768,7 +812,7 @@ export default function Invoices() {
         <p className="text-xs text-slate-500">{isSavedQuotation ? `Status: ${entry.status || "Draft"}` : "Invoice"} · Saved {savedAt ? new Date(savedAt).toLocaleDateString() : "date unavailable"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}{convertedInvoice ? ` · Converted to ${convertedInvoice.invoiceNumber}` : ""}</p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-        <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => { setInvoice(entry); setSelectedGuestId(entry.tourId); setSelectedSavedId(entry.id); setInvoiceSaved(true); setSavedInvoicesOpen(false); }}>{active ? "Editing" : "Open / edit"}</Button>
+        <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => openExistingGuestInvoice(entry)}>{active ? "Editing" : "Open / edit"}</Button>
         <Button size="sm" variant="outline" disabled={!entry.tourId || !tours.some((tour) => tour.id === entry.tourId)} onClick={() => openSavedInvoiceEmail(entry)} title={!entry.tourId ? "Select a guest before emailing" : undefined}><Mail /> Email</Button>
         {isSavedQuotation && entry.status !== "accepted" && !entry.convertedToInvoiceId && <Button size="sm" variant="outline" onClick={() => void markQuotationAccepted(entry)}>Mark accepted</Button>}
         {isSavedQuotation && entry.status === "accepted" && !entry.convertedToInvoiceId && <Button size="sm" onClick={() => convertAcceptedQuotation(entry)}>Convert to invoice</Button>}
@@ -829,12 +873,14 @@ export default function Invoices() {
             <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice("quotation")); setQuotationPresetApplied(false); setSelectedGuestId(""); setSelectedSavedId(""); setInvoiceSaved(false); }}>
               <FilePlus2 /> New quotation
             </Button>
-            <Button variant="outline" onClick={() => setPresetDialogOpen(true)} disabled={!quotationPresets.length}>
-              Browse presets ({quotationPresets.length})
+            <Button variant="outline" onClick={() => { setPresetSearch(""); setQuotationPresetPage(1); setPresetDialogOpen(true); }} disabled={!quotationPresetTotal}>
+              Browse presets ({quotationPresetTotal})
             </Button>
             {isQuotation && <Button variant="outline" onClick={() => { setPresetName(""); setSavePresetDialogOpen(true); }}>
               <Save /> Save as preset
             </Button>}
+            {isQuotation && invoiceSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
+            {isQuotation && invoiceSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
             <Button variant="outline" onClick={saveInvoice} disabled={saving}>
               {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
             </Button>
@@ -874,6 +920,7 @@ export default function Invoices() {
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
                     <span className="block truncate text-xs text-slate-600">Invoices: {invoiceNumbers.length ? invoiceNumbers.join(", ") : "None"} · {tour.name || "Tour"}</span>
+                    {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id && !entry.convertedToInvoiceId) && <span className="block truncate text-xs font-medium text-amber-700">Saved quotations: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id && !entry.convertedToInvoiceId).map((entry) => entry.quotationNumber).join(", ")}</span>}
                     <span className="mt-1 flex items-center gap-1 text-xs text-slate-500"><CalendarDays className="h-3 w-3" />{tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
                   </span>
                   {selected && <span className="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800">Selected</span>}
@@ -907,9 +954,9 @@ export default function Invoices() {
             <DialogTitle>Quotation presets</DialogTitle>
             <DialogDescription>Choose a reusable price and details template. Applying it creates a separate quotation draft.</DialogDescription>
           </DialogHeader>
-          <Input value={presetSearch} onChange={(event) => setPresetSearch(event.target.value)} placeholder="Search quotation presets" aria-label="Search quotation presets" />
+          <Input value={presetSearch} onChange={(event) => { setPresetSearch(event.target.value); setQuotationPresetPage(1); }} placeholder="Search quotation presets by name or details" aria-label="Search quotation presets" />
           <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
-            {matchingQuotationPresets.length ? matchingQuotationPresets.map((preset) => (
+            {quotationPresetsLoading ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Searching presets…</p> : quotationPresets.length ? quotationPresets.map((preset) => (
               <div key={preset.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{preset.name}</p>
@@ -918,6 +965,13 @@ export default function Invoices() {
                 <Button size="sm" onClick={() => applyQuotationPreset(preset)}>Use preset</Button>
               </div>
             )) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">{presetSearch ? "No matching quotation presets." : "No quotation presets saved yet."}</p>}
+          </div>
+          <div className="flex items-center justify-between border-t pt-3 text-sm text-slate-600">
+            <span>{quotationPresetTotal ? `Page ${quotationPresetPage} of ${Math.ceil(quotationPresetTotal / 20)} · ${quotationPresetTotal} presets` : "0 presets"}</span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={quotationPresetPage <= 1 || quotationPresetsLoading} onClick={() => setQuotationPresetPage((page) => Math.max(1, page - 1))}>Previous</Button>
+              <Button size="sm" variant="outline" disabled={quotationPresetPage >= Math.ceil(quotationPresetTotal / 20) || quotationPresetsLoading} onClick={() => setQuotationPresetPage((page) => page + 1)}>Next</Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -1074,6 +1128,31 @@ export default function Invoices() {
               if (guestWithExistingInvoices) createInvoiceForTour(guestWithExistingInvoices, "");
               setGuestWithExistingInvoices(null);
             }}>Create another invoice</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(guestWithExistingQuotations)} onOpenChange={(open) => { if (!open) setGuestWithExistingQuotations(null); }}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Quotation already exists for this guest</DialogTitle>
+            <DialogDescription>{tourCustomerName(guestWithExistingQuotations || ({} as Tour))} has saved quotations. Open one to review or edit it, or create another quotation for this guest.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+            {existingGuestQuotations.map((quotation) => <div key={quotation.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">Quotation {quotation.quotationNumber} · {quotation.status || "Draft"}</p>
+                <p className="truncate text-xs text-slate-500">{quotation.invoiceDate || "No date"} · {quotation.description || quotation.items.map((item) => item.description).filter(Boolean).join(", ") || "No description"}</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => openExistingGuestQuotation(quotation)}>View / edit</Button>
+            </div>)}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGuestWithExistingQuotations(null)}>Cancel</Button>
+            <Button onClick={() => {
+              if (guestWithExistingQuotations) createInvoiceForTour(guestWithExistingQuotations, "", "quotation");
+              setGuestWithExistingQuotations(null);
+            }}><FilePlus2 /> Create another quotation</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

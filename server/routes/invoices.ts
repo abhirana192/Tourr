@@ -8,8 +8,13 @@ export const getQuotationPresets: RequestHandler = async (req, res) => {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
+  const search = typeof req.query.search === "string" ? req.query.search.slice(0, 120) : "";
+  const requestedPage = Number(req.query.page);
+  const requestedPageSize = Number(req.query.pageSize);
+  const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const pageSize = Number.isInteger(requestedPageSize) && requestedPageSize > 0 ? Math.min(requestedPageSize, 50) : 20;
   try {
-    res.json(await getQuotationPresetsFromSqlite());
+    res.json(await getQuotationPresetsFromSqlite(search, page, pageSize));
   } catch (error) {
     console.error("Error fetching quotation presets:", error);
     res.status(500).json({ error: "Failed to fetch quotation presets" });
