@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, Home, Loader2, Mail, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -157,6 +157,8 @@ const sessionHeaders = (): HeadersInit => {
 export default function Invoices() {
   const [invoice, setInvoice] = useState<InvoiceDocument>(createEmptyInvoice);
   const [documentStarted, setDocumentStarted] = useState(false);
+  const invoicePaperRef = useRef<HTMLElement | null>(null);
+  const [editorHighlighted, setEditorHighlighted] = useState(false);
   const [savedInvoices, setSavedInvoices] = useState<InvoiceDocument[]>([]);
   const [quotationPresets, setQuotationPresets] = useState<QuotationPreset[]>([]);
   const [workflowOpen, setWorkflowOpen] = useState(false);
@@ -333,25 +335,26 @@ export default function Invoices() {
     setWorkflowOpen(true);
   };
 
+  const scrollToInvoicePaper = () => {
+    setEditorHighlighted(true);
+    window.setTimeout(() => setEditorHighlighted(false), 1800);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      invoicePaperRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      invoicePaperRef.current?.focus({ preventScroll: true });
+    }));
+  };
+
   const openExistingGuestInvoice = (existingInvoice: InvoiceDocument) => {
     setDocumentStarted(true);
     setInvoice(existingInvoice);
+    setStandalonePresetDraft(false);
 
     setSavedInvoicesOpen(false);
     setSelectedGuestId(existingInvoice.tourId);
     setSelectedSavedId(existingInvoice.id);
     setInvoiceSaved(true);
     setWorkflowOpen(false);
-  };
-
-  const openExistingGuestQuotation = (quotation: InvoiceDocument) => {
-    setDocumentStarted(true);
-    setInvoice(quotation);
-
-    setSelectedGuestId(quotation.tourId);
-    setSelectedSavedId(quotation.id);
-    setInvoiceSaved(true);
-    setWorkflowOpen(false);
+    scrollToInvoicePaper();
   };
 
   const saveInvoice = async () => {
@@ -947,13 +950,7 @@ export default function Invoices() {
   };
 
   const editDocumentInWorkflow = (document: InvoiceDocument) => {
-    setInvoice(document);
-    setDocumentStarted(false);
-    setSelectedGuestId(document.tourId);
-    setSelectedSavedId(document.id);
-    setInvoiceSaved(true);
-    setWorkflowGuest(tours.find((tour) => tour.id === document.tourId) || null);
-    setWorkflowStep("edit");
+    openExistingGuestInvoice(document);
   };
 
   const selectPresetInWorkflow = (preset: QuotationPreset) => {
@@ -1382,7 +1379,7 @@ export default function Invoices() {
       {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : !documentStarted ? (
         <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Search for a scheduled guest or choose one of the quotation options above to begin. Your document will open here after you choose an action.</div>
       ) : (
-        <article id="invoice-paper" className="invoice-paper">
+        <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-4 ring-blue-400 ring-offset-2" : ""}`}>
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
             <div className="flex items-start gap-3">
               <svg viewBox="0 0 72 72" className="mt-1 h-[56px] w-[56px] shrink-0" aria-label="Tour company logo">
