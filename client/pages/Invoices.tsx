@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, FilePlus2, Loader2, Mail, Plus, Printer, Save, Search, Trash2, UserRound } from "lucide-react";
+import { FilePlus2, Loader2, Mail, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -159,17 +159,20 @@ export default function Invoices() {
   const [documentStarted, setDocumentStarted] = useState(false);
   const [savedInvoices, setSavedInvoices] = useState<InvoiceDocument[]>([]);
   const [quotationPresets, setQuotationPresets] = useState<QuotationPreset[]>([]);
-  const [quotationPresetTotal, setQuotationPresetTotal] = useState(0);
-  const [quotationPresetPage, setQuotationPresetPage] = useState(1);
-  const [quotationPresetsLoading, setQuotationPresetsLoading] = useState(false);
-  const [quotationPresetApplied, setQuotationPresetApplied] = useState(false);
-  const [presetDialogOpen, setPresetDialogOpen] = useState(false);
+  const [workflowOpen, setWorkflowOpen] = useState(false);
+  const [workflowStep, setWorkflowStep] = useState<"guest" | "action" | "presets" | "invoices">("guest");
+  const [workflowGuest, setWorkflowGuest] = useState<Tour | null>(null);
+  const [workflowIntent, setWorkflowIntent] = useState<"quotation" | "preset" | "">("");
   const [savePresetDialogOpen, setSavePresetDialogOpen] = useState(false);
   const [presetName, setPresetName] = useState("");
-  const [presetSearch, setPresetSearch] = useState("");
   const [editingPresetId, setEditingPresetId] = useState("");
-  const [quotationPresetToAssign, setQuotationPresetToAssign] = useState<QuotationPreset | null>(null);
-  const [presetGuestSearch, setPresetGuestSearch] = useState("");
+  const [workflowInvoiceMatches, setWorkflowInvoiceMatches] = useState<InvoiceDocument[]>([]);
+  const [workflowQuotationMatches, setWorkflowQuotationMatches] = useState<InvoiceDocument[]>([]);
+  const [workflowPresetsLoading, setWorkflowPresetsLoading] = useState(false);
+  const [workflowPresetPage, setWorkflowPresetPage] = useState(1);
+  const [workflowPresetSearch, setWorkflowPresetSearch] = useState("");
+  const [workflowPresetResults, setWorkflowPresetResults] = useState<QuotationPreset[]>([]);
+  const [workflowPresetTotalCount, setWorkflowPresetTotalCount] = useState(0);
   const [deletePresetId, setDeletePresetId] = useState("");
   const [deletingPreset, setDeletingPreset] = useState(false);
   const [savingPreset, setSavingPreset] = useState(false);
@@ -178,10 +181,6 @@ export default function Invoices() {
   const [selectedSavedId, setSelectedSavedId] = useState("");
   const [selectedGuestId, setSelectedGuestId] = useState("");
   const [invoiceSaved, setInvoiceSaved] = useState(false);
-  const [guestWithExistingInvoices, setGuestWithExistingInvoices] = useState<Tour | null>(null);
-  const [existingGuestInvoices, setExistingGuestInvoices] = useState<InvoiceDocument[]>([]);
-  const [guestWithExistingQuotations, setGuestWithExistingQuotations] = useState<Tour | null>(null);
-  const [existingGuestQuotations, setExistingGuestQuotations] = useState<InvoiceDocument[]>([]);
   const [tourSearch, setTourSearch] = useState("");
   const [savedSearch, setSavedSearch] = useState("");
   const [savedDateSearch, setSavedDateSearch] = useState("");
@@ -215,7 +214,6 @@ export default function Invoices() {
         setSavedInvoices(Array.isArray(invoiceData) ? invoiceData : []);
         setStaff(Array.isArray(staffData) ? staffData : []);
         setQuotationPresets(Array.isArray(presetData?.presets) ? presetData.presets : []);
-        setQuotationPresetTotal(Number(presetData?.total) || 0);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not load invoice data");
       } finally {
@@ -227,27 +225,27 @@ export default function Invoices() {
   }, []);
 
   useEffect(() => {
-    if (!presetDialogOpen) return;
+    if (!workflowOpen || workflowStep !== "presets") return;
     let active = true;
     const timer = window.setTimeout(async () => {
-      setQuotationPresetsLoading(true);
+      setWorkflowPresetsLoading(true);
       try {
-        const query = new URLSearchParams({ search: presetSearch, page: String(quotationPresetPage), pageSize: "20" });
+        const query = new URLSearchParams({ search: workflowPresetSearch, page: String(workflowPresetPage), pageSize: "20" });
         const response = await fetch(`/api/quotation-presets?${query}`, { headers: sessionHeaders() });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Could not load quotation presets");
         if (active) {
-          setQuotationPresets(Array.isArray(result.presets) ? result.presets : []);
-          setQuotationPresetTotal(Number(result.total) || 0);
+          setWorkflowPresetResults(Array.isArray(result.presets) ? result.presets : []);
+          setWorkflowPresetTotalCount(Number(result.total) || 0);
         }
       } catch (error) {
         if (active) toast.error(error instanceof Error ? error.message : "Could not load quotation presets");
       } finally {
-        if (active) setQuotationPresetsLoading(false);
+        if (active) setWorkflowPresetsLoading(false);
       }
     }, 200);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [presetDialogOpen, presetSearch, quotationPresetPage]);
+  }, [workflowOpen, workflowStep, workflowPresetSearch, workflowPresetPage]);
 
   const subtotal = useMemo(
     () => invoice.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0), 0),
@@ -261,10 +259,6 @@ export default function Invoices() {
     `${tourCustomerName(tour)} ${tour.email || ""} ${tour.invoice || ""} ${tour.start_date || ""} ${tour.name || ""}`
       .toLowerCase().includes(tourSearch.trim().toLowerCase()),
   ).slice(0, 6) : [];
-  const matchingPresetGuests = presetGuestSearch.trim() ? tours.filter((tour) =>
-    `${tourCustomerName(tour)} ${tour.email || ""} ${tour.start_date || ""} ${tour.name || ""}`
-      .toLowerCase().includes(presetGuestSearch.trim().toLowerCase()),
-  ).slice(0, 20) : [];
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
     (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
     (Date.parse(a.updatedAt || a.createdAt || a.invoiceDate) || 0),
@@ -277,23 +271,6 @@ export default function Invoices() {
     ? savedInvoicesByDate.filter((entry) => (entry.updatedAt || entry.createdAt || entry.invoiceDate).slice(0, 10) === savedDateSearch)
     : savedInvoicesByDate;
   const canEmailDocument = Boolean(invoice.tourId && invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id) && tours.some((tour) => tour.id === invoice.tourId));
-  const workflowMessage = editingPresetId
-    ? "You are editing a reusable preset. Save your package and pricing changes to update it; guest details are kept out of presets."
-    : !documentStarted
-      ? "Choose a starting point below: begin with an invoice, create a blank quotation, or use a saved quotation preset."
-      : !invoice.tourId
-        ? "Next, search for and select the scheduled guest who will receive this document."
-        : !invoiceSaved
-          ? `${invoice.customerName || "The selected guest"} is selected. Review the document below, make changes, and save it before emailing.`
-          : isQuotation && invoice.convertedToInvoiceId
-            ? `Quotation ${invoice.quotationNumber} has already been converted to invoice ${savedInvoices.find((entry) => entry.id === invoice.convertedToInvoiceId)?.invoiceNumber || ""}.`
-            : isQuotation && invoice.status === "accepted"
-              ? `Quotation ${invoice.quotationNumber} is accepted. Convert it to create an invoice from these saved details.`
-              : isQuotation
-                ? `Quotation ${invoice.quotationNumber} is saved for ${invoice.customerName}. Email it, then mark it accepted when the guest confirms.`
-                : `Invoice ${invoice.invoiceNumber} is saved for ${invoice.customerName}.`;
-  const activeWorkflowStep = editingPresetId || !documentStarted ? 1 : !invoice.tourId ? 2 : !invoiceSaved || (isQuotation && invoice.status !== "accepted" && !invoice.convertedToInvoiceId) ? 3 : 4;
-
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
     if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
       toast.error("A converted quotation cannot be changed");
@@ -309,7 +286,7 @@ export default function Invoices() {
 
   const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "", documentType: "invoice" | "quotation" = "invoice") => {
     setDocumentStarted(true);
-    setQuotationPresetApplied(false);
+
     setSelectedSavedId("");
     setSelectedGuestId(tour.id);
     setInvoiceSaved(false);
@@ -341,85 +318,32 @@ export default function Invoices() {
   const handleTourSelect = (tourId: string) => {
     if (editingPresetId) return;
     const tour = tours.find((entry) => entry.id === tourId);
-    if (!tour) {
-      setSelectedGuestId("");
-      setInvoiceSaved(false);
-      setSelectedSavedId("");
-      updateInvoice("tourId", "");
-      return;
-    }
-
-    setDocumentStarted(true);
-    setSelectedGuestId(tour.id);
-    if (isQuotation) {
-      if (quotationPresetApplied) {
-        setInvoice((current) => ({
-          ...current,
-          id: newId(),
-          documentType: "quotation",
-          quotationNumber: "",
-          status: "draft",
-          convertedFromQuotationId: undefined,
-          convertedToInvoiceId: undefined,
-          tourId: tour.id,
-          invoiceNumber: "",
-          invoiceDate: localDate(),
-          customerName: tourCustomerName(tour),
-          customerEmail: tour.email || "",
-          description: current.description || `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
-          periodStart: current.periodStart || tour.start_date || "",
-          periodEnd: current.periodEnd || datePart(tour.departure),
-          items: current.items.map((item) => ({ ...item, id: newId() })),
-        }));
-        setQuotationPresetApplied(false);
-        setInvoiceSaved(false);
-        setSelectedSavedId("");
-        return;
-      }
-      const guestQuotations = savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id && !entry.convertedToInvoiceId);
-      if (guestQuotations.length) {
-        setGuestWithExistingQuotations(tour);
-        setExistingGuestQuotations(guestQuotations);
-        return;
-      }
-      createInvoiceForTour(tour, "", "quotation");
-      return;
-    }
-    const customerName = tourCustomerName(tour).trim().toLowerCase();
-    const customerEmail = (tour.email || "").trim().toLowerCase();
-    const matchingSavedInvoices = savedInvoices.filter((entry) => entry.documentType !== "quotation" && (
-      entry.tourId === tour.id ||
-      (customerEmail && entry.customerEmail.trim().toLowerCase() === customerEmail) ||
-      (customerName && entry.customerName.trim().toLowerCase() === customerName)
-    ));
-    if (matchingSavedInvoices.length) {
-      setGuestWithExistingInvoices(tour);
-      setExistingGuestInvoices(matchingSavedInvoices);
-      return;
-    }
-
-    createInvoiceForTour(tour);
+    if (!tour) return;
+    setWorkflowGuest(tour);
+    setWorkflowQuotationMatches(savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id));
+    setWorkflowStep("action");
+    setWorkflowOpen(true);
   };
 
   const openExistingGuestInvoice = (existingInvoice: InvoiceDocument) => {
     setDocumentStarted(true);
     setInvoice(existingInvoice);
-    setQuotationPresetApplied(false);
+
     setSavedInvoicesOpen(false);
     setSelectedGuestId(existingInvoice.tourId);
     setSelectedSavedId(existingInvoice.id);
     setInvoiceSaved(true);
-    setGuestWithExistingInvoices(null);
+    setWorkflowOpen(false);
   };
 
   const openExistingGuestQuotation = (quotation: InvoiceDocument) => {
     setDocumentStarted(true);
     setInvoice(quotation);
-    setQuotationPresetApplied(false);
+
     setSelectedGuestId(quotation.tourId);
     setSelectedSavedId(quotation.id);
     setInvoiceSaved(true);
-    setGuestWithExistingQuotations(null);
+    setWorkflowOpen(false);
   };
 
   const saveInvoice = async () => {
@@ -438,7 +362,7 @@ export default function Invoices() {
       if (!response.ok) throw new Error(result.error || "Could not save invoice");
       setInvoice(result);
       setDocumentStarted(true);
-      setQuotationPresetApplied(false);
+  
       setSelectedGuestId(result.documentType === "quotation" ? result.tourId : "");
       setSelectedSavedId(result.id);
       setInvoiceSaved(true);
@@ -483,7 +407,6 @@ export default function Invoices() {
           : [...current, result];
         return updated.sort((a, b) => a.name.localeCompare(b.name));
       });
-      if (!wasEditing) setQuotationPresetTotal((current) => current + 1);
       setEditingPresetId("");
       setPresetName("");
       setSavePresetDialogOpen(false);
@@ -499,18 +422,9 @@ export default function Invoices() {
     }
   };
 
-  const startPresetGuestAssignment = (preset: QuotationPreset) => {
+  const assignPresetToGuest = (tour: Tour, preset: QuotationPreset) => {
     setDocumentStarted(true);
     setEditingPresetId("");
-    setQuotationPresetToAssign(preset);
-    setPresetGuestSearch("");
-    setPresetDialogOpen(false);
-  };
-
-  const assignPresetToGuest = (tour: Tour) => {
-    const preset = quotationPresetToAssign;
-    if (!preset) return;
-    setDocumentStarted(true);
     setInvoice({
       ...preset.document,
       id: newId(),
@@ -530,17 +444,18 @@ export default function Invoices() {
       items: preset.document.items.map((item) => ({ ...item, id: newId() })),
     });
     setEditingPresetId("");
-    setQuotationPresetApplied(false);
+
     setSelectedGuestId(tour.id);
     setSelectedSavedId("");
     setInvoiceSaved(false);
-    setQuotationPresetToAssign(null);
+    setWorkflowOpen(false);
     setTourSearch(tourCustomerName(tour));
     window.requestAnimationFrame(() => document.getElementById("invoice-paper")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     toast.success(`Quotation draft prepared for ${tourCustomerName(tour)}`);
   };
 
   const editQuotationPreset = (preset: QuotationPreset) => {
+    setWorkflowOpen(false);
     setDocumentStarted(true);
     setInvoice({
       ...preset.document,
@@ -561,11 +476,10 @@ export default function Invoices() {
     });
     setEditingPresetId(preset.id);
     setPresetName(preset.name);
-    setQuotationPresetApplied(false);
+
     setSelectedGuestId("");
     setSelectedSavedId("");
     setInvoiceSaved(false);
-    setPresetDialogOpen(false);
     window.requestAnimationFrame(() => document.getElementById("invoice-paper")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
@@ -577,8 +491,8 @@ export default function Invoices() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not delete quotation preset");
       setQuotationPresets((current) => current.filter((preset) => preset.id !== deletePresetId));
-      setQuotationPresetTotal((current) => Math.max(0, current - 1));
-      setQuotationPresetPage((page) => Math.min(page, Math.max(1, Math.ceil((quotationPresetTotal - 1) / 20))));
+      setWorkflowPresetResults((current) => current.filter((preset) => preset.id !== deletePresetId));
+      setWorkflowPresetTotalCount((current) => Math.max(0, current - 1));
       if (editingPresetId === deletePresetId) {
         setEditingPresetId("");
         setDocumentStarted(false);
@@ -594,8 +508,9 @@ export default function Invoices() {
   };
 
   const convertAcceptedQuotation = (quotation: InvoiceDocument) => {
+    setWorkflowOpen(false);
     setDocumentStarted(true);
-    setQuotationPresetApplied(false);
+
     setInvoice({
       ...quotation,
       id: newId(),
@@ -624,6 +539,7 @@ export default function Invoices() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not update quotation");
       setSavedInvoices((current) => current.map((entry) => entry.id === result.id ? { ...entry, ...result } : entry));
+      setWorkflowQuotationMatches((current) => current.map((entry) => entry.id === result.id ? { ...entry, ...result } : entry));
       if (invoice.id === result.id) setInvoice((current) => ({ ...current, ...result }));
       toast.success("Quotation marked accepted");
     } catch (error) {
@@ -933,19 +849,59 @@ export default function Invoices() {
     </div>;
   });
 
-  const beginNewDocument = (documentType: "invoice" | "quotation") => {
-    const selectedTour = tours.find((tour) => tour.id === (selectedGuestId || invoice.tourId));
-    setDocumentStarted(true);
-    setEditingPresetId("");
-    setQuotationPresetApplied(false);
-    setSelectedSavedId("");
-    setInvoiceSaved(false);
-    if (selectedTour) {
-      createInvoiceForTour(selectedTour, "", documentType);
+  const beginGuestWorkflow = (intent: "quotation" | "preset") => {
+    setWorkflowIntent(intent);
+    setWorkflowGuest(null);
+    setWorkflowStep("guest");
+    setTourSearch("");
+    setWorkflowOpen(true);
+  };
+
+  const closeGuestWorkflow = () => {
+    setWorkflowOpen(false);
+    setWorkflowGuest(null);
+    setWorkflowStep("guest");
+    setWorkflowIntent("");
+    setWorkflowInvoiceMatches([]);
+    setWorkflowQuotationMatches([]);
+  };
+
+  const findGuestInvoices = (tour: Tour) => {
+    const customerName = tourCustomerName(tour).trim().toLowerCase();
+    const customerEmail = (tour.email || "").trim().toLowerCase();
+    return savedInvoices.filter((entry) => entry.documentType !== "quotation" && (
+      entry.tourId === tour.id ||
+      (customerEmail && entry.customerEmail.trim().toLowerCase() === customerEmail) ||
+      (customerName && entry.customerName.trim().toLowerCase() === customerName)
+    ));
+  };
+
+  const createWorkflowInvoice = () => {
+    if (!workflowGuest) return;
+    const matching = findGuestInvoices(workflowGuest);
+    if (matching.length) {
+      setWorkflowInvoiceMatches(matching);
+      setWorkflowStep("invoices");
       return;
     }
-    setSelectedGuestId("");
-    setInvoice(createEmptyInvoice(documentType));
+    createInvoiceForTour(workflowGuest);
+    closeGuestWorkflow();
+  };
+
+  const createWorkflowQuotation = () => {
+    if (!workflowGuest) return;
+    createInvoiceForTour(workflowGuest, "", "quotation");
+    closeGuestWorkflow();
+  };
+
+  const goBackInWorkflow = () => {
+    setWorkflowStep((step) => step === "presets" || step === "invoices" ? "action" : "guest");
+  };
+
+  const startWorkflowPresetSearch = () => {
+    setWorkflowPresetSearch("");
+    setWorkflowPresetPage(1);
+    setWorkflowStep("presets");
   };
 
   const addItem = () => updateInvoice("items", [...invoice.items, { id: newId(), description: "", quantity: 1, unitPrice: 0, discount: 0 }]);
@@ -992,54 +948,43 @@ export default function Invoices() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-3xl font-bold text-slate-900">Guest Invoices &amp; Quotations</h1>
-              <p className="mt-1 text-sm text-slate-600">Follow the steps below to prepare, send, and convert guest documents.</p>
+              <p className="mt-1 text-sm text-slate-600">Choose a quotation type, find a guest, and follow the guided steps.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {documentStarted && invoice.tourId && !editingPresetId && <>
-                <Button variant="outline" onClick={() => beginNewDocument("invoice")}><FilePlus2 /> New invoice</Button>
-                <Button variant="outline" onClick={() => beginNewDocument("quotation")}><FilePlus2 /> New quotation</Button>
+              {!editingPresetId && <>
+                <Button variant="outline" onClick={() => beginGuestWorkflow("quotation")}><FilePlus2 /> Start blank quotation</Button>
+                <Button onClick={() => beginGuestWorkflow("preset")}><FilePlus2 /> Quotation preset</Button>
               </>}
               <Button variant="outline" onClick={() => setSavedInvoicesOpen(true)}>Find saved documents ({savedInvoices.length})</Button>
             </div>
           </div>
 
-          <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-label="Document workflow">
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                [1, "Choose document", "Start invoice, blank quote, or saved preset"],
-                [2, "Choose guest", "Assign the document to a scheduled guest"],
-                [3, "Review & save", "Check details, then save or email"],
-                [4, isQuotation ? "Confirm & convert" : "Finish", isQuotation ? "Mark accepted, then create invoice" : "Print or email the invoice"],
-              ].map(([step, title, description]) => {
-                const currentStep = Number(step) === activeWorkflowStep;
-                const completeStep = Number(step) < activeWorkflowStep;
-                return <div key={step} aria-current={currentStep ? "step" : undefined} className={`rounded-md border p-3 ${currentStep ? "border-blue-300 bg-blue-50" : completeStep ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50"}`}>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Step {step}{completeStep ? " · Done" : currentStep ? " · Next" : ""}</p>
-                  <p className="mt-1 text-sm font-semibold text-slate-900">{title}</p>
-                  <p className="mt-1 text-xs text-slate-600">{description}</p>
-                </div>;
-              })}
+          <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-label="Guest and saved document search">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-slate-900">Find a scheduled guest</h2>
+                <p className="text-xs text-slate-500">Select a guest to choose an invoice, blank quotation, or saved quotation preset.</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setSavedInvoicesOpen(true)}>See all saved ({savedInvoices.length})</Button>
             </div>
-            <p role="status" className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">{workflowMessage}</p>
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} disabled={Boolean(editingPresetId)} className="pl-9" placeholder="Search guest name, email, invoice, or tour" aria-label="Search scheduled guests" />
+            </div>
+            <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
+              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Type a guest name, email, invoice number, or tour to see matching guests.</p> : matchingTours.length ? matchingTours.map((tour) => {
+                const invoiceNumbers = tourInvoiceNumbers(tour, savedInvoices);
+                return <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
+                    <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
+                    <span className="block truncate text-xs text-slate-500">Invoices: {invoiceNumbers.length ? invoiceNumbers.join(", ") : "None"}</span>
+                  </span>
+                  <span className="shrink-0 text-sm font-medium text-blue-700">Choose</span>
+                </button>;
+              }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
+            </div>
           </section>
-
-          {!documentStarted && !editingPresetId && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Step 1 · Choose document</p>
-              <p className="mt-1 text-xs text-slate-600">Choose one starting point. You can edit the details before saving.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => beginNewDocument("invoice")}>
-                <FilePlus2 /> Start invoice
-              </Button>
-              <Button variant="outline" onClick={() => beginNewDocument("quotation")}>
-                <FilePlus2 /> Start blank quotation
-              </Button>
-              <Button onClick={() => { setPresetSearch(""); setQuotationPresetPage(1); setPresetDialogOpen(true); }} disabled={!quotationPresetTotal}>
-                <FilePlus2 /> Use quotation preset ({quotationPresetTotal})
-              </Button>
-            </div>
-          </div>}
 
           {documentStarted && <div className="flex flex-wrap items-center gap-2">
             {isQuotation && <Button variant="outline" onClick={() => { if (!editingPresetId) setPresetName(""); setSavePresetDialogOpen(true); }}>
@@ -1061,60 +1006,21 @@ export default function Invoices() {
             </Button>}
           </div>}
         </div>
-        {documentStarted && !editingPresetId && <div className="grid items-start gap-3 lg:grid-cols-[1fr_1.25fr]">
-          <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="mb-3 flex items-center gap-2">
-              <UserRound className="h-5 w-5 text-blue-700" />
-              <div>
-                <h2 className="font-semibold text-slate-900">{editingPresetId ? "Reusable preset" : "Step 2 · Choose guest"}</h2>
-                <p className="text-xs text-slate-500">{editingPresetId ? "Guest details are excluded from reusable presets. Update the package and pricing, then save the preset." : `Choose a scheduled guest to fill in ${documentLabel.toLowerCase()} details. New quotations receive a unique reference when saved.`}</p>
-              </div>
+        {!editingPresetId && <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Find a saved invoice or quotation</h2>
+              <p className="text-xs text-slate-500">Search by reference, guest, or email to continue editing.</p>
             </div>
-            <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} disabled={Boolean(editingPresetId)} className="pl-9" placeholder="Search guest, email, invoice, or tour" aria-label="Search scheduled guests" />
-            </div>
-            <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Search by guest name, email, invoice number, or tour.</p> : matchingTours.length ? matchingTours.map((tour) => {
-                const invoiceNumbers = tourInvoiceNumbers(tour, savedInvoices);
-                const selected = selectedGuestId === tour.id;
-                return <button
-                  key={tour.id}
-                  type="button"
-                  disabled={Boolean(editingPresetId)}
-                  aria-pressed={selected}
-                  onClick={() => handleTourSelect(tour.id)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-md border p-3 text-left transition-colors ${selected ? "border-blue-400 bg-blue-50 ring-1 ring-blue-200" : "border-slate-200 bg-white hover:bg-slate-50"}`}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
-                    <span className="block truncate text-xs text-slate-600">Invoices: {invoiceNumbers.length ? invoiceNumbers.join(", ") : "None"} · {tour.name || "Tour"}</span>
-                    {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id && !entry.convertedToInvoiceId) && <span className="block truncate text-xs font-medium text-amber-700">Saved quotations: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id && !entry.convertedToInvoiceId).map((entry) => entry.quotationNumber).join(", ")}</span>}
-                    <span className="mt-1 flex items-center gap-1 text-xs text-slate-500"><CalendarDays className="h-3 w-3" />{tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
-                  </span>
-                  {selected && <span className="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800">Selected</span>}
-                </button>;
-              }) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
-            </div>
-          </section>
-
-          <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold text-slate-900">Or open a saved document</h2>
-                <p className="text-xs text-slate-500">Continue an existing invoice or quotation by reference, guest, email, or tour.</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => setSavedInvoicesOpen(true)}>See all ({savedInvoices.length})</Button>
-            </div>
-            <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input value={savedSearch} onChange={(event) => setSavedSearch(event.target.value)} className="pl-9" placeholder="Search invoice or quote reference, guest, email, or tour" aria-label="Search saved invoices and quotations" />
-            </div>
-            {savedSearch.trim() && <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-              {matchingInvoices.length ? renderSavedInvoiceRows(matchingInvoices) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved invoices match that search.</p>}
-            </div>}
-          </section>
-        </div>}
+          </div>
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Input value={savedSearch} onChange={(event) => setSavedSearch(event.target.value)} className="pl-9" placeholder="Search document reference, guest, or email" aria-label="Search saved invoices and quotations" />
+          </div>
+          {savedSearch.trim() && <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
+            {matchingInvoices.length ? renderSavedInvoiceRows(matchingInvoices) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved documents match that search.</p>}
+          </div>}
+        </section>}
       </div>
 
       {!loading && documentStarted && (invoice.tourId || editingPresetId) && <section className="invoice-toolbar mx-auto mb-3 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
@@ -1124,62 +1030,115 @@ export default function Invoices() {
         </div>
       </section>}
 
-      <Dialog open={presetDialogOpen} onOpenChange={setPresetDialogOpen}>
+
+      <Dialog open={workflowOpen} onOpenChange={(open) => { if (!open) closeGuestWorkflow(); }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Quotation presets</DialogTitle>
-            <DialogDescription>Choose a reusable price and details template. Applying it creates a separate quotation draft.</DialogDescription>
+            <DialogTitle>{workflowStep === "guest" ? "Step 1 · Choose a guest" : workflowStep === "action" ? `Step 2 · What would you like to do with ${tourCustomerName(workflowGuest || ({} as Tour))}?` : workflowStep === "presets" ? "Step 3 · Choose a quotation preset" : "Existing invoices for this guest"}</DialogTitle>
+            <DialogDescription>
+              {workflowStep === "guest"
+                ? `Search for the guest first. ${workflowIntent === "quotation" ? "You started a blank quotation." : workflowIntent === "preset" ? "You started with a quotation preset." : "Then choose what document to prepare."}`
+                : workflowStep === "action"
+                  ? workflowQuotationMatches.length
+                    ? "A quotation is already assigned to this guest. Open or edit it, mark it accepted, convert it if accepted, or start another document."
+                    : "Choose an action. Your invoice or quotation opens in the existing document editor for review and saving."
+                  : workflowStep === "presets"
+                    ? "Choose a saved package. It creates a new guest-specific quotation that can be edited without changing the preset."
+                    : "Choose an existing invoice to view or edit, or create another invoice."}
+            </DialogDescription>
           </DialogHeader>
-          <Input value={presetSearch} onChange={(event) => { setPresetSearch(event.target.value); setQuotationPresetPage(1); }} placeholder="Search quotation presets by name or details" aria-label="Search quotation presets" />
-          <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
-            {quotationPresetsLoading ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Searching presets…</p> : quotationPresets.length ? quotationPresets.map((preset) => (
-              <div key={preset.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+
+          {workflowStep === "guest" && <>
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Input autoFocus value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} className="pl-9" placeholder="Search guest name, email, invoice, or tour" aria-label="Search scheduled guests" />
+            </div>
+            <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
+              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Type a name, email, invoice number, or tour to find a scheduled guest.</p> : matchingTours.length ? matchingTours.map((tour) => <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-md border p-3 text-left hover:border-blue-300 hover:bg-blue-50">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
+                  <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
+                </span>
+                <span className="shrink-0 text-sm font-medium text-blue-700">Select guest</span>
+              </button>) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
+            </div>
+          </>}
+
+          {workflowStep === "action" && workflowGuest && <div className="space-y-4">
+            <div className="rounded-md border border-blue-200 bg-blue-50 p-3">
+              <p className="font-semibold text-slate-900">{tourCustomerName(workflowGuest)}</p>
+              <p className="mt-1 text-sm text-slate-600">{workflowGuest.name || "Tour"} · {workflowGuest.start_date || "Date not set"}{workflowGuest.email ? ` · ${workflowGuest.email}` : ""}</p>
+            </div>
+            {workflowQuotationMatches.length > 0 && <section className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3">
+              <div>
+                <h3 className="text-sm font-semibold text-amber-950">Quotation already assigned</h3>
+                <p className="text-xs text-amber-900">Choose a saved quotation to view/edit or convert if accepted, or create a new document below.</p>
+              </div>
+              <div className="max-h-48 space-y-2 overflow-y-auto">
+                {workflowQuotationMatches.map((quotation) => <div key={quotation.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">Quotation {quotation.quotationNumber || "Unnumbered"} · {quotation.convertedToInvoiceId ? "Converted" : quotation.status || "Draft"}</p>
+                    <p className="truncate text-xs text-slate-500">{quotation.invoiceDate || "No date"} · {quotation.description || "No description"}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    <Button size="sm" variant="outline" onClick={() => openExistingGuestQuotation(quotation)}>View / edit</Button>
+                    {!quotation.convertedToInvoiceId && quotation.status === "accepted" && <Button size="sm" onClick={() => convertAcceptedQuotation(quotation)}>Convert to invoice</Button>}
+                    {!quotation.convertedToInvoiceId && quotation.status !== "accepted" && <Button size="sm" variant="outline" onClick={() => void markQuotationAccepted(quotation)}>Mark accepted</Button>}
+                  </div>
+                </div>)}
+              </div>
+            </section>}
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Button className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={createWorkflowInvoice}>
+                <span className="font-semibold">Assign an invoice</span><span className="text-xs font-normal opacity-80">Create or open an invoice for this guest</span>
+              </Button>
+              <Button variant="outline" className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={createWorkflowQuotation}>
+                <span className="font-semibold">Start blank quotation</span><span className="text-xs font-normal">Build a new quotation from scratch</span>
+              </Button>
+              <Button variant="outline" className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={startWorkflowPresetSearch}>
+                <span className="font-semibold">Assign a preset quotation</span><span className="text-xs font-normal">Use saved package details and pricing</span>
+              </Button>
+            </div>
+          </div>}
+
+          {workflowStep === "presets" && <>
+            <Input autoFocus value={workflowPresetSearch} onChange={(event) => { setWorkflowPresetSearch(event.target.value); setWorkflowPresetPage(1); }} placeholder="Search presets by name or package details" aria-label="Search quotation presets" />
+            <div className="max-h-[45vh] space-y-2 overflow-y-auto pr-1">
+              {workflowPresetsLoading ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Searching presets…</p> : workflowPresetResults.length ? workflowPresetResults.map((preset) => <div key={preset.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{preset.name}</p>
                   <p className="truncate text-xs text-slate-500">{preset.document.description || preset.document.items.map((item) => item.description).filter(Boolean).join(", ") || "No package description"}</p>
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  <Button size="sm" onClick={() => startPresetGuestAssignment(preset)}>Use quotation</Button>
+                  <Button size="sm" onClick={() => workflowGuest && assignPresetToGuest(workflowGuest, preset)}>Use preset</Button>
                   <Button size="sm" variant="outline" onClick={() => editQuotationPreset(preset)}>Edit</Button>
-                  <Button size="sm" variant="outline" className="text-red-700 hover:text-red-800" onClick={() => { setPresetDialogOpen(false); setDeletePresetId(preset.id); }}>Delete</Button>
+                  <Button size="sm" variant="outline" className="text-red-700 hover:text-red-800" onClick={() => { setWorkflowOpen(false); setDeletePresetId(preset.id); }}>Delete</Button>
                 </div>
-              </div>
-            )) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">{presetSearch ? "No matching quotation presets." : "No quotation presets saved yet."}</p>}
-          </div>
-          <div className="flex items-center justify-between border-t pt-3 text-sm text-slate-600">
-            <span>{quotationPresetTotal ? `Page ${quotationPresetPage} of ${Math.ceil(quotationPresetTotal / 20)} · ${quotationPresetTotal} presets` : "0 presets"}</span>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" disabled={quotationPresetPage <= 1 || quotationPresetsLoading} onClick={() => setQuotationPresetPage((page) => Math.max(1, page - 1))}>Previous</Button>
-              <Button size="sm" variant="outline" disabled={quotationPresetPage >= Math.ceil(quotationPresetTotal / 20) || quotationPresetsLoading} onClick={() => setQuotationPresetPage((page) => page + 1)}>Next</Button>
+              </div>) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">{workflowPresetSearch ? "No matching quotation presets." : "No quotation presets saved yet."}</p>}
             </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(quotationPresetToAssign)} onOpenChange={(open) => { if (!open) setQuotationPresetToAssign(null); }}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Assign “{quotationPresetToAssign?.name}” to a guest</DialogTitle>
-            <DialogDescription>Search for the guest. A new quotation draft will open with this preset’s details and pricing.</DialogDescription>
-          </DialogHeader>
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <Input autoFocus value={presetGuestSearch} onChange={(event) => setPresetGuestSearch(event.target.value)} className="pl-9" placeholder="Search guest name, email, or tour" aria-label="Search guest for quotation preset" />
-          </div>
-          <div className="max-h-[45vh] space-y-2 overflow-y-auto pr-1">
-            {!presetGuestSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Enter a guest name, email, or tour to begin.</p> : matchingPresetGuests.length ? matchingPresetGuests.map((tour) => (
-              <div key={tour.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{tourCustomerName(tour)}</p>
-                  <p className="truncate text-xs text-slate-500">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</p>
-                </div>
-                <Button size="sm" onClick={() => assignPresetToGuest(tour)}>Assign quotation</Button>
+            <div className="flex items-center justify-between border-t pt-3 text-sm text-slate-600">
+              <span>{workflowPresetTotalCount ? `Page ${workflowPresetPage} of ${Math.ceil(workflowPresetTotalCount / 20)} · ${workflowPresetTotalCount} presets` : "0 presets"}</span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" disabled={workflowPresetPage <= 1 || workflowPresetsLoading} onClick={() => setWorkflowPresetPage((page) => Math.max(1, page - 1))}>Previous</Button>
+                <Button size="sm" variant="outline" disabled={workflowPresetPage >= Math.ceil(workflowPresetTotalCount / 20) || workflowPresetsLoading} onClick={() => setWorkflowPresetPage((page) => page + 1)}>Next</Button>
               </div>
-            )) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setQuotationPresetToAssign(null); setPresetDialogOpen(true); }}>Back to presets</Button>
-            <Button variant="outline" onClick={() => setQuotationPresetToAssign(null)}>Cancel</Button>
+            </div>
+          </>}
+
+          {workflowStep === "invoices" && <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
+            {workflowInvoiceMatches.map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">Invoice {entry.invoiceNumber || "Unnumbered"}</p>
+                <p className="truncate text-xs text-slate-500">{entry.invoiceDate || "No date"} · {entry.description || "No description"}</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => openExistingGuestInvoice(entry)}>View / edit</Button>
+            </div>)}
+            <Button onClick={() => { if (workflowGuest) createInvoiceForTour(workflowGuest, ""); closeGuestWorkflow(); }}><FilePlus2 /> Create another invoice</Button>
+          </div>}
+
+          <DialogFooter className="flex-row justify-between sm:justify-between">
+            {workflowStep === "guest" ? <Button variant="outline" onClick={closeGuestWorkflow}>Cancel</Button> : <Button variant="outline" onClick={goBackInWorkflow}>Back</Button>}
+            {workflowStep !== "guest" && <Button variant="ghost" onClick={closeGuestWorkflow}>Close</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1215,7 +1174,7 @@ export default function Invoices() {
       </Dialog>
 
       {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : !documentStarted ? (
-        <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Choose a starting option above to begin. The invoice or quotation form will appear here after you select a guest or preset.</div>
+        <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Search for a scheduled guest or choose one of the quotation options above to begin. Your document will open here after you choose an action.</div>
       ) : (
         <article id="invoice-paper" className="invoice-paper">
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
@@ -1317,55 +1276,6 @@ export default function Invoices() {
         </article>
       )}
 
-      <Dialog open={Boolean(guestWithExistingInvoices)} onOpenChange={(open) => { if (!open) setGuestWithExistingInvoices(null); }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Existing invoice found</DialogTitle>
-            <DialogDescription>{tourCustomerName(guestWithExistingInvoices || ({} as Tour))} already has {existingGuestInvoices.length === 1 ? "an invoice" : `${existingGuestInvoices.length} invoices`}. View one to review or edit it, or create an additional invoice with a different number.</DialogDescription>
-          </DialogHeader>
-          <div className="max-h-56 space-y-2 overflow-y-auto">
-            {existingGuestInvoices.map((entry) => <div key={entry.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">Invoice {entry.invoiceNumber || "Unnumbered"}</p>
-                <p className="truncate text-xs text-slate-500">{entry.invoiceDate || "No date"} · {entry.description || "No description"}</p>
-              </div>
-              <Button size="sm" variant="outline" onClick={() => openExistingGuestInvoice(entry)}>View / edit</Button>
-            </div>)}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setGuestWithExistingInvoices(null)}>Cancel</Button>
-            <Button onClick={() => {
-              if (guestWithExistingInvoices) createInvoiceForTour(guestWithExistingInvoices, "");
-              setGuestWithExistingInvoices(null);
-            }}>Create another invoice</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(guestWithExistingQuotations)} onOpenChange={(open) => { if (!open) setGuestWithExistingQuotations(null); }}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Quotation already exists for this guest</DialogTitle>
-            <DialogDescription>{tourCustomerName(guestWithExistingQuotations || ({} as Tour))} has saved quotations. Open one to review or edit it, or create another quotation for this guest.</DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
-            {existingGuestQuotations.map((quotation) => <div key={quotation.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">Quotation {quotation.quotationNumber} · {quotation.status || "Draft"}</p>
-                <p className="truncate text-xs text-slate-500">{quotation.invoiceDate || "No date"} · {quotation.description || quotation.items.map((item) => item.description).filter(Boolean).join(", ") || "No description"}</p>
-              </div>
-              <Button size="sm" variant="outline" onClick={() => openExistingGuestQuotation(quotation)}>View / edit</Button>
-            </div>)}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setGuestWithExistingQuotations(null)}>Cancel</Button>
-            <Button onClick={() => {
-              if (guestWithExistingQuotations) createInvoiceForTour(guestWithExistingQuotations, "", "quotation");
-              setGuestWithExistingQuotations(null);
-            }}><FilePlus2 /> Create another quotation</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <AlertDialog open={Boolean(deletePresetId)} onOpenChange={(open) => { if (!open && !deletingPreset) setDeletePresetId(""); }}>
         <AlertDialogContent>
