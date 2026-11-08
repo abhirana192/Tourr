@@ -156,6 +156,7 @@ const sessionHeaders = (): HeadersInit => {
 
 export default function Invoices() {
   const [invoice, setInvoice] = useState<InvoiceDocument>(createEmptyInvoice);
+  const [documentStarted, setDocumentStarted] = useState(false);
   const [savedInvoices, setSavedInvoices] = useState<InvoiceDocument[]>([]);
   const [quotationPresets, setQuotationPresets] = useState<QuotationPreset[]>([]);
   const [quotationPresetTotal, setQuotationPresetTotal] = useState(0);
@@ -276,6 +277,22 @@ export default function Invoices() {
     ? savedInvoicesByDate.filter((entry) => (entry.updatedAt || entry.createdAt || entry.invoiceDate).slice(0, 10) === savedDateSearch)
     : savedInvoicesByDate;
   const canEmailDocument = Boolean(invoice.tourId && invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id) && tours.some((tour) => tour.id === invoice.tourId));
+  const workflowMessage = editingPresetId
+    ? "You are editing a reusable preset. Save your package and pricing changes to update it; guest details are kept out of presets."
+    : !documentStarted
+      ? "Choose a starting point below: begin with an invoice, create a blank quotation, or use a saved quotation preset."
+      : !invoice.tourId
+        ? "Next, search for and select the scheduled guest who will receive this document."
+        : !invoiceSaved
+          ? `${invoice.customerName || "The selected guest"} is selected. Review the document below, make changes, and save it before emailing.`
+          : isQuotation && invoice.convertedToInvoiceId
+            ? `Quotation ${invoice.quotationNumber} has already been converted to invoice ${savedInvoices.find((entry) => entry.id === invoice.convertedToInvoiceId)?.invoiceNumber || ""}.`
+            : isQuotation && invoice.status === "accepted"
+              ? `Quotation ${invoice.quotationNumber} is accepted. Convert it to create an invoice from these saved details.`
+              : isQuotation
+                ? `Quotation ${invoice.quotationNumber} is saved for ${invoice.customerName}. Email it, then mark it accepted when the guest confirms.`
+                : `Invoice ${invoice.invoiceNumber} is saved for ${invoice.customerName}.`;
+  const activeWorkflowStep = editingPresetId || !documentStarted ? 1 : !invoice.tourId ? 2 : !invoiceSaved || (isQuotation && invoice.status !== "accepted" && !invoice.convertedToInvoiceId) ? 3 : 4;
 
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
     if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
@@ -291,6 +308,7 @@ export default function Invoices() {
   };
 
   const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "", documentType: "invoice" | "quotation" = "invoice") => {
+    setDocumentStarted(true);
     setQuotationPresetApplied(false);
     setSelectedSavedId("");
     setSelectedGuestId(tour.id);
@@ -331,6 +349,7 @@ export default function Invoices() {
       return;
     }
 
+    setDocumentStarted(true);
     setSelectedGuestId(tour.id);
     if (isQuotation) {
       if (quotationPresetApplied) {
@@ -383,6 +402,7 @@ export default function Invoices() {
   };
 
   const openExistingGuestInvoice = (existingInvoice: InvoiceDocument) => {
+    setDocumentStarted(true);
     setInvoice(existingInvoice);
     setQuotationPresetApplied(false);
     setSavedInvoicesOpen(false);
@@ -393,6 +413,7 @@ export default function Invoices() {
   };
 
   const openExistingGuestQuotation = (quotation: InvoiceDocument) => {
+    setDocumentStarted(true);
     setInvoice(quotation);
     setQuotationPresetApplied(false);
     setSelectedGuestId(quotation.tourId);
@@ -416,8 +437,9 @@ export default function Invoices() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save invoice");
       setInvoice(result);
+      setDocumentStarted(true);
       setQuotationPresetApplied(false);
-      setSelectedGuestId("");
+      setSelectedGuestId(result.documentType === "quotation" ? result.tourId : "");
       setSelectedSavedId(result.id);
       setInvoiceSaved(true);
       if (result.documentType === "invoice" && result.tourId) {
@@ -445,6 +467,7 @@ export default function Invoices() {
       toast.error("Enter a name for this quotation preset");
       return;
     }
+    const wasEditing = Boolean(editingPresetId);
     setSavingPreset(true);
     try {
       const response = await fetch("/api/quotation-presets", {
@@ -460,10 +483,14 @@ export default function Invoices() {
           : [...current, result];
         return updated.sort((a, b) => a.name.localeCompare(b.name));
       });
-      if (!editingPresetId) setQuotationPresetTotal((current) => current + 1);
+      if (!wasEditing) setQuotationPresetTotal((current) => current + 1);
       setEditingPresetId("");
       setPresetName("");
       setSavePresetDialogOpen(false);
+      if (wasEditing) {
+        setDocumentStarted(false);
+        setInvoice(createEmptyInvoice("quotation"));
+      }
       toast.success(`Preset “${result.name}” saved`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save quotation preset");
@@ -473,6 +500,7 @@ export default function Invoices() {
   };
 
   const startPresetGuestAssignment = (preset: QuotationPreset) => {
+    setDocumentStarted(true);
     setEditingPresetId("");
     setQuotationPresetToAssign(preset);
     setPresetGuestSearch("");
@@ -482,6 +510,7 @@ export default function Invoices() {
   const assignPresetToGuest = (tour: Tour) => {
     const preset = quotationPresetToAssign;
     if (!preset) return;
+    setDocumentStarted(true);
     setInvoice({
       ...preset.document,
       id: newId(),
@@ -507,10 +536,12 @@ export default function Invoices() {
     setInvoiceSaved(false);
     setQuotationPresetToAssign(null);
     setTourSearch(tourCustomerName(tour));
+    window.requestAnimationFrame(() => document.getElementById("invoice-paper")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     toast.success(`Quotation draft prepared for ${tourCustomerName(tour)}`);
   };
 
   const editQuotationPreset = (preset: QuotationPreset) => {
+    setDocumentStarted(true);
     setInvoice({
       ...preset.document,
       id: newId(),
@@ -535,6 +566,7 @@ export default function Invoices() {
     setSelectedSavedId("");
     setInvoiceSaved(false);
     setPresetDialogOpen(false);
+    window.requestAnimationFrame(() => document.getElementById("invoice-paper")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
   const deleteQuotationPreset = async () => {
@@ -549,6 +581,7 @@ export default function Invoices() {
       setQuotationPresetPage((page) => Math.min(page, Math.max(1, Math.ceil((quotationPresetTotal - 1) / 20))));
       if (editingPresetId === deletePresetId) {
         setEditingPresetId("");
+        setDocumentStarted(false);
         setInvoice(createEmptyInvoice("quotation"));
       }
       setDeletePresetId("");
@@ -561,6 +594,7 @@ export default function Invoices() {
   };
 
   const convertAcceptedQuotation = (quotation: InvoiceDocument) => {
+    setDocumentStarted(true);
     setQuotationPresetApplied(false);
     setInvoice({
       ...quotation,
@@ -899,6 +933,21 @@ export default function Invoices() {
     </div>;
   });
 
+  const beginNewDocument = (documentType: "invoice" | "quotation") => {
+    const selectedTour = tours.find((tour) => tour.id === (selectedGuestId || invoice.tourId));
+    setDocumentStarted(true);
+    setEditingPresetId("");
+    setQuotationPresetApplied(false);
+    setSelectedSavedId("");
+    setInvoiceSaved(false);
+    if (selectedTour) {
+      createInvoiceForTour(selectedTour, "", documentType);
+      return;
+    }
+    setSelectedGuestId("");
+    setInvoice(createEmptyInvoice(documentType));
+  };
+
   const addItem = () => updateInvoice("items", [...invoice.items, { id: newId(), description: "", quantity: 1, unitPrice: 0, discount: 0 }]);
   const updateItem = (id: string, key: keyof InvoiceItem, value: string | number) =>
     updateInvoice("items", invoice.items.map((item) => item.id === id ? { ...item, [key]: value } : item));
@@ -939,25 +988,64 @@ export default function Invoices() {
       `}</style>
 
       <div className="invoice-toolbar mx-auto mb-3 max-w-[1100px]">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900">Guest Invoices &amp; Quotations</h1>
-            <p className="mt-1 text-sm text-slate-600">Send tour quotations, track acceptance, then convert them into invoices.</p>
+        <div className="mb-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-3xl font-bold text-slate-900">Guest Invoices &amp; Quotations</h1>
+              <p className="mt-1 text-sm text-slate-600">Follow the steps below to prepare, send, and convert guest documents.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {documentStarted && invoice.tourId && !editingPresetId && <>
+                <Button variant="outline" onClick={() => beginNewDocument("invoice")}><FilePlus2 /> New invoice</Button>
+                <Button variant="outline" onClick={() => beginNewDocument("quotation")}><FilePlus2 /> New quotation</Button>
+              </>}
+              <Button variant="outline" onClick={() => setSavedInvoicesOpen(true)}>Find saved documents ({savedInvoices.length})</Button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice()); setEditingPresetId(""); setQuotationPresetApplied(false); setSelectedGuestId(""); setSelectedSavedId(""); setInvoiceSaved(false); }}>
-              <FilePlus2 /> New invoice
-            </Button>
-            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice("quotation")); setEditingPresetId(""); setQuotationPresetApplied(false); setSelectedGuestId(""); setSelectedSavedId(""); setInvoiceSaved(false); }}>
-              <FilePlus2 /> New quotation
-            </Button>
-            <Button variant="outline" onClick={() => { setPresetSearch(""); setQuotationPresetPage(1); setPresetDialogOpen(true); }} disabled={!quotationPresetTotal}>
-              Browse presets ({quotationPresetTotal})
-            </Button>
+
+          <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-label="Document workflow">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                [1, "Choose document", "Start invoice, blank quote, or saved preset"],
+                [2, "Choose guest", "Assign the document to a scheduled guest"],
+                [3, "Review & save", "Check details, then save or email"],
+                [4, isQuotation ? "Confirm & convert" : "Finish", isQuotation ? "Mark accepted, then create invoice" : "Print or email the invoice"],
+              ].map(([step, title, description]) => {
+                const currentStep = Number(step) === activeWorkflowStep;
+                const completeStep = Number(step) < activeWorkflowStep;
+                return <div key={step} aria-current={currentStep ? "step" : undefined} className={`rounded-md border p-3 ${currentStep ? "border-blue-300 bg-blue-50" : completeStep ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50"}`}>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Step {step}{completeStep ? " · Done" : currentStep ? " · Next" : ""}</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-900">{title}</p>
+                  <p className="mt-1 text-xs text-slate-600">{description}</p>
+                </div>;
+              })}
+            </div>
+            <p role="status" className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">{workflowMessage}</p>
+          </section>
+
+          {!documentStarted && !editingPresetId && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Step 1 · Choose document</p>
+              <p className="mt-1 text-xs text-slate-600">Choose one starting point. You can edit the details before saving.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => beginNewDocument("invoice")}>
+                <FilePlus2 /> Start invoice
+              </Button>
+              <Button variant="outline" onClick={() => beginNewDocument("quotation")}>
+                <FilePlus2 /> Start blank quotation
+              </Button>
+              <Button onClick={() => { setPresetSearch(""); setQuotationPresetPage(1); setPresetDialogOpen(true); }} disabled={!quotationPresetTotal}>
+                <FilePlus2 /> Use quotation preset ({quotationPresetTotal})
+              </Button>
+            </div>
+          </div>}
+
+          {documentStarted && <div className="flex flex-wrap items-center gap-2">
             {isQuotation && <Button variant="outline" onClick={() => { if (!editingPresetId) setPresetName(""); setSavePresetDialogOpen(true); }}>
               <Save /> {editingPresetId ? "Update preset" : "Save as preset"}
             </Button>}
-            {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
+            {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
               Cancel preset edit
             </Button>}
             {!editingPresetId && isQuotation && invoiceSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
@@ -971,15 +1059,14 @@ export default function Invoices() {
             {!editingPresetId && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!invoice.tourId ? "Select a guest before sending" : !invoiceSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
               <Mail /> Email {documentLabel.toLowerCase()}
             </Button>}
-            {!editingPresetId && !canEmailDocument && <p className="basis-full text-right text-xs text-amber-700">{invoice.tourId ? `Save the ${documentLabel.toLowerCase()} before emailing.` : `Select a guest and save the ${documentLabel.toLowerCase()} before emailing.`}</p>}
-          </div>
+          </div>}
         </div>
-        <div className="grid items-start gap-3 lg:grid-cols-[1fr_1.25fr]">
+        {documentStarted && !editingPresetId && <div className="grid items-start gap-3 lg:grid-cols-[1fr_1.25fr]">
           <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
             <div className="mb-3 flex items-center gap-2">
               <UserRound className="h-5 w-5 text-blue-700" />
               <div>
-                <h2 className="font-semibold text-slate-900">{editingPresetId ? "Reusable preset" : "Select a guest"}</h2>
+                <h2 className="font-semibold text-slate-900">{editingPresetId ? "Reusable preset" : "Step 2 · Choose guest"}</h2>
                 <p className="text-xs text-slate-500">{editingPresetId ? "Guest details are excluded from reusable presets. Update the package and pricing, then save the preset." : `Choose a scheduled guest to fill in ${documentLabel.toLowerCase()} details. New quotations receive a unique reference when saved.`}</p>
               </div>
             </div>
@@ -1014,8 +1101,8 @@ export default function Invoices() {
           <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
-                <h2 className="font-semibold text-slate-900">Find a saved document</h2>
-                <p className="text-xs text-slate-500">Search by invoice number, quote reference, guest, email, or tour.</p>
+                <h2 className="font-semibold text-slate-900">Or open a saved document</h2>
+                <p className="text-xs text-slate-500">Continue an existing invoice or quotation by reference, guest, email, or tour.</p>
               </div>
               <Button variant="outline" size="sm" onClick={() => setSavedInvoicesOpen(true)}>See all ({savedInvoices.length})</Button>
             </div>
@@ -1027,8 +1114,15 @@ export default function Invoices() {
               {matchingInvoices.length ? renderSavedInvoiceRows(matchingInvoices) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved invoices match that search.</p>}
             </div>}
           </section>
-        </div>
+        </div>}
       </div>
+
+      {!loading && documentStarted && (invoice.tourId || editingPresetId) && <section className="invoice-toolbar mx-auto mb-3 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">{editingPresetId ? `Editing preset · ${quotationPresets.find((preset) => preset.id === editingPresetId)?.name || presetName}` : `${documentLabel} · ${invoice.customerName || "Selected guest"}`}</p>
+          <p className="mt-1 text-sm text-slate-700">{editingPresetId ? "Preset changes do not alter quotations already sent to guests." : `${invoice.quotationNumber || invoice.invoiceNumber || (invoiceSaved ? "Saved" : "Number assigned on save")} · ${invoiceSaved ? (invoice.status || "Saved") : "Unsaved draft"}`}</p>
+        </div>
+      </section>}
 
       <Dialog open={presetDialogOpen} onOpenChange={setPresetDialogOpen}>
         <DialogContent className="max-w-2xl">
@@ -1120,7 +1214,9 @@ export default function Invoices() {
         </DialogContent>
       </Dialog>
 
-      {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : (
+      {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : !documentStarted ? (
+        <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Choose a starting option above to begin. The invoice or quotation form will appear here after you select a guest or preset.</div>
+      ) : (
         <article id="invoice-paper" className="invoice-paper">
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
             <div className="flex items-start gap-3">
