@@ -166,6 +166,11 @@ export default function Invoices() {
   const [savePresetDialogOpen, setSavePresetDialogOpen] = useState(false);
   const [presetName, setPresetName] = useState("");
   const [presetSearch, setPresetSearch] = useState("");
+  const [editingPresetId, setEditingPresetId] = useState("");
+  const [quotationPresetToAssign, setQuotationPresetToAssign] = useState<QuotationPreset | null>(null);
+  const [presetGuestSearch, setPresetGuestSearch] = useState("");
+  const [deletePresetId, setDeletePresetId] = useState("");
+  const [deletingPreset, setDeletingPreset] = useState(false);
   const [savingPreset, setSavingPreset] = useState(false);
   const [tours, setTours] = useState<Tour[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -255,6 +260,10 @@ export default function Invoices() {
     `${tourCustomerName(tour)} ${tour.email || ""} ${tour.invoice || ""} ${tour.start_date || ""} ${tour.name || ""}`
       .toLowerCase().includes(tourSearch.trim().toLowerCase()),
   ).slice(0, 6) : [];
+  const matchingPresetGuests = presetGuestSearch.trim() ? tours.filter((tour) =>
+    `${tourCustomerName(tour)} ${tour.email || ""} ${tour.start_date || ""} ${tour.name || ""}`
+      .toLowerCase().includes(presetGuestSearch.trim().toLowerCase()),
+  ).slice(0, 20) : [];
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
     (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
     (Date.parse(a.updatedAt || a.createdAt || a.invoiceDate) || 0),
@@ -312,6 +321,7 @@ export default function Invoices() {
   };
 
   const handleTourSelect = (tourId: string) => {
+    if (editingPresetId) return;
     const tour = tours.find((entry) => entry.id === tourId);
     if (!tour) {
       setSelectedGuestId("");
@@ -440,12 +450,18 @@ export default function Invoices() {
       const response = await fetch("/api/quotation-presets", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify({ id: newId(), name, document: invoice }),
+        body: JSON.stringify({ id: editingPresetId || newId(), name, document: invoice }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save quotation preset");
-      setQuotationPresets((current) => [...current, result].sort((a, b) => a.name.localeCompare(b.name)));
-      setQuotationPresetTotal((current) => current + 1);
+      setQuotationPresets((current) => {
+        const updated = current.some((preset) => preset.id === result.id)
+          ? current.map((preset) => preset.id === result.id ? result : preset)
+          : [...current, result];
+        return updated.sort((a, b) => a.name.localeCompare(b.name));
+      });
+      if (!editingPresetId) setQuotationPresetTotal((current) => current + 1);
+      setEditingPresetId("");
       setPresetName("");
       setSavePresetDialogOpen(false);
       toast.success(`Preset “${result.name}” saved`);
@@ -456,7 +472,45 @@ export default function Invoices() {
     }
   };
 
-  const applyQuotationPreset = (preset: QuotationPreset) => {
+  const startPresetGuestAssignment = (preset: QuotationPreset) => {
+    setEditingPresetId("");
+    setQuotationPresetToAssign(preset);
+    setPresetGuestSearch("");
+    setPresetDialogOpen(false);
+  };
+
+  const assignPresetToGuest = (tour: Tour) => {
+    const preset = quotationPresetToAssign;
+    if (!preset) return;
+    setInvoice({
+      ...preset.document,
+      id: newId(),
+      documentType: "quotation",
+      quotationNumber: "",
+      status: "draft",
+      convertedFromQuotationId: undefined,
+      convertedToInvoiceId: undefined,
+      tourId: tour.id,
+      invoiceNumber: "",
+      invoiceDate: localDate(),
+      customerName: tourCustomerName(tour),
+      customerEmail: tour.email || "",
+      description: preset.document.description || `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
+      periodStart: tour.start_date || "",
+      periodEnd: datePart(tour.departure),
+      items: preset.document.items.map((item) => ({ ...item, id: newId() })),
+    });
+    setEditingPresetId("");
+    setQuotationPresetApplied(false);
+    setSelectedGuestId(tour.id);
+    setSelectedSavedId("");
+    setInvoiceSaved(false);
+    setQuotationPresetToAssign(null);
+    setTourSearch(tourCustomerName(tour));
+    toast.success(`Quotation draft prepared for ${tourCustomerName(tour)}`);
+  };
+
+  const editQuotationPreset = (preset: QuotationPreset) => {
     setInvoice({
       ...preset.document,
       id: newId(),
@@ -474,12 +528,36 @@ export default function Invoices() {
       periodEnd: "",
       items: preset.document.items.map((item) => ({ ...item, id: newId() })),
     });
-    setQuotationPresetApplied(true);
+    setEditingPresetId(preset.id);
+    setPresetName(preset.name);
+    setQuotationPresetApplied(false);
     setSelectedGuestId("");
     setSelectedSavedId("");
     setInvoiceSaved(false);
     setPresetDialogOpen(false);
-    toast.success(`Preset “${preset.name}” applied. Select a guest and save it as a quotation.`);
+  };
+
+  const deleteQuotationPreset = async () => {
+    if (!deletePresetId) return;
+    setDeletingPreset(true);
+    try {
+      const response = await fetch(`/api/quotation-presets/${encodeURIComponent(deletePresetId)}`, { method: "DELETE", headers: sessionHeaders() });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not delete quotation preset");
+      setQuotationPresets((current) => current.filter((preset) => preset.id !== deletePresetId));
+      setQuotationPresetTotal((current) => Math.max(0, current - 1));
+      setQuotationPresetPage((page) => Math.min(page, Math.max(1, Math.ceil((quotationPresetTotal - 1) / 20))));
+      if (editingPresetId === deletePresetId) {
+        setEditingPresetId("");
+        setInvoice(createEmptyInvoice("quotation"));
+      }
+      setDeletePresetId("");
+      toast.success("Quotation preset deleted");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete quotation preset");
+    } finally {
+      setDeletingPreset(false);
+    }
   };
 
   const convertAcceptedQuotation = (quotation: InvoiceDocument) => {
@@ -867,30 +945,33 @@ export default function Invoices() {
             <p className="mt-1 text-sm text-slate-600">Send tour quotations, track acceptance, then convert them into invoices.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice()); setQuotationPresetApplied(false); setSelectedGuestId(""); setSelectedSavedId(""); setInvoiceSaved(false); }}>
+            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice()); setEditingPresetId(""); setQuotationPresetApplied(false); setSelectedGuestId(""); setSelectedSavedId(""); setInvoiceSaved(false); }}>
               <FilePlus2 /> New invoice
             </Button>
-            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice("quotation")); setQuotationPresetApplied(false); setSelectedGuestId(""); setSelectedSavedId(""); setInvoiceSaved(false); }}>
+            <Button variant="outline" onClick={() => { setInvoice(createEmptyInvoice("quotation")); setEditingPresetId(""); setQuotationPresetApplied(false); setSelectedGuestId(""); setSelectedSavedId(""); setInvoiceSaved(false); }}>
               <FilePlus2 /> New quotation
             </Button>
             <Button variant="outline" onClick={() => { setPresetSearch(""); setQuotationPresetPage(1); setPresetDialogOpen(true); }} disabled={!quotationPresetTotal}>
               Browse presets ({quotationPresetTotal})
             </Button>
-            {isQuotation && <Button variant="outline" onClick={() => { setPresetName(""); setSavePresetDialogOpen(true); }}>
-              <Save /> Save as preset
+            {isQuotation && <Button variant="outline" onClick={() => { if (!editingPresetId) setPresetName(""); setSavePresetDialogOpen(true); }}>
+              <Save /> {editingPresetId ? "Update preset" : "Save as preset"}
             </Button>}
-            {isQuotation && invoiceSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
-            {isQuotation && invoiceSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
-            <Button variant="outline" onClick={saveInvoice} disabled={saving}>
+            {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
+              Cancel preset edit
+            </Button>}
+            {!editingPresetId && isQuotation && invoiceSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
+            {!editingPresetId && isQuotation && invoiceSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
+            {!editingPresetId && <Button variant="outline" onClick={saveInvoice} disabled={saving}>
               {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
-            </Button>
+            </Button>}
             <Button variant="outline" onClick={handlePrint}>
               <Printer /> Print / Save PDF
             </Button>
-            <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!invoice.tourId ? "Select a guest before sending" : !invoiceSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
+            {!editingPresetId && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!invoice.tourId ? "Select a guest before sending" : !invoiceSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
               <Mail /> Email {documentLabel.toLowerCase()}
-            </Button>
-            {!canEmailDocument && <p className="basis-full text-right text-xs text-amber-700">{invoice.tourId ? `Save the ${documentLabel.toLowerCase()} before emailing.` : `Select a guest and save the ${documentLabel.toLowerCase()} before emailing.`}</p>}
+            </Button>}
+            {!editingPresetId && !canEmailDocument && <p className="basis-full text-right text-xs text-amber-700">{invoice.tourId ? `Save the ${documentLabel.toLowerCase()} before emailing.` : `Select a guest and save the ${documentLabel.toLowerCase()} before emailing.`}</p>}
           </div>
         </div>
         <div className="grid items-start gap-3 lg:grid-cols-[1fr_1.25fr]">
@@ -898,13 +979,13 @@ export default function Invoices() {
             <div className="mb-3 flex items-center gap-2">
               <UserRound className="h-5 w-5 text-blue-700" />
               <div>
-                <h2 className="font-semibold text-slate-900">Select a guest</h2>
-                <p className="text-xs text-slate-500">Choose a scheduled guest to fill in {documentLabel.toLowerCase()} details. New quotations receive a unique reference when saved.</p>
+                <h2 className="font-semibold text-slate-900">{editingPresetId ? "Reusable preset" : "Select a guest"}</h2>
+                <p className="text-xs text-slate-500">{editingPresetId ? "Guest details are excluded from reusable presets. Update the package and pricing, then save the preset." : `Choose a scheduled guest to fill in ${documentLabel.toLowerCase()} details. New quotations receive a unique reference when saved.`}</p>
               </div>
             </div>
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} className="pl-9" placeholder="Search guest, email, invoice, or tour" aria-label="Search scheduled guests" />
+              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} disabled={Boolean(editingPresetId)} className="pl-9" placeholder="Search guest, email, invoice, or tour" aria-label="Search scheduled guests" />
             </div>
             <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
               {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Search by guest name, email, invoice number, or tour.</p> : matchingTours.length ? matchingTours.map((tour) => {
@@ -913,6 +994,7 @@ export default function Invoices() {
                 return <button
                   key={tour.id}
                   type="button"
+                  disabled={Boolean(editingPresetId)}
                   aria-pressed={selected}
                   onClick={() => handleTourSelect(tour.id)}
                   className={`flex w-full items-center justify-between gap-3 rounded-md border p-3 text-left transition-colors ${selected ? "border-blue-400 bg-blue-50 ring-1 ring-blue-200" : "border-slate-200 bg-white hover:bg-slate-50"}`}
@@ -957,12 +1039,16 @@ export default function Invoices() {
           <Input value={presetSearch} onChange={(event) => { setPresetSearch(event.target.value); setQuotationPresetPage(1); }} placeholder="Search quotation presets by name or details" aria-label="Search quotation presets" />
           <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
             {quotationPresetsLoading ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Searching presets…</p> : quotationPresets.length ? quotationPresets.map((preset) => (
-              <div key={preset.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
-                <div className="min-w-0">
+              <div key={preset.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{preset.name}</p>
                   <p className="truncate text-xs text-slate-500">{preset.document.description || preset.document.items.map((item) => item.description).filter(Boolean).join(", ") || "No package description"}</p>
                 </div>
-                <Button size="sm" onClick={() => applyQuotationPreset(preset)}>Use preset</Button>
+                <div className="flex flex-wrap gap-1">
+                  <Button size="sm" onClick={() => startPresetGuestAssignment(preset)}>Use quotation</Button>
+                  <Button size="sm" variant="outline" onClick={() => editQuotationPreset(preset)}>Edit</Button>
+                  <Button size="sm" variant="outline" className="text-red-700 hover:text-red-800" onClick={() => { setPresetDialogOpen(false); setDeletePresetId(preset.id); }}>Delete</Button>
+                </div>
               </div>
             )) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">{presetSearch ? "No matching quotation presets." : "No quotation presets saved yet."}</p>}
           </div>
@@ -976,16 +1062,44 @@ export default function Invoices() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={Boolean(quotationPresetToAssign)} onOpenChange={(open) => { if (!open) setQuotationPresetToAssign(null); }}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Assign “{quotationPresetToAssign?.name}” to a guest</DialogTitle>
+            <DialogDescription>Search for the guest. A new quotation draft will open with this preset’s details and pricing.</DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Input autoFocus value={presetGuestSearch} onChange={(event) => setPresetGuestSearch(event.target.value)} className="pl-9" placeholder="Search guest name, email, or tour" aria-label="Search guest for quotation preset" />
+          </div>
+          <div className="max-h-[45vh] space-y-2 overflow-y-auto pr-1">
+            {!presetGuestSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Enter a guest name, email, or tour to begin.</p> : matchingPresetGuests.length ? matchingPresetGuests.map((tour) => (
+              <div key={tour.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{tourCustomerName(tour)}</p>
+                  <p className="truncate text-xs text-slate-500">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</p>
+                </div>
+                <Button size="sm" onClick={() => assignPresetToGuest(tour)}>Assign quotation</Button>
+              </div>
+            )) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setQuotationPresetToAssign(null); setPresetDialogOpen(true); }}>Back to presets</Button>
+            <Button variant="outline" onClick={() => setQuotationPresetToAssign(null)}>Cancel</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={savePresetDialogOpen} onOpenChange={setSavePresetDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Save quotation as a preset</DialogTitle>
+            <DialogTitle>{editingPresetId ? "Update quotation preset" : "Save quotation as a preset"}</DialogTitle>
             <DialogDescription>The preset keeps the pricing and package details, but not the guest, quotation number, dates, or acceptance status.</DialogDescription>
           </DialogHeader>
           <Input value={presetName} onChange={(event) => setPresetName(event.target.value)} placeholder="For example, Tour package $200" aria-label="Quotation preset name" />
           <DialogFooter>
             <Button variant="outline" onClick={() => setSavePresetDialogOpen(false)} disabled={savingPreset}>Cancel</Button>
-            <Button onClick={() => void saveQuotationPreset()} disabled={savingPreset}>{savingPreset ? <Loader2 className="animate-spin" /> : <Save />} Save preset</Button>
+            <Button onClick={() => void saveQuotationPreset()} disabled={savingPreset}>{savingPreset ? <Loader2 className="animate-spin" /> : <Save />} {editingPresetId ? "Update preset" : "Save preset"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1156,6 +1270,19 @@ export default function Invoices() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deletePresetId)} onOpenChange={(open) => { if (!open && !deletingPreset) setDeletePresetId(""); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this quotation preset?</AlertDialogTitle>
+            <AlertDialogDescription>This removes “{quotationPresets.find((preset) => preset.id === deletePresetId)?.name}” from the reusable preset list. Existing guest quotations will not be changed.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingPreset}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={(event) => { event.preventDefault(); void deleteQuotationPreset(); }} disabled={deletingPreset} className="bg-red-600 text-white hover:bg-red-700">{deletingPreset ? "Deleting…" : "Delete preset"}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={Boolean(deleteInvoiceId)} onOpenChange={(open) => { if (!open && !deleting) setDeleteInvoiceId(""); }}>
         <AlertDialogContent>
