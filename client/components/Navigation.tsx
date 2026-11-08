@@ -49,7 +49,10 @@ export default function Navigation() {
     { label: "Arrival", path: "/arrival" },
     { label: "Summary", path: "/summary" },
     { label: "Invoices", path: "/invoices" },
-    ...(user?.role === "admin" ? [{ label: "Staff Management", path: "/staff" }] : []),
+    ...(user?.role === "admin" ? [
+      { label: "Staff Management", path: "/staff" },
+      { label: "Email Settings", path: "/email-settings" },
+    ] : []),
   ];
 
   return (
