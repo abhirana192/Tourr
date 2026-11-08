@@ -13,7 +13,7 @@ import { getAllStaff, createStaff, updateStaff, deleteStaff } from "./routes/sta
 import { login, logout, getSession } from "./routes/auth";
 import { initializeDemo, initializePasswords } from "./routes/setup";
 import { getAssignments, saveAssignment, deleteAssignment } from "./routes/assignments";
-import { deleteInvoice, getInvoices, saveInvoice, emailInvoice, updateQuotationStatus } from "./routes/invoices";
+import { deleteInvoice, deleteQuotationPreset, getInvoices, getQuotationPresets, saveInvoice, saveQuotationPreset, emailInvoice, updateQuotationStatus } from "./routes/invoices";
 import { debugStatus, debugCreateAdminManual } from "./routes/debug";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -97,6 +97,9 @@ export function createServer() {
   app.delete("/api/assignments/:id", deleteAssignment);
 
   // Invoice routes
+  app.get("/api/quotation-presets", getQuotationPresets);
+  app.post("/api/quotation-presets", saveQuotationPreset);
+  app.delete("/api/quotation-presets/:id", deleteQuotationPreset);
   app.get("/api/invoices", getInvoices);
   app.post("/api/invoices", saveInvoice);
   app.patch("/api/invoices/:id/status", updateQuotationStatus);

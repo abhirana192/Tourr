@@ -264,8 +264,18 @@ function initializeSchema(database: SqlJsDatabase) {
   if (!invoiceColumns.has("quotation_number")) database.run("ALTER TABLE invoices ADD COLUMN quotation_number TEXT NOT NULL DEFAULT ''");
   database.run("CREATE TABLE IF NOT EXISTS quotation_reference_sequence (id INTEGER PRIMARY KEY CHECK (id = 1), next_number INTEGER NOT NULL)");
   database.run("INSERT OR IGNORE INTO quotation_reference_sequence (id, next_number) VALUES (1, 1)");
+  database.run(`
+    CREATE TABLE IF NOT EXISTS quotation_presets (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      document_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
 
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_start_date ON tours(start_date)");
+  database.run("CREATE INDEX IF NOT EXISTS idx_quotation_presets_name ON quotation_presets(name)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_invoice ON tours(invoice)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_name ON tours(name)");
   database.run("CREATE INDEX IF NOT EXISTS idx_assignments_date ON assignments(activity_date)");
@@ -570,6 +580,37 @@ export async function getInvoices() {
   const database = await getDatabase();
   return queryRows<{ document_json: string; created_at: string; updated_at: string; document_type: string; quotation_number: string }>(database, "SELECT document_json, created_at, updated_at, document_type, quotation_number FROM invoices ORDER BY updated_at DESC")
     .map(({ document_json, created_at, updated_at, document_type, quotation_number }) => ({ ...JSON.parse(document_json), documentType: document_type, quotationNumber: quotation_number, createdAt: created_at, updatedAt: updated_at }));
+}
+
+export async function getQuotationPresets() {
+  const database = await getDatabase();
+  return queryRows<{ id: string; name: string; document_json: string; created_at: string; updated_at: string }>(database, "SELECT id, name, document_json, created_at, updated_at FROM quotation_presets ORDER BY name COLLATE NOCASE")
+    .map(({ id, name, document_json, created_at, updated_at }) => ({ id, name, document: JSON.parse(document_json), createdAt: created_at, updatedAt: updated_at }));
+}
+
+export async function saveQuotationPreset(preset: { id: string; name: string; document: Record<string, unknown> }) {
+  const database = await getDatabase();
+  const name = preset.name.trim();
+  const conflict = queryOne(database, "SELECT id FROM quotation_presets WHERE lower(trim(name)) = lower(?) AND id <> ? LIMIT 1", [name, preset.id]);
+  if (conflict) throw new Error("A quotation preset with this name already exists.");
+  const existing = queryOne<{ created_at: string }>(database, "SELECT created_at FROM quotation_presets WHERE id = ?", [preset.id]);
+  const now = new Date().toISOString();
+  database.run(
+    `INSERT INTO quotation_presets (id, name, document_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name = excluded.name, document_json = excluded.document_json, updated_at = excluded.updated_at`,
+    [preset.id, name, JSON.stringify(preset.document), existing?.created_at || now, now],
+  );
+  saveDatabase();
+  return { id: preset.id, name, document: preset.document, createdAt: existing?.created_at || now, updatedAt: now };
+}
+
+export async function deleteQuotationPreset(id: string) {
+  const database = await getDatabase();
+  const existing = queryOne<{ id: string }>(database, "SELECT id FROM quotation_presets WHERE id = ?", [id]);
+  if (!existing) return false;
+  database.run("DELETE FROM quotation_presets WHERE id = ?", [id]);
+  saveDatabase();
+  return true;
 }
 
 export async function saveInvoice(invoice: Record<string, unknown>) {

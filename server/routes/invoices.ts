@@ -1,7 +1,72 @@
 import type { RequestHandler } from "express";
-import { deleteInvoice as deleteInvoiceFromSqlite, getInvoices as getInvoicesFromSqlite, getTourById, saveInvoice as saveInvoiceToSqlite, updateQuotationStatus as updateQuotationStatusInSqlite } from "../db";
+import { deleteInvoice as deleteInvoiceFromSqlite, deleteQuotationPreset as deleteQuotationPresetFromSqlite, getInvoices as getInvoicesFromSqlite, getQuotationPresets as getQuotationPresetsFromSqlite, getTourById, saveInvoice as saveInvoiceToSqlite, saveQuotationPreset as saveQuotationPresetToSqlite, updateQuotationStatus as updateQuotationStatusInSqlite } from "../db";
 import { sendInvoiceEmail } from "../email";
 import { getSessionFromRequest } from "./auth";
+
+export const getQuotationPresets: RequestHandler = async (req, res) => {
+  if (!getSessionFromRequest(req)) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  try {
+    res.json(await getQuotationPresetsFromSqlite());
+  } catch (error) {
+    console.error("Error fetching quotation presets:", error);
+    res.status(500).json({ error: "Failed to fetch quotation presets" });
+  }
+};
+
+export const saveQuotationPreset: RequestHandler = async (req, res) => {
+  if (!getSessionFromRequest(req)) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  const { id, name, document } = req.body || {};
+  if (typeof id !== "string" || !id || typeof name !== "string" || !name.trim() || !document || typeof document !== "object" || document.documentType !== "quotation" || !Array.isArray(document.items)) {
+    res.status(400).json({ error: "Provide a name and a quotation to save as a preset" });
+    return;
+  }
+  try {
+    const reusableDocument = {
+      ...document,
+      id: "",
+      documentType: "quotation",
+      quotationNumber: "",
+      status: "draft",
+      convertedFromQuotationId: undefined,
+      convertedToInvoiceId: undefined,
+      tourId: "",
+      invoiceNumber: "",
+      invoiceDate: "",
+      customerName: "",
+      customerEmail: "",
+      periodStart: "",
+      periodEnd: "",
+    };
+    res.json(await saveQuotationPresetToSqlite({ id, name, document: reusableDocument }));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not save quotation preset";
+    res.status(/already exists/.test(message) ? 409 : 500).json({ error: message });
+  }
+};
+
+export const deleteQuotationPreset: RequestHandler = async (req, res) => {
+  if (!getSessionFromRequest(req)) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  try {
+    const deleted = await deleteQuotationPresetFromSqlite(req.params.id);
+    if (!deleted) {
+      res.status(404).json({ error: "Quotation preset not found" });
+      return;
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting quotation preset:", error);
+    res.status(500).json({ error: "Failed to delete quotation preset" });
+  }
+};
 
 export const getInvoices: RequestHandler = async (req, res) => {
   if (!getSessionFromRequest(req)) {
