@@ -327,6 +327,7 @@ export default function Invoices() {
       return;
     }
     setWorkflowGuest(tour);
+    setWorkflowInvoiceMatches(findGuestInvoices(tour));
     setWorkflowQuotationMatches(savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id));
     setWorkflowStep("action");
     setWorkflowOpen(true);
@@ -945,18 +946,6 @@ export default function Invoices() {
     ));
   };
 
-  const createWorkflowInvoice = () => {
-    if (!workflowGuest) return;
-    const matching = findGuestInvoices(workflowGuest);
-    if (matching.length) {
-      setWorkflowInvoiceMatches(matching);
-      setWorkflowStep("invoices");
-      return;
-    }
-    createInvoiceForTour(workflowGuest, workflowGuest.invoice || "", "invoice", true);
-    setWorkflowStep("edit");
-  };
-
   const editDocumentInWorkflow = (document: InvoiceDocument) => {
     setInvoice(document);
     setDocumentStarted(false);
@@ -1100,8 +1089,9 @@ export default function Invoices() {
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
                     <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
-                    <span className="block truncate text-xs text-slate-500">Invoices: {invoiceNumbers.length ? invoiceNumbers.join(", ") : "None"}</span>
-                    {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id) && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id).map((entry) => entry.quotationNumber || "Draft").join(", ")}</span>}
+                    <span className="block truncate text-xs text-slate-500">Invoice already assigned: {invoiceNumbers.length ? invoiceNumbers.join(", ") : "None"}</span>
+                    {savedInvoices.some((entry) => entry.documentType !== "quotation" && (entry.tourId === tour.id || (tour.email && entry.customerEmail.trim().toLowerCase() === tour.email.trim().toLowerCase()) || (tourCustomerName(tour) && entry.customerName.trim().toLowerCase() === tourCustomerName(tour).trim().toLowerCase()))) && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {invoiceNumbers.join(", ")}</span>}
+                  {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id) && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id).map((entry) => entry.quotationNumber || "Draft").join(", ")}</span>}
                   </span>
                   <span className="shrink-0 text-sm font-medium text-blue-700">Choose</span>
                 </button>;
@@ -1165,8 +1155,8 @@ export default function Invoices() {
               {workflowStep === "guest"
                 ? workflowSelectedPreset ? `Choose a guest to assign “${workflowSelectedPreset.name}”. You can edit the quotation before saving.` : "Search for a scheduled guest, then choose an action for them."
                 : workflowStep === "action"
-                  ? workflowQuotationMatches.length
-                    ? "A quotation is already assigned to this guest. View or change it, convert it when accepted, or start another document."
+                  ? workflowInvoiceMatches.length || workflowGuest?.invoice.trim() || workflowQuotationMatches.length
+                    ? `${workflowInvoiceMatches.length || workflowGuest?.invoice.trim() ? "An invoice is already assigned to this guest. View or change a saved invoice, or create another." : ""}${(workflowInvoiceMatches.length || workflowGuest?.invoice.trim()) && workflowQuotationMatches.length ? " " : ""}${workflowQuotationMatches.length ? "A quotation is already assigned to this guest. View or change it, convert it when accepted, or start another document." : ""}`
                     : "Choose an action. The document editor will stay in this dialog until you save or close it."
                   : workflowStep === "presets"
                     ? workflowGuest ? "Choose a preset to create a new guest-specific quotation. Existing presets remain unchanged." : "Browse, view, edit, or assign a reusable quotation preset."
@@ -1188,6 +1178,7 @@ export default function Invoices() {
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
                   <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
+                  {tourInvoiceNumbers(tour, savedInvoices).length > 0 && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {tourInvoiceNumbers(tour, savedInvoices).join(", ")}</span>}
                   {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id) && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id).map((entry) => entry.quotationNumber || "Draft").join(", ")}</span>}
                 </span>
                 <span className="shrink-0 text-sm font-medium text-blue-700">Select guest</span>
@@ -1200,6 +1191,21 @@ export default function Invoices() {
               <p className="font-semibold text-slate-900">{tourCustomerName(workflowGuest)}</p>
               <p className="mt-1 text-sm text-slate-600">{workflowGuest.name || "Tour"} · {workflowGuest.start_date || "Date not set"}{workflowGuest.email ? ` · ${workflowGuest.email}` : ""}</p>
             </div>
+            {(workflowInvoiceMatches.length > 0 || workflowGuest.invoice.trim()) && <section className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50 p-3">
+              <div>
+                <h3 className="text-sm font-semibold text-emerald-950">Invoice already assigned</h3>
+                <p className="text-xs text-emerald-900">{workflowInvoiceMatches.length ? `This guest already has ${workflowInvoiceMatches.length === 1 ? "an invoice" : `${workflowInvoiceMatches.length} invoices`}. View or change a saved invoice below, or create another.` : `Invoice ${workflowGuest.invoice} is assigned on the schedule, but no saved invoice document was found.`}</p>
+              </div>
+              {workflowInvoiceMatches.length > 0 && <div className="max-h-48 space-y-2 overflow-y-auto">
+                {workflowInvoiceMatches.map((existingInvoice) => <div key={existingInvoice.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">Invoice {existingInvoice.invoiceNumber || "Unnumbered"}</p>
+                    <p className="truncate text-xs text-slate-500">{existingInvoice.invoiceDate || "No date"} · {existingInvoice.description || "No description"}</p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => editDocumentInWorkflow(existingInvoice)}>View / change</Button>
+                </div>)}
+              </div>}
+            </section>}
             {workflowQuotationMatches.length > 0 && <section className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3">
               <div>
                 <h3 className="text-sm font-semibold text-amber-950">Quotation already assigned</h3>
@@ -1220,8 +1226,8 @@ export default function Invoices() {
               </div>
             </section>}
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={createWorkflowInvoice}>
-                <span className="font-semibold">Assign an invoice</span><span className="text-xs font-normal opacity-80">Create or open an invoice for this guest</span>
+              <Button className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={() => { if (workflowGuest) { createInvoiceForTour(workflowGuest, workflowGuest.invoice || "", "invoice", true); setWorkflowStep("edit"); } }}>
+                <span className="font-semibold">{workflowInvoiceMatches.length || workflowGuest.invoice.trim() ? "Create another invoice" : "Assign an invoice"}</span><span className="text-xs font-normal opacity-80">{workflowInvoiceMatches.length || workflowGuest.invoice.trim() ? "Start a separate invoice for this guest" : "Create an invoice for this guest"}</span>
               </Button>
               <Button variant="outline" className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={startWorkflowPresetSearch}>
                 <span className="font-semibold">Assign a preset quotation</span><span className="text-xs font-normal">Use saved package details and pricing</span>
