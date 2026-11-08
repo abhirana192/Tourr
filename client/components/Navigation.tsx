@@ -97,12 +97,12 @@ export default function Navigation() {
 
       {/* Sidebar */}
       <div
-        className={`fixed left-0 top-0 h-full w-64 bg-white dark:bg-slate-900 shadow-xl transition-transform duration-300 ease-in-out flex flex-col ${
+        className={`fixed left-0 top-0 h-dvh w-64 bg-white dark:bg-slate-900 shadow-xl transition-transform duration-300 ease-in-out flex flex-col ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         style={{ zIndex: 40 }}
       >
-        <div className="pt-20 px-6 space-y-2 flex-1">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-20 pb-4 space-y-2">
           <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-8">
             Tour Manager
           </h2>
@@ -126,7 +126,7 @@ export default function Navigation() {
 
         {/* User Info and Logout */}
         {user && (
-          <div className="p-6 border-t border-slate-200 dark:border-slate-700 space-y-4">
+          <div className="shrink-0 p-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
             <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-lg">
               <p className="text-xs text-slate-600 dark:text-slate-400 mb-1">Logged in as</p>
               <p className="font-semibold text-slate-900 dark:text-white text-sm">{user.name}</p>
