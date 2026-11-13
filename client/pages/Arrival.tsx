@@ -1477,7 +1477,7 @@ export default function Arrival() {
               color: #666666;
             }
             .guest-title {
-              font-size: 48px;
+              font-size: 64px;
               font-weight: 700;
               margin-bottom: 20px;
               text-shadow: none;
