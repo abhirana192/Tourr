@@ -1698,12 +1698,12 @@ export default function Arrival() {
                     <tr key={`${day.day}-${idx}`} className={`border-b border-gray-400 ${idx % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
                       <td className="px-4 py-3 text-xs text-gray-900 border-r border-gray-400 font-semibold align-top">
                         <div className="whitespace-normal">{day.day}</div>
+                        {idx === 0 && <div className="mt-1 text-[10px] font-normal text-gray-600">Arrival date</div>}
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-700 border-r border-gray-400 align-top">
                         {(day.arrivalActivities?.length ?? 0) === 0 && (
                           <div className="whitespace-normal text-justify leading-relaxed mb-2">
                             {day.arrivalInfo}
-                            {idx === 0 && <div className="mt-1 font-semibold text-gray-900">Arrival date</div>}
                           </div>
                         )}
                         {(day.arrivalActivities?.length ?? 0) > 0 && (
