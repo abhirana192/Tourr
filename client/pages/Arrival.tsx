@@ -126,7 +126,6 @@ const HEADER_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
 };
 
 const DAY_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
-  "Arrival Day": { zh: "到达日", ja: "到着日" },
   "1st Day": { zh: "第1天", ja: "1日目" },
   "2nd Day": { zh: "第2天", ja: "2日目" },
   "3rd Day": { zh: "第3天", ja: "3日目" },
@@ -472,13 +471,19 @@ export default function Arrival() {
         )
       : Math.max(scheduleDayCount, 3);
 
-    const dayLabels = ["Arrival Day"];
-    for (let i = 1; i < daysDiff; i++) {
-      if (i === 1) dayLabels.push("1st Day");
-      else if (i === 2) dayLabels.push("2nd Day");
-      else if (i === 3) dayLabels.push("3rd Day");
-      else dayLabels.push(`${i}th Day`);
-    }
+    const dayLabels = Array.from({ length: daysDiff }, (_, index) => {
+      const dayNumber = index + 1;
+      const suffix = dayNumber % 100 >= 11 && dayNumber % 100 <= 13
+        ? "th"
+        : dayNumber % 10 === 1
+          ? "st"
+          : dayNumber % 10 === 2
+            ? "nd"
+            : dayNumber % 10 === 3
+              ? "rd"
+              : "th";
+      return `${dayNumber}${suffix} Day`;
+    });
 
     // Generate itinerary for each day
     for (let i = 0; i < daysDiff; i++) {
