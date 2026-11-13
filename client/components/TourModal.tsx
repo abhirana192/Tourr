@@ -614,20 +614,6 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               />
             </div>
 
-            {/* T/D */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                T/D
-              </label>
-              <Input
-                type="text"
-                name="td"
-                value={formData.td}
-                onChange={handleChange}
-                className="border border-gray-300 rounded px-3 py-2 w-full"
-              />
-            </div>
-
             {/* AGENT */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">

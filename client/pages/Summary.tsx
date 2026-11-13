@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { AlertCircle, Loader2, Edit2, Save, X, Printer, FileSpreadsheet } from "lucide-react";
 import { ActivityVehicleAssignmentEditor, type ActivityVanAssignment } from "@/components/ActivityVehicleAssignmentEditor";
+import { getBookedNights, getLastContactDayIndex, getStayProgress } from "@/lib/tourStay";
 
 interface Tour {
   id: string;
@@ -33,6 +34,7 @@ interface Tour {
   arrival_notes?: string;
   departure_notes?: string;
   activity_notes?: string;
+  activity_schedule?: string;
 }
 
 interface Activity {
@@ -84,6 +86,7 @@ interface GuestActivityRow {
   activityName?: string;
   activityParticipants?: number;
   activityNotes?: string;
+  gearCollectionReminder?: string;
 }
 
 
@@ -121,6 +124,8 @@ const ACTIVITY_TIMINGS: { [key: string]: Activity } = {
     timings: [],
   },
 };
+
+const GEAR_COLLECTION_REMINDER = "Collect borrowed gear, shoes, and clothing from this guest today; this is their last scheduled activity before airport departure.";
 
 interface ActivityData {
   activityKey: string;
@@ -499,7 +504,7 @@ export default function Summary() {
             tourName: tour.name,
             invoiceNumber: tour.invoice,
             agent: tour.agent,
-            tourDuration: tour.td,
+            tourDuration: getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td),
             arrival: arrivalData.date,
             arrivalTime: arrivalData.time,
             arrivalFlight: arrivalData.flight,
@@ -526,6 +531,9 @@ export default function Summary() {
             if (scheduleResponse.ok) {
               const scheduleData = await scheduleResponse.json();
               const schedule: ActivitySchedule = scheduleData.schedule || {};
+              const bookedNights = getBookedNights(tour.arrival, tour.departure, tour.td);
+              const lastContactDayIndex = getLastContactDayIndex(schedule, bookedNights);
+              guestBaseRow.tourDuration = getStayProgress(tour.arrival, tour.departure, schedule, tour.td);
 
               for (const [dayIndexStr, dayData] of Object.entries(schedule)) {
                 const dayIndex = parseInt(dayIndexStr);
@@ -560,6 +568,9 @@ export default function Summary() {
                           Math.max(1, tour.pax),
                         ),
                         activityNotes: activityNote,
+                        gearCollectionReminder: lastContactDayIndex !== null && dayIndex === lastContactDayIndex
+                          ? GEAR_COLLECTION_REMINDER
+                          : undefined,
                       };
 
                       activityMap.get(key)!.set(`${tour.id}-${activityDateStr}`, guestRow);
@@ -772,7 +783,7 @@ export default function Summary() {
                         guest.activityTiming || "",
                         [guest.arrival, guest.arrivalTime, guest.arrivalFlight].filter(Boolean).join(" "),
                         [guest.departure, guest.departureTime, guest.departureFlight].filter(Boolean).join(" "),
-                        guest.activityNotes || "",
+                        [guest.activityNotes, guest.gearCollectionReminder].filter(Boolean).join("\n"),
                       ]);
                       activityGuestRows.push(activitySheetRows.length);
                     });
@@ -979,7 +990,7 @@ export default function Summary() {
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrivalFlight || "-")}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureTime || "-")}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureFlight || "-")}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrival_notes || guest.departure_notes || "-")}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml([guest.arrival_notes || guest.departure_notes, guest.gearCollectionReminder].filter(Boolean).join(" | ") || "-")}</td>
                       </tr>
                     `).join("");
                       return `${accommodationHeader}${guestRows}`;
@@ -1020,7 +1031,7 @@ export default function Summary() {
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.accommodation)}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(arrivalInfo)}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(departureInfo)}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrival_notes || guest.departure_notes || "-")}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml([guest.arrival_notes || guest.departure_notes, guest.gearCollectionReminder].filter(Boolean).join(" | ") || "-")}</td>
                         </tr>
                       `;
                       }).join("");
@@ -1643,6 +1654,7 @@ export default function Summary() {
                                     {guest.activityNotes ? "✎ " + guest.activityNotes.substring(0, 30) + (guest.activityNotes.length > 30 ? "..." : "") : "Add note"}
                                   </button>
                                 )}
+                                {guest.gearCollectionReminder && <div className="mt-1 text-xs font-semibold text-amber-800">{guest.gearCollectionReminder}</div>}
                               </td>
                             </tr>
                           );
@@ -1705,6 +1717,7 @@ export default function Summary() {
                                   {guest.activityNotes ? "✎ " + guest.activityNotes.substring(0, 30) + (guest.activityNotes.length > 30 ? "..." : "") : "Add note"}
                                 </button>
                               )}
+                              {guest.gearCollectionReminder && <div className="mt-1 text-xs font-semibold text-amber-800">{guest.gearCollectionReminder}</div>}
                             </td>
                           </tr>
                         );
