@@ -16,6 +16,7 @@ interface Tour {
   arrival: string;
   departure: string;
   accommodation: string;
+  hotel_stays?: string;
   gears: string;
   snowshoe: string;
   nlt: string;
@@ -74,6 +75,7 @@ interface GuestActivityRow {
   departureTime: string;
   departureFlight: string;
   accommodation: string;
+  departureAccommodation: string;
   arrival_notes?: string;
   departure_notes?: string;
   activityTiming?: string;
@@ -133,6 +135,27 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => (
   "\"": "&quot;",
   "'": "&#39;",
 })[character] || character);
+
+const getHotelStays = (value?: string): Array<{ date: string; hotel: string }> => {
+  try {
+    const stays = JSON.parse(value || "[]");
+    return Array.isArray(stays)
+      ? stays.filter((stay): stay is { date: string; hotel: string } =>
+          typeof stay?.date === "string" && typeof stay?.hotel === "string",
+        )
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+const getDateOffset = (date: string, offset: number) => {
+  if (!date) return "";
+  const value = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(value.getTime())) return "";
+  value.setUTCDate(value.getUTCDate() + offset);
+  return value.toISOString().slice(0, 10);
+};
 
 const groupGuestsByAccommodation = (guests: GuestActivityRow[]) => {
   const groups = new Map<string, GuestActivityRow[]>();
@@ -366,8 +389,12 @@ export default function Summary() {
 
     if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
       const date = str.substring(0, 10);
-      const time = str.substring(11).trim() || "";
-      return { date, time, flight: "" };
+      const remainder = str.substring(10).trim().replace(/^T/, "");
+      const [time = "", ...flightParts] = remainder.split(/\s+/);
+      if (/^\d{1,2}:\d{2}$/.test(time)) {
+        return { date, time, flight: flightParts.join(" ") };
+      }
+      return { date, time: remainder, flight: "" };
     }
 
     return { date: str, time: "", flight: "" };
@@ -480,9 +507,18 @@ export default function Summary() {
             departureTime: departureData.time,
             departureFlight: departureData.flight,
             accommodation: tour.accommodation,
+            departureAccommodation: tour.accommodation,
             arrival_notes: tour.arrival_notes || "",
             departure_notes: tour.departure_notes || "",
           };
+          const hotelStays = getHotelStays(tour.hotel_stays);
+          const hotelByDate = new Map(hotelStays.map((stay) => [stay.date, stay.hotel.trim()]));
+          const getHotelForDate = (date: string) => {
+            if (hotelByDate.size === 0) return tour.accommodation || "Not specified";
+            return hotelByDate.get(date)?.trim() || "Not specified";
+          };
+          guestBaseRow.accommodation = getHotelForDate(arrivalData.date);
+          guestBaseRow.departureAccommodation = getHotelForDate(getDateOffset(departureData.date, -1));
           allTourGuests.push(guestBaseRow);
 
           try {
@@ -507,9 +543,7 @@ export default function Summary() {
                       }
 
                       // Calculate the actual activity date
-                      const [year, month, day] = arrivalData.date.split('-').map(Number);
-                      const activityDate = new Date(year, month - 1, day + dayIndex - 1);
-                      const activityDateStr = `${activityDate.getFullYear()}-${String(activityDate.getMonth() + 1).padStart(2, '0')}-${String(activityDate.getDate()).padStart(2, '0')}`;
+                      const activityDateStr = getDateOffset(arrivalData.date, dayIndex);
 
                       const tourActivityNotes = activityNotesMap.get(tour.id) || {};
                       const activityNote = tourActivityNotes[timingData.name] || "";
@@ -517,8 +551,9 @@ export default function Summary() {
                       const guestRow: GuestActivityRow = {
                         ...guestBaseRow,
                         activityTiming: activity.timings?.[0] || "",
-                        dayNumber: dayIndex,
+                        dayNumber: dayIndex + 1,
                         activityDate: activityDateStr,
+                        accommodation: getHotelForDate(activityDateStr),
                         activityName: timingData.name,
                         activityParticipants: Math.min(
                           Math.max(1, Math.floor(activity.participants ?? tour.pax)),
@@ -527,8 +562,7 @@ export default function Summary() {
                         activityNotes: activityNote,
                       };
 
-                      // Use tour name as key to deduplicate - only one entry per guest per activity
-                      activityMap.get(key)!.set(tour.name, guestRow);
+                      activityMap.get(key)!.set(`${tour.id}-${activityDateStr}`, guestRow);
                       break;
                     }
                   }
@@ -543,7 +577,11 @@ export default function Summary() {
         const result: ActivityData[] = [];
         for (const [key, timingData] of Object.entries(ACTIVITY_TIMINGS)) {
           const guestMap = activityMap.get(key);
-          const guests: GuestActivityRow[] = guestMap ? Array.from(guestMap.values()) : [];
+          const guests: GuestActivityRow[] = guestMap
+            ? Array.from(guestMap.values()).sort((a, b) =>
+                (a.activityDate || "").localeCompare(b.activityDate || "") || a.guestName.localeCompare(b.guestName),
+              )
+            : [];
           result.push({
             activityKey: key,
             activityName: timingData.name,
@@ -688,7 +726,7 @@ export default function Summary() {
                 ]);
                 const departuresSheet = XLSX.utils.aoa_to_sheet([
                   ["Name", "Language", "Pax", "Tour Duration", "Hotel", "Agent", "Departure Date", "Departure Time", "Departure Flight", "Notes"],
-                  ...departures.map((guest) => [guest.guestName, guest.language, guest.pax, guest.tourDuration, guest.accommodation, guest.agent, guest.departure, guest.departureTime, guest.departureFlight, guest.departure_notes || ""]),
+                  ...departures.map((guest) => [guest.guestName, guest.language, guest.pax, guest.tourDuration, guest.departureAccommodation, guest.agent, guest.departure, guest.departureTime, guest.departureFlight, guest.departure_notes || ""]),
                 ]);
                 const activitySheetRows: (string | number)[][] = [
                   ["ACTIVITY PARTICIPANT REPORT"],
@@ -890,7 +928,7 @@ export default function Summary() {
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.tourDuration || "-")}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.accommodation)}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureAccommodation)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.agent)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureTime || "-")}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureFlight || "-")}</td>
@@ -930,7 +968,7 @@ export default function Summary() {
                       const guestRows = guests.map((guest, index) => `
                       <tr>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${index + 1}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}<br/><small>${escapeHtml(guest.activityDate || "-")}</small></td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.activityParticipants ?? guest.pax}</td>
@@ -972,8 +1010,8 @@ export default function Summary() {
                         return `
                         <tr>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${index + 1}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
-                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
+                          <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}<br/><small>${escapeHtml(guest.activityDate || "-")}</small></td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.activityParticipants ?? guest.pax}</td>
                           <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.tourName)}</td>
@@ -1330,7 +1368,7 @@ export default function Summary() {
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.language}</td>
                         <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.pax}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.tourDuration}</td>
-                        <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.accommodation}</td>
+                        <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.departureAccommodation}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.agent}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.departureTime || "-"}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.departureFlight || "-"}</td>
@@ -1548,9 +1586,9 @@ export default function Summary() {
 
                         if (activityData.activityKey === "aurora_village_activity") {
                           return (
-                            <tr key={guest.tourId} className={`border-b border-gray-200 hover:bg-blue-50 ${idx % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
+                            <tr key={`${guest.tourId}-${guest.activityDate}`} className={`border-b border-gray-200 hover:bg-blue-50 ${idx % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{idx + 1}</td>
-                              <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}</td>
+                              <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}<div className="text-xs font-normal text-gray-500">{guest.activityDate || "-"}</div></td>
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.language}</td>
                               <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.pax}</td>
                               <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.activityParticipants ?? guest.pax}</td>
@@ -1611,9 +1649,9 @@ export default function Summary() {
                         }
 
                         return (
-                          <tr key={guest.tourId} className={`border-b border-gray-200 hover:bg-blue-50 ${idx % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
+                          <tr key={`${guest.tourId}-${guest.activityDate}`} className={`border-b border-gray-200 hover:bg-blue-50 ${idx % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
                             <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{idx + 1}</td>
-                            <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}</td>
+                            <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}<div className="text-xs font-normal text-gray-500">{guest.activityDate || "-"}</div></td>
                             <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.language}</td>
                             <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.pax}</td>
                             <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.activityParticipants ?? guest.pax}</td>
