@@ -51,6 +51,9 @@ interface Activity {
 
 type DayPeriod = "Morning" | "Afternoon" | "Night";
 type ActivityColumn = "planned" | "arrival" | "hotel";
+type FlightKind = "arrival" | "departure";
+type FlightDetails = { date: string; time: string; flight: string };
+type FlightDetailsDraft = Record<FlightKind, FlightDetails>;
 
 interface ActivityEntry {
   activity: Activity;
@@ -63,7 +66,10 @@ interface DayItinerary {
   date: string;
   hotelStay: string;
   arrivalInfo: string;
+  arrivalDetails: FlightDetails;
+  departureDetails?: FlightDetails;
   departureInfo?: string;
+  periodNotes: Partial<Record<DayPeriod, string>>;
   departureGearInfo?: string;
   arrivalPeriod?: DayPeriod;
   departurePeriod?: DayPeriod;
@@ -74,6 +80,21 @@ interface DayItinerary {
   paymentInfo: string;
   note: string;
 }
+
+const serializeFlightDetails = ({ date, time, flight }: FlightDetails) =>
+  date || time || flight ? [date, time, flight].join(" | ") : "";
+
+const getOvernightDates = (arrival: string, departure: string) => {
+  if (!arrival || !departure || departure <= arrival) return [];
+  const dates: string[] = [];
+  const current = new Date(`${arrival}T00:00:00Z`);
+  const last = new Date(`${departure}T00:00:00Z`);
+  while (current < last) {
+    dates.push(current.toISOString().slice(0, 10));
+    current.setUTCDate(current.getUTCDate() + 1);
+  }
+  return dates;
+};
 
 const getPeriodFromTime = (value: string): DayPeriod | null => {
   const time = value.match(/\b(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\b/i);
@@ -137,11 +158,17 @@ function ActivityPeriodCell({
   onRemove,
   onNoteChange,
   onParticipantChange,
+  period,
+  periodNote,
+  onPeriodNoteChange,
   children,
 }: {
   entries: ActivityEntry[];
   isEditMode: boolean;
   participantLimit: number;
+  period: DayPeriod;
+  periodNote: string;
+  onPeriodNoteChange: (note: string) => void;
   onAdd: () => void;
   onRemove: (entry: ActivityEntry) => void;
   onNoteChange: (entry: ActivityEntry, notes: string) => void;
@@ -201,6 +228,17 @@ function ActivityPeriodCell({
             + Add Activity
           </button>
         )}
+        {isEditMode ? (
+          <textarea
+            value={periodNote}
+            onChange={(event) => onPeriodNoteChange(event.target.value)}
+            placeholder={`Add a ${period.toLowerCase()} note...`}
+            rows={2}
+            className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm font-medium text-gray-800"
+          />
+        ) : periodNote ? (
+          <div className="whitespace-pre-wrap rounded border border-amber-200 bg-amber-50 p-2 text-sm font-semibold text-gray-800">{periodNote}</div>
+        ) : null}
       </div>
     </td>
   );
@@ -211,8 +249,36 @@ interface ActivitySchedule {
     plannedActivities: Activity[];
     arrivalActivities: Activity[];
     hotelActivities: Activity[];
+    periodNotes?: Partial<Record<DayPeriod, string>>;
     note: string;
   };
+}
+
+function FlightDetailsEditor({
+  title,
+  details,
+  onChange,
+}: {
+  title: string;
+  details: FlightDetails;
+  onChange: (field: keyof FlightDetails, value: string) => void;
+}) {
+  return (
+    <div className="arrival-flight-editor mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <label className="text-xs font-semibold text-gray-700">
+        {title} date
+        <input type="date" value={details.date} onChange={(event) => onChange("date", event.target.value)} className="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm" />
+      </label>
+      <label className="text-xs font-semibold text-gray-700">
+        Time
+        <input type="time" value={details.time} onChange={(event) => onChange("time", event.target.value)} className="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm" />
+      </label>
+      <label className="text-xs font-semibold text-gray-700">
+        Flight number
+        <input type="text" value={details.flight} onChange={(event) => onChange("flight", event.target.value)} placeholder="Flight #" className="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm" />
+      </label>
+    </div>
+  );
 }
 
 const ACTIVITY_TIMINGS: { [key: string]: Activity } = {
@@ -331,6 +397,7 @@ export default function Arrival() {
   const [error, setError] = useState("");
   const [schedules, setSchedules] = useState<{ [tourId: string]: ActivitySchedule }>({});
   const [hotelStays, setHotelStays] = useState<Array<{ date: string; hotel: string }>>([]);
+  const [flightDetailsDraft, setFlightDetailsDraft] = useState<FlightDetailsDraft | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [selectedDayForActivity, setSelectedDayForActivity] = useState<number | null>(null);
@@ -380,8 +447,8 @@ export default function Arrival() {
     },
   });
 
-  const extractDateAndTime = (value: any) => {
-    if (!value) return { date: "", time: "" };
+  const extractDateAndTime = (value: any): FlightDetails => {
+    if (!value) return { date: "", time: "", flight: "" };
     const str = String(value).trim();
 
     // Handle pipe-separated format (date|time|flight)
@@ -396,8 +463,12 @@ export default function Arrival() {
     // Handle simple date format (YYYY-MM-DD)
     if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
       const date = str.substring(0, 10);
-      const time = str.substring(11).trim() || "";
-      return { date, time, flight: "" };
+      const remainder = str.substring(10).trim().replace(/^T/, "");
+      const [time = "", ...flightParts] = remainder.split(/\s+/);
+      if (/^\d{1,2}:\d{2}$/.test(time)) {
+        return { date, time, flight: flightParts.join(" ") };
+      }
+      return { date, time: remainder, flight: "" };
     }
 
     // Fallback
@@ -414,7 +485,7 @@ export default function Arrival() {
 
     // Initialize all days including arrival and departure
     for (let i = 0; i < dayCount; i++) {
-      schedule[i] = { plannedActivities: [], arrivalActivities: [], hotelActivities: [], note: "" };
+      schedule[i] = { plannedActivities: [], arrivalActivities: [], hotelActivities: [], periodNotes: {}, note: "" };
     }
 
     // For middle days (excluding arrival day 0 and departure day dayCount-1)
@@ -437,7 +508,7 @@ export default function Arrival() {
         }
       }
 
-      schedule[i] = { plannedActivities: activities, arrivalActivities: [], hotelActivities: [], note: "" };
+      schedule[i] = { plannedActivities: activities, arrivalActivities: [], hotelActivities: [], periodNotes: {}, note: "" };
     }
 
     return schedule;
@@ -464,6 +535,7 @@ export default function Arrival() {
           plannedActivities: day.plannedActivities || [],
           arrivalActivities: day.arrivalActivities || [],
           hotelActivities: day.hotelActivities || [],
+          periodNotes: day.periodNotes || {},
           note: day.note || "",
         };
       } else {
@@ -472,6 +544,7 @@ export default function Arrival() {
           plannedActivities: day.activities || [],
           arrivalActivities: [],
           hotelActivities: [],
+          periodNotes: {},
           note: day.note || "",
         };
       }
@@ -529,7 +602,7 @@ export default function Arrival() {
         // Create empty schedule for new tours (don't auto-assign activities)
         const emptySchedule: ActivitySchedule = {};
         for (let i = 0; i < daysDiff; i++) {
-          emptySchedule[i] = { plannedActivities: [], arrivalActivities: [], hotelActivities: [], note: "" };
+          emptySchedule[i] = { plannedActivities: [], arrivalActivities: [], hotelActivities: [], periodNotes: {}, note: "" };
         }
         setSchedules((prev) => ({
           ...prev,
@@ -602,8 +675,8 @@ export default function Arrival() {
   });
 
   const generateDayItinerary = (tour: Tour): DayItinerary[] => {
-    const arrival = extractDateAndTime(tour.arrival);
-    const departure = extractDateAndTime(tour.departure);
+    const arrival = isEditMode && flightDetailsDraft ? flightDetailsDraft.arrival : extractDateAndTime(tour.arrival);
+    const departure = isEditMode && flightDetailsDraft ? flightDetailsDraft.departure : extractDateAndTime(tour.departure);
     const itinerary: DayItinerary[] = [];
     const tourSchedule = schedules[tour.id] || {};
     const scheduleDayCount = Object.keys(tourSchedule).reduce((count, dayIndex) => {
@@ -669,8 +742,10 @@ export default function Arrival() {
           day: dayLabels[i],
           date,
           hotelStay,
+          arrivalDetails: arrival,
           arrivalInfo: arrival.date ? `${arrival.date} ${arrival.time}${arrival.flight ? ` ${arrival.flight}` : ""}`.trim() : "-",
           arrivalPeriod: getPeriodFromTime(arrival.time) || "Morning",
+          periodNotes: daySchedule.periodNotes || {},
           plannedActivities: [],
           arrivalActivities: [],
           hotelActivities: [],
@@ -688,8 +763,11 @@ export default function Arrival() {
           day: dayLabels[i],
           date,
           hotelStay,
+          arrivalDetails: arrival,
+          departureDetails: departure,
           arrivalInfo: "Shuttle service is scheduled 2 hours before the departure flight. Please wait in the lobby of your accommodation.",
           departureInfo: `${departure.date ? departure.date : "-"} ${departure.time ? departure.time : ""}${departure.flight ? ` ${departure.flight}` : ""}`.trim(),
+          periodNotes: daySchedule.periodNotes || {},
           departureGearInfo: "(Cold-weather gear will be collected)",
           departurePeriod: getPeriodFromTime(departure.time) || "Morning",
           plannedActivities,
@@ -709,7 +787,9 @@ export default function Arrival() {
           day: dayLabels[i],
           date,
           hotelStay,
+          arrivalDetails: arrival,
           arrivalInfo: "*Free activity",
+          periodNotes: daySchedule.periodNotes || {},
           plannedActivities,
           arrivalActivities,
           hotelActivities,
@@ -848,6 +928,36 @@ export default function Arrival() {
     setHotelStays((current) => current.map((stay) => stay.date === date ? { ...stay, hotel } : stay));
   };
 
+  const handleFlightDetailsChange = (kind: FlightKind, field: keyof FlightDetails, value: string) => {
+    if (!selectedTour) return;
+    const current = flightDetailsDraft || {
+      arrival: extractDateAndTime(selectedTour.arrival),
+      departure: extractDateAndTime(selectedTour.departure),
+    };
+    const next = { ...current, [kind]: { ...current[kind], [field]: value } };
+    setFlightDetailsDraft(next);
+    if (field === "date") {
+      const hotelsByDate = new Map(hotelStays.map((stay) => [stay.date, stay.hotel]));
+      setHotelStays(getOvernightDates(next.arrival.date, next.departure.date).map((date) => ({
+        date,
+        hotel: hotelsByDate.get(date) || selectedTour.accommodation || "",
+      })));
+    }
+  };
+
+  const handlePeriodNoteChange = (dayIndex: number, period: DayPeriod, note: string) => {
+    if (!selectedTour) return;
+    setSchedules((current) => {
+      const tourSchedule = { ...current[selectedTour.id] };
+      const dayData = tourSchedule[dayIndex] || { plannedActivities: [], arrivalActivities: [], hotelActivities: [], note: "" };
+      tourSchedule[dayIndex] = {
+        ...dayData,
+        periodNotes: { ...dayData.periodNotes, [period]: note },
+      };
+      return { ...current, [selectedTour.id]: tourSchedule };
+    });
+  };
+
   const handleNoteChange = (dayIndex: number, noteText: string) => {
     if (!selectedTour) return;
 
@@ -867,7 +977,14 @@ export default function Arrival() {
 
   const handleSaveSchedule = async () => {
     if (!selectedTour) return;
-    setPendingScheduleData({ schedule: schedules[selectedTour.id], hotelStays });
+    setPendingScheduleData({
+      schedule: schedules[selectedTour.id],
+      hotelStays,
+      flightDetails: flightDetailsDraft || {
+        arrival: extractDateAndTime(selectedTour.arrival),
+        departure: extractDateAndTime(selectedTour.departure),
+      },
+    });
     setShowEmailDialog(true);
   };
 
@@ -889,6 +1006,8 @@ export default function Arrival() {
         body: JSON.stringify({
           schedule: pendingScheduleData.schedule,
           hotel_stays: pendingScheduleData.hotelStays,
+          arrival: serializeFlightDetails(pendingScheduleData.flightDetails.arrival),
+          departure: serializeFlightDetails(pendingScheduleData.flightDetails.departure),
           customRecipients: recipients,
         }),
       });
@@ -913,6 +1032,7 @@ export default function Arrival() {
       }
 
       setPendingScheduleData(null);
+      setFlightDetailsDraft(null);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to save schedule";
       toast.error(errorMessage);
@@ -930,6 +1050,12 @@ export default function Arrival() {
       date: day.date,
       hotel: day.hotelStay === "-" ? "" : day.hotelStay,
     })));
+    if (selectedTour) {
+      setFlightDetailsDraft({
+        arrival: extractDateAndTime(selectedTour.arrival),
+        departure: extractDateAndTime(selectedTour.departure),
+      });
+    }
     setIsEditMode(true);
     setShowEditConfirmation(false);
     toast.success("Schedule is now editable");
@@ -951,6 +1077,9 @@ export default function Arrival() {
       if (dayData.note && dayData.note.trim()) {
         notes.push(dayData.note);
       }
+      Object.values(dayData.periodNotes || {}).forEach((note: any) => {
+        if (typeof note === "string" && note.trim()) notes.push(note);
+      });
 
       // Collect activity notes from all columns
       [...(dayData.plannedActivities || []), ...(dayData.arrivalActivities || []), ...(dayData.hotelActivities || [])].forEach(
@@ -1650,6 +1779,7 @@ export default function Arrival() {
         const flightDetails = [
           day.arrivalPeriod === period && day.arrivalInfo !== "-" ? `Arrival: ${day.arrivalInfo}` : "",
           day.departurePeriod === period && day.departureInfo ? `Departure: ${day.departureInfo} ${day.departureGearInfo || ""}`.trim() : "",
+          day.periodNotes[period] ? `Note: ${day.periodNotes[period]}` : "",
         ].filter(Boolean);
         return [...flightDetails, ...getActivityEntriesForPeriod(day, period).map(({ activity }) => formatActivities([activity]))].join("\n");
       });
@@ -1909,22 +2039,41 @@ export default function Arrival() {
                           entries={getActivityEntriesForPeriod(day, period)}
                           isEditMode={isEditMode}
                           participantLimit={Math.max(1, selectedTour?.pax ?? 1)}
+                          period={period}
+                          periodNote={day.periodNotes[period] || ""}
+                          onPeriodNoteChange={(note) => handlePeriodNoteChange(idx, period, note)}
                           onAdd={() => handleAddActivity(idx, ACTIVITY_COLUMNS[period])}
                           onRemove={(entry) => handleActivityChange(idx, entry.index, null, entry.column)}
                           onNoteChange={(entry, notes) => handleActivityNoteChange(idx, entry.index, notes, entry.column)}
                           onParticipantChange={(entry, participants) => handleActivityParticipantsChange(idx, entry.index, participants, entry.column)}
                         >
-                          {day.arrivalPeriod === period && day.arrivalInfo !== "-" && (
+                          {day.arrivalPeriod === period && (day.arrivalInfo !== "-" || isEditMode) && (
                             <div className="rounded border border-green-200 bg-green-50 p-2">
                               <div className="font-bold text-gray-900">Arrival</div>
-                              <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.arrivalInfo}</div>
+                              {isEditMode ? (
+                                <FlightDetailsEditor
+                                  title="Arrival"
+                                  details={day.arrivalDetails}
+                                  onChange={(field, value) => handleFlightDetailsChange("arrival", field, value)}
+                                />
+                              ) : (
+                                <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.arrivalInfo}</div>
+                              )}
                             </div>
                           )}
                           {day.departurePeriod === period && day.departureInfo && (
                             <div className="rounded border border-amber-200 bg-amber-50 p-2">
                               <div className="font-bold text-gray-900">Departure</div>
                               <div className="mb-1 font-semibold text-gray-700">{day.arrivalInfo}</div>
-                              <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.departureInfo}</div>
+                              {isEditMode && day.departureDetails ? (
+                                <FlightDetailsEditor
+                                  title="Departure"
+                                  details={day.departureDetails}
+                                  onChange={(field, value) => handleFlightDetailsChange("departure", field, value)}
+                                />
+                              ) : (
+                                <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.departureInfo}</div>
+                              )}
                               {day.departureGearInfo && <div className="font-semibold text-gray-700">{day.departureGearInfo}</div>}
                             </div>
                           )}

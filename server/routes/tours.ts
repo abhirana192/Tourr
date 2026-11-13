@@ -306,7 +306,7 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
   try {
     const currentUser = getSessionFromRequest(req);
     const { id } = req.params;
-    const { schedule, hotel_stays, customRecipients } = req.body;
+    const { schedule, hotel_stays, arrival, departure, customRecipients } = req.body;
 
     if (!id || !schedule) {
       res.status(400).json({ error: "Missing tour ID or schedule data" });
@@ -327,6 +327,8 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
       : undefined;
     const hotelStaysJson = hotelStays ? JSON.stringify(hotelStays) : undefined;
     const hotelStaysChanged = hotelStaysJson !== undefined && hotelStaysJson !== (tour.hotel_stays || "[]");
+    const arrivalChanged = typeof arrival === "string" && arrival !== tour.arrival;
+    const departureChanged = typeof departure === "string" && departure !== tour.departure;
 
     // Extract activities from schedule and determine which flags to set
     const presentActivities = extractActivitiesFromSchedule(schedule);
@@ -345,6 +347,8 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
     await updateTourInSqlite(id, {
       ...activityFlags,
       ...(hotelStaysJson !== undefined ? { hotel_stays: hotelStaysJson } : {}),
+      ...(typeof arrival === "string" ? { arrival } : {}),
+      ...(typeof departure === "string" ? { departure } : {}),
     });
     await saveScheduleInSqlite(id, schedule);
     const updated = await getTourByIdInSqlite(id);
@@ -356,14 +360,15 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
 
     // Send notification email if user is authenticated
     let emailResult = null;
-    if (currentUser && (oldSchedule !== scheduleJson || hotelStaysChanged)) {
+    if (currentUser && (oldSchedule !== scheduleJson || hotelStaysChanged || arrivalChanged || departureChanged)) {
       const changes = analyzeScheduleChanges(oldSchedule, schedule);
       if (hotelStaysChanged && hotelStays) {
         const describeHotelStays = (stays: Array<{ date: string; hotel: string }>) =>
           stays.map((stay) => `${stay.date}: ${stay.hotel || "Not set"}`).join(", ") || "Not set";
         let oldHotelStays: Array<{ date: string; hotel: string }> = [];
         try {
-          oldHotelStays = JSON.parse(tour.hotel_stays || "[]");
+          const parsed = JSON.parse(tour.hotel_stays || "[]");
+          oldHotelStays = Array.isArray(parsed) ? parsed.filter((stay: any) => typeof stay?.date === "string" && typeof stay?.hotel === "string") : [];
         } catch {
           oldHotelStays = [];
         }
@@ -372,6 +377,8 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
           new: describeHotelStays(hotelStays),
         };
       }
+      if (arrivalChanged) changes["Arrival Details"] = { old: tour.arrival || "Not set", new: arrival };
+      if (departureChanged) changes["Departure Details"] = { old: tour.departure || "Not set", new: departure };
 
       const notification: EmailNotification = {
         action: "update",
