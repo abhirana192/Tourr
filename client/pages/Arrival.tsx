@@ -1553,12 +1553,42 @@ export default function Arrival() {
             }
             td {
               padding: 12px 14px;
-              border-bottom: 1px solid #e0e0e0;
+              border: 1px solid #d1d5db;
               font-size: 12px;
               color: #333333;
               -webkit-print-color-adjust: exact;
               color-adjust: exact;
               print-color-adjust: exact;
+            }
+            td .space-y-2 > * + * {
+              margin-top: 8px;
+            }
+            td .rounded.border.bg-gray-50,
+            td .rounded.border.bg-green-50,
+            td .rounded.border.bg-amber-50 {
+              display: block;
+              padding: 8px;
+              margin: 4px 0;
+              border-width: 1px;
+              border-style: solid;
+              border-radius: 6px;
+              break-inside: avoid;
+              page-break-inside: avoid;
+              -webkit-print-color-adjust: exact;
+              color-adjust: exact;
+              print-color-adjust: exact;
+            }
+            td .rounded.border.bg-gray-50 {
+              border-color: #d1d5db;
+              background-color: #f9fafb;
+            }
+            td .rounded.border.bg-green-50 {
+              border-color: #bbf7d0;
+              background-color: #f0fdf4;
+            }
+            td .rounded.border.bg-amber-50 {
+              border-color: #fde68a;
+              background-color: #fffbeb;
             }
             tbody tr:nth-child(odd) {
               background-color: #ffffff;
