@@ -94,13 +94,21 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => (
 })[character] || character);
 
 const getLeaderNameParts = (tour: Tour) => {
-  const leaders = getTourFlightGroups(tour).map((group) => {
+  const groups = getTourFlightGroups(tour);
+  if (groups.length === 1 && groups[0].id === "primary") {
+    const nameParts = (tour.leader || tour.name || "").trim().split(/\s+/);
+    return {
+      firstName: tour.leader_first_name?.trim() || nameParts[0] || "",
+      lastName: tour.leader_last_name?.trim() || nameParts.slice(1).join(" "),
+    };
+  }
+  const leaders = groups.map((group) => {
     const parts = group.leader.trim().split(/\s+/);
     return { firstName: parts[0] || "", lastName: parts.slice(1).join(" ") };
   });
   return {
-    firstName: leaders.map((leader) => leader.firstName).filter(Boolean).join(" / ") || tour.leader_first_name || "",
-    lastName: leaders.map((leader) => leader.lastName).filter(Boolean).join(" / ") || tour.leader_last_name || "",
+    firstName: leaders.map((leader) => leader.firstName).filter(Boolean).join(" / "),
+    lastName: leaders.map((leader) => leader.lastName).filter(Boolean).join(" / "),
   };
 };
 
@@ -582,9 +590,7 @@ export default function Schedule() {
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getLeaderNameParts(tour).lastName}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(tour.email || "-")}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.pax}</td>
-          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${
-            tour.members ? JSON.parse(tour.members).join(", ") : "-"
-          }</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getTourMembers(tour).join(", ") || "-")}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.group_id}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.dnr}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today)}</td>
@@ -743,7 +749,7 @@ export default function Schedule() {
         lastName,
         tour.email || "",
         tour.pax,
-        tour.members ? JSON.parse(tour.members).join(", ") : "",
+        getTourMembers(tour).join(", "),
         tour.group_id,
         tour.dnr,
         getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today),
@@ -1024,15 +1030,11 @@ export default function Schedule() {
                     <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-36 whitespace-nowrap">{tour.email || "-"}</td>
                     <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 text-center min-w-8 whitespace-nowrap">{tour.pax}</td>
                     <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-32 whitespace-normal">
-                        {tour.members ? (
+                        {getTourMembers(tour).length > 0 ? (
                           <div className="text-[9px]">
-                            {JSON.parse(tour.members || "[]").map((member: string, idx: number) => (
-                              <div key={idx}>{member}</div>
-                            ))}
+                            {getTourMembers(tour).map((member, idx) => <div key={idx}>{member}</div>)}
                           </div>
-                        ) : (
-                          "-"
-                        )}
+                        ) : "-"}
                       </td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.group_id}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-10 whitespace-nowrap">{tour.dnr}</td>
@@ -1268,7 +1270,7 @@ export default function Schedule() {
                     <td className="px-3 py-2">{getLeaderNameParts(tour).firstName || "-"}</td>
                     <td className="px-3 py-2">{getLeaderNameParts(tour).lastName || "-"}</td>
                     <td className="px-3 py-2">{tour.email || "-"}</td>
-                    <td className="px-3 py-2">{tour.members ? JSON.parse(tour.members).join(", ") : "-"}</td>
+                    <td className="px-3 py-2">{getTourMembers(tour).join(", ") || "-"}</td>
                     <td className="px-3 py-2">{tour.pax}</td>
                     <td className="px-3 py-2">{tour.is_cancelled ? "CANCELLED" : "Active"}</td>
                   </tr>
