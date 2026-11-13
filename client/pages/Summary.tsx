@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useToday } from "@/hooks/useToday";
 import { AlertCircle, Loader2, Edit2, Save, X, Printer, FileSpreadsheet } from "lucide-react";
 import { ActivityVehicleAssignmentEditor, type ActivityVanAssignment } from "@/components/ActivityVehicleAssignmentEditor";
 import { getBookedNights, getLastContactDayIndex, getStayProgress } from "@/lib/tourStay";
@@ -87,6 +88,8 @@ interface GuestActivityRow {
   activityParticipants?: number;
   activityNotes?: string;
   gearCollectionReminder?: string;
+  activitySchedule?: unknown;
+  fallbackDuration?: string;
 }
 
 
@@ -209,6 +212,7 @@ const getVehicleAssignmentHtml = (assignment: TableAssignment) =>
     .join("<br/>") || "-";
 
 export default function Summary() {
+  const today = useToday();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activitiesData, setActivitiesData] = useState<ActivityData[]>([]);
@@ -233,6 +237,8 @@ export default function Summary() {
   const [isSaving, setIsSaving] = useState(false);
   const [allTourGuests, setAllTourGuests] = useState<GuestActivityRow[]>([]);
   const [activityNotesByTour, setActivityNotesByTour] = useState<Map<string, Record<string, string>>>(new Map());
+  const getGuestStayProgress = (guest: GuestActivityRow) =>
+    getStayProgress(guest.arrival, guest.departure, guest.activitySchedule, guest.fallbackDuration, today);
   const [editingNotes, setEditingNotes] = useState<Map<string, { arrival_notes: string; departure_notes: string }>>(new Map());
   const [editingActivityNotes, setEditingActivityNotes] = useState<Map<string, string>>(new Map());
 
@@ -504,7 +510,9 @@ export default function Summary() {
             tourName: tour.name,
             invoiceNumber: tour.invoice,
             agent: tour.agent,
-            tourDuration: getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td),
+            tourDuration: getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today),
+            activitySchedule: tour.activity_schedule,
+            fallbackDuration: tour.td,
             arrival: arrivalData.date,
             arrivalTime: arrivalData.time,
             arrivalFlight: arrivalData.flight,
@@ -531,9 +539,10 @@ export default function Summary() {
             if (scheduleResponse.ok) {
               const scheduleData = await scheduleResponse.json();
               const schedule: ActivitySchedule = scheduleData.schedule || {};
+              guestBaseRow.activitySchedule = schedule;
               const bookedNights = getBookedNights(tour.arrival, tour.departure, tour.td);
               const lastContactDayIndex = getLastContactDayIndex(schedule, bookedNights);
-              guestBaseRow.tourDuration = getStayProgress(tour.arrival, tour.departure, schedule, tour.td);
+              guestBaseRow.tourDuration = getStayProgress(tour.arrival, tour.departure, schedule, tour.td, today);
 
               for (const [dayIndexStr, dayData] of Object.entries(schedule)) {
                 const dayIndex = parseInt(dayIndexStr);
@@ -733,11 +742,11 @@ export default function Summary() {
                 ]);
                 const arrivalsSheet = XLSX.utils.aoa_to_sheet([
                   ["Name", "Language", "Pax", "Tour Duration", "Hotel", "Agent", "Arrival Date", "Arrival Time", "Arrival Flight", "Notes"],
-                  ...arrivals.map((guest) => [guest.guestName, guest.language, guest.pax, guest.tourDuration, guest.accommodation, guest.agent, guest.arrival, guest.arrivalTime, guest.arrivalFlight, guest.arrival_notes || ""]),
+                  ...arrivals.map((guest) => [guest.guestName, guest.language, guest.pax, getGuestStayProgress(guest), guest.accommodation, guest.agent, guest.arrival, guest.arrivalTime, guest.arrivalFlight, guest.arrival_notes || ""]),
                 ]);
                 const departuresSheet = XLSX.utils.aoa_to_sheet([
                   ["Name", "Language", "Pax", "Tour Duration", "Hotel", "Agent", "Departure Date", "Departure Time", "Departure Flight", "Notes"],
-                  ...departures.map((guest) => [guest.guestName, guest.language, guest.pax, guest.tourDuration, guest.departureAccommodation, guest.agent, guest.departure, guest.departureTime, guest.departureFlight, guest.departure_notes || ""]),
+                  ...departures.map((guest) => [guest.guestName, guest.language, guest.pax, getGuestStayProgress(guest), guest.departureAccommodation, guest.agent, guest.departure, guest.departureTime, guest.departureFlight, guest.departure_notes || ""]),
                 ]);
                 const activitySheetRows: (string | number)[][] = [
                   ["ACTIVITY PARTICIPANT REPORT"],
@@ -924,7 +933,7 @@ export default function Summary() {
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.tourDuration || "-")}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(getGuestStayProgress(guest) || "-")}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.accommodation)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.agent)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrivalTime || "-")}</td>
@@ -938,7 +947,7 @@ export default function Summary() {
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.guestName)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
-                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.tourDuration || "-")}</td>
+                    <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(getGuestStayProgress(guest) || "-")}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureAccommodation)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.agent)}</td>
                     <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.departureTime || "-")}</td>
@@ -983,7 +992,7 @@ export default function Summary() {
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.language)}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.pax}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd; text-align: center;">${guest.activityParticipants ?? guest.pax}</td>
-                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.tourDuration || "-")}</td>
+                        <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(getGuestStayProgress(guest) || "-")}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.accommodation)}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.agent)}</td>
                         <td style="padding: 8px; font-size: 11px; border: 1px solid #ddd;">${escapeHtml(guest.arrivalTime || "-")}</td>
@@ -1229,7 +1238,7 @@ export default function Summary() {
                         <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.language}</td>
                         <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.pax}</td>
-                        <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.tourDuration}</td>
+                        <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{getGuestStayProgress(guest)}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.accommodation}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.agent}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.arrivalTime || "-"}</td>
@@ -1378,7 +1387,7 @@ export default function Summary() {
                         <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.language}</td>
                         <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.pax}</td>
-                        <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.tourDuration}</td>
+                        <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{getGuestStayProgress(guest)}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.departureAccommodation}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.agent}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.departureTime || "-"}</td>
@@ -1603,7 +1612,7 @@ export default function Summary() {
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.language}</td>
                               <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.pax}</td>
                               <td className="px-4 py-3 text-sm text-gray-900 text-center border-r border-gray-200 font-medium">{guest.activityParticipants ?? guest.pax}</td>
-                              <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.tourDuration || "-"}</td>
+                              <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{getGuestStayProgress(guest) || "-"}</td>
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.accommodation}</td>
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.agent}</td>
                               <td className="px-4 py-3 text-sm text-gray-600 border-r border-gray-200">{guest.arrivalTime || "-"}</td>

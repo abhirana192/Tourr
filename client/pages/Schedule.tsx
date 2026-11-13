@@ -6,6 +6,7 @@ import TourModal from "@/components/TourModal";
 import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
 import { toast } from "sonner";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { useToday } from "@/hooks/useToday";
 import { getStayProgress } from "@/lib/tourStay";
 import {
   AlertDialog,
@@ -203,6 +204,7 @@ const getActivityDetails = (tour: Tour, activityKey: string): { text: string; no
 };
 
 export default function Schedule() {
+  const today = useToday();
   const [tours, setTours] = useState<Tour[]>([]);
   const [savedInvoices, setSavedInvoices] = useState<SavedInvoice[]>([]);
   const [searchDateFrom, setSearchDateFrom] = useState("");
@@ -574,7 +576,7 @@ export default function Schedule() {
           }</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.group_id}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.dnr}</td>
-          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td)}</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today)}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.agent}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.arrival}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.departure}</td>
@@ -733,7 +735,7 @@ export default function Schedule() {
         tour.members ? JSON.parse(tour.members).join(", ") : "",
         tour.group_id,
         tour.dnr,
-        getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td),
+        getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today),
         tour.agent,
         tour.arrival,
         tour.departure,
@@ -1023,7 +1025,7 @@ export default function Schedule() {
                       </td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.group_id}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-10 whitespace-nowrap">{tour.dnr}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-10 whitespace-nowrap">{getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td)}</td>
+                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-10 whitespace-nowrap">{getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today)}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.agent}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.arrival}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.departure}</td>

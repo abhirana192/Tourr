@@ -43,9 +43,34 @@ export const getLastContactDayIndex = (scheduleValue: unknown, bookedNights: num
 export const getStayDayProgress = (dayIndex: number, bookedNights: number) =>
   bookedNights > 0 ? `${Math.min(Math.max(0, dayIndex) + 1, bookedNights)}/${bookedNights}` : "-";
 
-export const getStayProgress = (arrival: string, departure: string, schedule: unknown, fallbackDuration = "") => {
+export const getStayProgress = (
+  arrival: string,
+  departure: string,
+  schedule: unknown,
+  fallbackDuration = "",
+  asOf = new Date(),
+) => {
   const bookedNights = getBookedNights(arrival, departure, fallbackDuration);
   if (!bookedNights) return fallbackDuration || "-";
+
+  const arrivalDate = getDatePart(arrival);
+  if (!arrivalDate) {
+    const legacyProgress = fallbackDuration.match(/(\d+)\s*\/\s*(\d+)/);
+    return legacyProgress
+      ? `${Math.min(Number(legacyProgress[1]), bookedNights)}/${bookedNights}`
+      : getStayDayProgress(0, bookedNights);
+  }
+
+  const arrivalTime = new Date(`${arrivalDate}T00:00:00Z`).getTime();
+  const currentDate = Date.UTC(asOf.getFullYear(), asOf.getMonth(), asOf.getDate());
+  const currentDayIndex = Math.min(
+    Math.max(0, Math.floor((currentDate - arrivalTime) / 86400000)),
+    bookedNights - 1,
+  );
   const lastContactDay = getLastContactDayIndex(schedule, bookedNights);
-  return getStayDayProgress(lastContactDay ?? 0, bookedNights);
+  const progressDayIndex = lastContactDay === null
+    ? currentDayIndex
+    : Math.min(currentDayIndex, lastContactDay);
+
+  return getStayDayProgress(progressDayIndex, bookedNights);
 };
