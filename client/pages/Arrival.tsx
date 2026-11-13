@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertCircle, Edit2, RotateCcw, Printer, FileSpreadsheet } from "lucide-react";
@@ -48,15 +48,149 @@ interface Activity {
   notes?: string;
 }
 
+type DayPeriod = "Morning" | "Afternoon" | "Night";
+type ActivityColumn = "planned" | "arrival" | "hotel";
+
+interface ActivityEntry {
+  activity: Activity;
+  column: ActivityColumn;
+  index: number;
+}
+
 interface DayItinerary {
   day: string;
   arrivalInfo: string;
+  departureInfo?: string;
+  departureGearInfo?: string;
+  arrivalPeriod?: DayPeriod;
+  departurePeriod?: DayPeriod;
   plannedActivities: Activity[];
   arrivalActivities: Activity[];
   hotelActivities: Activity[];
   hotelInfo: string;
   paymentInfo: string;
   note: string;
+}
+
+const getPeriodFromTime = (value: string): DayPeriod | null => {
+  const time = value.match(/\b(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\b/i);
+  if (!time) return null;
+
+  const hour = Number(time[1]);
+  const minute = Number(time[2] || 0);
+  const meridiem = time[3] || value.match(/\b(AM|PM)\b/i)?.[1];
+  if (hour > 23 || minute > 59) return null;
+
+  const hourOfDay = meridiem
+    ? (hour % 12) + (meridiem.toUpperCase() === "PM" ? 12 : 0)
+    : hour;
+  if (hourOfDay < 12) return "Morning";
+  if (hourOfDay < 17) return "Afternoon";
+  return "Night";
+};
+
+const getActivityPeriod = (activity: Activity, column: ActivityColumn): DayPeriod =>
+  getPeriodFromTime(activity.timings.filter(Boolean).join(" ")) ||
+  (column === "arrival" ? "Morning" : column === "planned" ? "Afternoon" : "Night");
+
+const getActivityEntriesForPeriod = (day: DayItinerary, period: DayPeriod): ActivityEntry[] =>
+  ([
+    { column: "arrival" as const, activities: day.arrivalActivities },
+    { column: "planned" as const, activities: day.plannedActivities },
+    { column: "hotel" as const, activities: day.hotelActivities },
+  ]).flatMap(({ column, activities }) =>
+    activities.flatMap((activity, index) =>
+      getActivityPeriod(activity, column) === period ? [{ activity, column, index }] : [],
+    ),
+  );
+
+const PERIOD_TRANSLATIONS: Record<DayPeriod, { zh: string; ja: string }> = {
+  Morning: { zh: "早晨", ja: "朝" },
+  Afternoon: { zh: "下午", ja: "午後" },
+  Night: { zh: "夜晚", ja: "夜" },
+};
+
+const PERIODS: DayPeriod[] = ["Morning", "Afternoon", "Night"];
+const ACTIVITY_COLUMNS: Record<DayPeriod, ActivityColumn> = {
+  Morning: "arrival",
+  Afternoon: "planned",
+  Night: "hotel",
+};
+function ActivityPeriodCell({
+  entries,
+  isEditMode,
+  participantLimit,
+  onAdd,
+  onRemove,
+  onNoteChange,
+  onParticipantChange,
+  children,
+}: {
+  entries: ActivityEntry[];
+  isEditMode: boolean;
+  participantLimit: number;
+  onAdd: () => void;
+  onRemove: (entry: ActivityEntry) => void;
+  onNoteChange: (entry: ActivityEntry, notes: string) => void;
+  onParticipantChange: (entry: ActivityEntry, participants: number) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <td className="px-3 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top min-w-48">
+      <div className="space-y-2">
+        {children}
+        {entries.map((entry) => (
+          <div key={`${entry.column}-${entry.index}`} className="flex items-start justify-between gap-2 rounded border border-gray-200 bg-gray-50 p-2">
+            <div className="min-w-0 flex-1">
+              <div className="font-bold text-gray-900">{entry.activity.name}</div>
+              {entry.activity.timings.filter(Boolean).map((timing, index) => (
+                <div key={index} className="text-sm font-semibold text-gray-700">{timing}</div>
+              ))}
+              {isEditMode ? (
+                <label className="mt-2 block text-xs font-semibold text-gray-700">
+                  Participants (max {participantLimit})
+                  <input
+                    type="number"
+                    min={1}
+                    max={participantLimit}
+                    value={Math.min(Math.max(1, entry.activity.participants ?? participantLimit), participantLimit)}
+                    onChange={(event) => onParticipantChange(entry, Number(event.target.value))}
+                    className="mt-1 w-20 rounded border border-gray-300 bg-white px-2 py-1 text-sm"
+                  />
+                </label>
+              ) : (
+                <div className="mt-1 text-sm font-semibold text-gray-700">
+                  Participants: {Math.min(Math.max(1, entry.activity.participants ?? participantLimit), participantLimit)} / {participantLimit}
+                </div>
+              )}
+              {isEditMode && (
+                <input
+                  type="text"
+                  placeholder="Add notes (optional)"
+                  value={entry.activity.notes || ""}
+                  onChange={(event) => onNoteChange(entry, event.target.value)}
+                  className="mt-2 w-full rounded border border-gray-300 bg-white p-1 text-xs"
+                />
+              )}
+              {!isEditMode && entry.activity.notes && (
+                <div className="mt-1 text-sm font-semibold italic text-gray-800">Note: {entry.activity.notes}</div>
+              )}
+            </div>
+            {isEditMode && (
+              <button type="button" onClick={() => onRemove(entry)} className="flex-shrink-0 text-sm font-bold text-red-500 hover:text-red-700">
+                ✕
+              </button>
+            )}
+          </div>
+        ))}
+        {isEditMode && (
+          <button type="button" onClick={onAdd} className="w-full rounded border border-dashed border-gray-300 px-2 py-1 text-sm font-semibold text-gray-700 hover:bg-gray-100">
+            + Add Activity
+          </button>
+        )}
+      </div>
+    </td>
+  );
 }
 
 interface ActivitySchedule {
@@ -116,6 +250,12 @@ const ACTIVITY_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
 
 const HEADER_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
   "Basic Info": { zh: "基本信息", ja: "基本情報" },
+  Arrival: { zh: "到达", ja: "到着" },
+  Departure: { zh: "出发", ja: "出発" },
+  Morning: PERIOD_TRANSLATIONS.Morning,
+  Afternoon: PERIOD_TRANSLATIONS.Afternoon,
+  Night: PERIOD_TRANSLATIONS.Night,
+  Accommodation: { zh: "住宿", ja: "宿泊施設" },
   "Arrival Date ARR.": { zh: "到达日期", ja: "到着日" },
   "Planned Activities": { zh: "计划活动", ja: "予定されたアクティビティ" },
   "Hotel Stay HOTEL": { zh: "酒店入住", ja: "ホテル滞在" },
@@ -126,6 +266,7 @@ const HEADER_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
 };
 
 const DAY_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
+  "Arrival Day": { zh: "到达日", ja: "到着日" },
   "1st Day": { zh: "第1天", ja: "1日目" },
   "2nd Day": { zh: "第2天", ja: "2日目" },
   "3rd Day": { zh: "第3天", ja: "3日目" },
@@ -493,7 +634,8 @@ export default function Arrival() {
         // Arrival Day
         itinerary.push({
           day: dayLabels[i],
-          arrivalInfo: arrival.date ? `${arrival.date} ${arrival.time}${arrival.flight ? ` ${arrival.flight}` : ""}` : "-",
+          arrivalInfo: arrival.date ? `${arrival.date} ${arrival.time}${arrival.flight ? ` ${arrival.flight}` : ""}`.trim() : "-",
+          arrivalPeriod: getPeriodFromTime(arrival.time) || "Morning",
           plannedActivities: [],
           arrivalActivities: [],
           hotelActivities: [],
@@ -510,10 +652,13 @@ export default function Arrival() {
         itinerary.push({
           day: dayLabels[i],
           arrivalInfo: "Shuttle service is scheduled 2 hours before the departure flight. Please wait in the lobby of your accommodation.",
+          departureInfo: `${departure.date ? departure.date : "-"} ${departure.time ? departure.time : ""}${departure.flight ? ` ${departure.flight}` : ""}`.trim(),
+          departureGearInfo: "(Cold-weather gear will be collected)",
+          departurePeriod: getPeriodFromTime(departure.time) || "Morning",
           plannedActivities,
           arrivalActivities,
           hotelActivities,
-          hotelInfo: `${departure.date ? departure.date : "-"} ${departure.time ? departure.time : ""}${departure.flight ? ` ${departure.flight}` : ""}\n(Cold-weather gear will be collected)`,
+          hotelInfo: tour.accommodation ? `${tour.accommodation}` : "-",
           paymentInfo: "-",
           note: daySchedule.note || "",
         });
@@ -1687,9 +1832,9 @@ export default function Arrival() {
                 <thead>
                   <tr className="bg-gray-800 text-white border-b border-gray-400 sticky top-0">
                     <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-24">Basic Info</th>
-                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-40">Arrival Date ARR.</th>
-                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-56">Planned Activities</th>
-                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-40">Hotel Stay HOTEL</th>
+                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-48">Morning</th>
+                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-48">Afternoon</th>
+                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-48">Night</th>
                     <th className="px-4 py-3 text-center text-sm font-bold min-w-20">People pax</th>
                   </tr>
                 </thead>
@@ -1699,7 +1844,45 @@ export default function Arrival() {
                       <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-400 font-bold align-top">
                         <div className="whitespace-normal">{idx === 0 ? "Arrival Day" : day.day}</div>
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
+                      {PERIODS.map((period) => (
+                        <ActivityPeriodCell
+                          key={period}
+                          entries={getActivityEntriesForPeriod(day, period)}
+                          isEditMode={isEditMode}
+                          participantLimit={Math.max(1, selectedTour?.pax ?? 1)}
+                          onAdd={() => handleAddActivity(idx, ACTIVITY_COLUMNS[period])}
+                          onRemove={(entry) => handleActivityChange(idx, entry.index, null, entry.column)}
+                          onNoteChange={(entry, notes) => handleActivityNoteChange(idx, entry.index, notes, entry.column)}
+                          onParticipantChange={(entry, participants) => handleActivityParticipantsChange(idx, entry.index, participants, entry.column)}
+                        >
+                          {day.arrivalPeriod === period && day.arrivalInfo !== "-" && (
+                            <div className="rounded border border-green-200 bg-green-50 p-2">
+                              <div className="font-bold text-gray-900">Arrival</div>
+                              <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.arrivalInfo}</div>
+                            </div>
+                          )}
+                          {day.departurePeriod === period && day.departureInfo && (
+                            <div className="rounded border border-amber-200 bg-amber-50 p-2">
+                              <div className="font-bold text-gray-900">Departure</div>
+                              <div className="mb-1 font-semibold text-gray-700">{day.arrivalInfo}</div>
+                              <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.departureInfo}</div>
+                              {day.departureGearInfo && <div className="font-semibold text-gray-700">{day.departureGearInfo}</div>}
+                            </div>
+                          )}
+                          {day.arrivalInfo === "*Free activity" &&
+                            day.plannedActivities.length + day.arrivalActivities.length + day.hotelActivities.length === 0 &&
+                            period === "Afternoon" && (
+                            <div className="whitespace-normal font-semibold italic text-gray-600">*Free activity</div>
+                          )}
+                          {period === "Night" && day.hotelInfo && day.hotelInfo !== "-" && (
+                            <div className="rounded border border-purple-200 bg-purple-50 p-2">
+                              <div className="font-bold text-gray-900">Accommodation</div>
+                              <div className="font-semibold text-gray-700">{day.hotelInfo}</div>
+                            </div>
+                          )}
+                        </ActivityPeriodCell>
+                      ))}
+                      <td style={{ display: "none" }} className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
                         {(day.arrivalActivities?.length ?? 0) === 0 && (
                           <div className="whitespace-normal text-justify leading-relaxed mb-2">
                             {day.arrivalInfo}
@@ -1761,7 +1944,7 @@ export default function Arrival() {
                           </button>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
+                      <td style={{ display: "none" }} className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
                         {(day.plannedActivities?.length ?? 0) === 0 ? (
                           <div className="whitespace-normal text-gray-500 italic">*Free activity</div>
                         ) : (
@@ -1828,7 +2011,7 @@ export default function Arrival() {
                           </button>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
+                      <td style={{ display: "none" }} className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
                         {idx === 0 && (
                           <div className="whitespace-normal text-justify leading-relaxed mb-2">{day.hotelInfo}</div>
                         )}
