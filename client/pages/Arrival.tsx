@@ -2352,7 +2352,7 @@ export default function Arrival() {
                             })() : (
                               <div>{day.hotelStay !== "-" ? day.hotelStay : <span className="text-gray-500">Not set</span>}</div>
                             )}
-                            <div className="mt-1 text-xs font-medium text-gray-500">Night of {day.date}</div>
+                            <div className="mt-1 text-xs font-medium text-gray-500">Night {idx + 1}</div>
                           </>
                         )}
                       </td>
