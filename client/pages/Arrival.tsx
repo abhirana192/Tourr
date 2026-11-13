@@ -1701,7 +1701,10 @@ export default function Arrival() {
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-700 border-r border-gray-400 align-top">
                         {(day.arrivalActivities?.length ?? 0) === 0 && (
-                          <div className="whitespace-normal text-justify leading-relaxed mb-2">{day.arrivalInfo}</div>
+                          <div className="whitespace-normal text-justify leading-relaxed mb-2">
+                            {day.arrivalInfo}
+                            {idx === 0 && <div className="mt-1 font-semibold text-gray-900">Arrival date</div>}
+                          </div>
                         )}
                         {(day.arrivalActivities?.length ?? 0) > 0 && (
                           <div className="space-y-2 mb-2">
