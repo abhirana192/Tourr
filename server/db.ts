@@ -28,6 +28,8 @@ const tourColumns = [
   "agent",
   "arrival",
   "departure",
+  "flight_groups",
+  "schedule_start_date",
   "accommodation",
   "hotel_stays",
   "gears",
@@ -162,6 +164,8 @@ function initializeSchema(database: SqlJsDatabase) {
       agent TEXT,
       arrival TEXT,
       departure TEXT,
+      flight_groups TEXT,
+      schedule_start_date TEXT,
       accommodation TEXT,
       hotel_stays TEXT,
       gears TEXT,
@@ -195,6 +199,8 @@ function initializeSchema(database: SqlJsDatabase) {
   const tourSchemaMigrations = [
     ["email", "TEXT"],
     ["hotel_stays", "TEXT"],
+    ["flight_groups", "TEXT"],
+    ["schedule_start_date", "TEXT"],
     ["activity_schedule", "TEXT"],
     ["leader", "TEXT"],
     ["leader_first_name", "TEXT"],
@@ -528,6 +534,57 @@ export async function saveSchedule(tourId: string, scheduleData: any) {
   await updateTour(tourId, { activity_schedule: JSON.stringify(scheduleData) });
   saveDatabase();
   return getScheduleByTourId(tourId);
+}
+
+export async function saveFlightGroups(tourId: string, groups: Array<Record<string, any>>) {
+  const tour = await getTourById(tourId);
+  if (!tour) return null;
+
+  const getDate = (value: unknown) => String(value || "").split("|")[0].trim();
+  const arrivalGroups = groups.filter((group) => getDate(group.arrival)).sort((a, b) => getDate(a.arrival).localeCompare(getDate(b.arrival)));
+  const departureGroups = groups.filter((group) => getDate(group.departure)).sort((a, b) => getDate(a.departure).localeCompare(getDate(b.departure)));
+  const currentAnchor = String(tour.schedule_start_date || getDate(tour.arrival));
+  const firstArrivalDate = arrivalGroups[0] ? getDate(arrivalGroups[0].arrival) : currentAnchor;
+  const scheduleStartDate = firstArrivalDate || currentAnchor;
+  const shiftDays = currentAnchor && scheduleStartDate
+    ? Math.round((Date.parse(`${currentAnchor}T00:00:00Z`) - Date.parse(`${scheduleStartDate}T00:00:00Z`)) / 86400000)
+    : 0;
+
+  let scheduleData: Record<string, unknown> | null = null;
+  if (shiftDays !== 0) {
+    try {
+      const savedSchedule = tour.activity_schedule
+        ? JSON.parse(tour.activity_schedule)
+        : (await getScheduleByTourId(tourId))?.schedule_data;
+      if (savedSchedule && typeof savedSchedule === "object" && !Array.isArray(savedSchedule)) {
+        scheduleData = Object.fromEntries(Object.entries(savedSchedule)
+          .map(([key, value]) => [Number(key) + shiftDays, value] as const)
+          .filter(([dayIndex]) => dayIndex >= 0)
+          .map(([dayIndex, value]) => [String(dayIndex), value]));
+      }
+    } catch {
+      scheduleData = null;
+    }
+  }
+
+  const firstGroup = groups[0];
+  const leaderParts = String(firstGroup?.leader || "").trim().split(/\s+/);
+  const updated = await updateTour(tourId, {
+    flight_groups: JSON.stringify(groups),
+    schedule_start_date: scheduleStartDate,
+    start_date: firstArrivalDate || tour.start_date,
+    arrival: arrivalGroups[0]?.arrival || "",
+    departure: departureGroups[departureGroups.length - 1]?.departure || "",
+    ...(firstGroup ? {
+      leader: firstGroup.leader,
+      leader_first_name: leaderParts[0] || "",
+      leader_last_name: leaderParts.slice(1).join(" "),
+    } : {}),
+    ...(scheduleData ? { activity_schedule: JSON.stringify(scheduleData) } : {}),
+  });
+
+  if (scheduleData) await saveSchedule(tourId, scheduleData);
+  return updated;
 }
 
 export async function getAssignments() {

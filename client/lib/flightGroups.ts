@@ -1,0 +1,94 @@
+export interface TourFlightGroup {
+  id: string;
+  leader: string;
+  pax: number;
+  arrival: string;
+  departure: string;
+  members: string;
+  arrival_notes: string;
+  departure_notes: string;
+}
+
+const normalizeMembers = (value: unknown) => {
+  if (typeof value !== "string") return "";
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.filter((name) => typeof name === "string").join(", ");
+  } catch {
+    return value;
+  }
+  return value;
+};
+
+export interface FlightGroupTour {
+  id: string;
+  name: string;
+  pax: number;
+  leader?: string;
+  arrival?: string;
+  departure?: string;
+  members?: string;
+  arrival_notes?: string;
+  departure_notes?: string;
+  flight_groups?: string | TourFlightGroup[];
+  schedule_start_date?: string;
+}
+
+export const getTourFlightGroups = (tour: FlightGroupTour): TourFlightGroup[] => {
+  let groups: unknown = tour.flight_groups;
+  if (typeof groups === "string") {
+    try {
+      groups = JSON.parse(groups);
+    } catch {
+      groups = [];
+    }
+  }
+
+  if (Array.isArray(groups) && groups.length > 0) {
+    return groups
+      .filter((group): group is Record<string, unknown> => Boolean(group) && typeof group === "object")
+      .map((group, index) => ({
+        id: typeof group.id === "string" && group.id ? group.id : `flight-group-${index + 1}`,
+        leader: typeof group.leader === "string" ? group.leader : "",
+        pax: Number.isFinite(Number(group.pax)) ? Number(group.pax) : 0,
+        arrival: typeof group.arrival === "string" ? group.arrival : "",
+        departure: typeof group.departure === "string" ? group.departure : "",
+        members: normalizeMembers(group.members),
+        arrival_notes: typeof group.arrival_notes === "string" ? group.arrival_notes : "",
+        departure_notes: typeof group.departure_notes === "string" ? group.departure_notes : "",
+      }));
+  }
+
+  return [{
+    id: "primary",
+    leader: tour.leader || tour.name,
+    pax: Number(tour.pax) || 0,
+    arrival: tour.arrival || "",
+    departure: tour.departure || "",
+    members: normalizeMembers(tour.members),
+    arrival_notes: tour.arrival_notes || "",
+    departure_notes: tour.departure_notes || "",
+  }];
+};
+
+export const getTourFirstArrivalDate = (tour: FlightGroupTour) =>
+  getTourFlightGroups(tour)
+    .map((group) => group.arrival.split("|")[0].trim())
+    .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+    .sort()[0] || tour.arrival?.split("|")[0].trim() || "";
+
+export const getTourScheduleStartDate = (tour: FlightGroupTour) =>
+  tour.schedule_start_date || getTourFirstArrivalDate(tour);
+
+export const getTourScheduleEndDate = (tour: FlightGroupTour) =>
+  getTourFlightGroups(tour)
+    .map((group) => group.departure.split("|")[0].trim())
+    .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+    .sort()
+    .slice(-1)[0] || tour.departure?.split("|")[0].trim() || "";
+
+export const getTourFlightDetails = (tour: FlightGroupTour, kind: "arrival" | "departure") =>
+  getTourFlightGroups(tour)
+    .map((group) => group[kind])
+    .filter(Boolean)
+    .join("; ");

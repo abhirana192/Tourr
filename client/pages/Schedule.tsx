@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { useToday } from "@/hooks/useToday";
 import { getStayProgress } from "@/lib/tourStay";
+import { getTourFlightDetails, getTourFlightGroups } from "@/lib/flightGroups";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,6 +33,8 @@ interface Tour {
   agent: string;
   arrival: string;
   departure: string;
+  flight_groups?: string;
+  schedule_start_date?: string;
   accommodation: string;
   hotel_stays?: string;
   gears: string;
@@ -91,12 +94,20 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => (
 })[character] || character);
 
 const getLeaderNameParts = (tour: Tour) => {
-  const nameParts = (tour.leader || tour.name || "").trim().split(/\s+/);
+  const leaders = getTourFlightGroups(tour).map((group) => {
+    const parts = group.leader.trim().split(/\s+/);
+    return { firstName: parts[0] || "", lastName: parts.slice(1).join(" ") };
+  });
   return {
-    firstName: tour.leader_first_name?.trim() || nameParts[0] || "",
-    lastName: tour.leader_last_name?.trim() || nameParts.slice(1).join(" "),
+    firstName: leaders.map((leader) => leader.firstName).filter(Boolean).join(" / ") || tour.leader_first_name || "",
+    lastName: leaders.map((leader) => leader.lastName).filter(Boolean).join(" / ") || tour.leader_last_name || "",
   };
 };
+
+const getTourMembers = (tour: Tour) => getTourFlightGroups(tour)
+  .flatMap((group) => group.members.split(","))
+  .map((member) => member.trim())
+  .filter(Boolean);
 
 type SavedInvoice = { tourId: string; invoiceNumber: string; customerName: string; customerEmail: string };
 
@@ -578,8 +589,8 @@ export default function Schedule() {
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.dnr}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today)}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.agent}</td>
-          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.arrival}</td>
-          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.departure}</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getTourFlightDetails(tour, "arrival"))}</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getTourFlightDetails(tour, "departure"))}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getHotelStaySummary(tour))}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.gears}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.snowshoe}</td>
@@ -1027,8 +1038,8 @@ export default function Schedule() {
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-10 whitespace-nowrap">{tour.dnr}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-10 whitespace-nowrap">{getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today)}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.agent}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.arrival}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.departure}</td>
+                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{getTourFlightDetails(tour, "arrival")}</td>
+                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{getTourFlightDetails(tour, "departure")}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{getHotelStaySummary(tour)}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.gears}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 text-center min-w-10 whitespace-nowrap">{tour.snowshoe}</td>

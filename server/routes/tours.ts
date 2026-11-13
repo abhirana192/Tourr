@@ -4,6 +4,7 @@ import {
   deleteTour as deleteTourInSqlite,
   getTourById as getTourByIdInSqlite,
   saveSchedule as saveScheduleInSqlite,
+  saveFlightGroups as saveFlightGroupsInSqlite,
   searchTours,
   updateTour as updateTourInSqlite,
 } from "../db";
@@ -301,6 +302,78 @@ function extractActivitiesFromSchedule(schedule: any): Set<string> {
 
   return presentActivities;
 }
+
+export const saveTourFlightGroups: RequestHandler = async (req, res) => {
+  try {
+    const currentUser = getSessionFromRequest(req);
+    const { id } = req.params;
+    const { groups, customRecipients } = req.body;
+
+    if (!Array.isArray(groups) || groups.length === 0) {
+      res.status(400).json({ error: "At least one flight group is required." });
+      return;
+    }
+
+    const tour = await getTourByIdInSqlite(id);
+    if (!tour) {
+      res.status(404).json({ error: "Tour not found" });
+      return;
+    }
+
+    const invalidGroup = groups.some((group: any) => {
+      const arrivalDate = String(group?.arrival || "").split("|")[0].trim();
+      const departureDate = String(group?.departure || "").split("|")[0].trim();
+      return !String(group?.leader || "").trim() || !Number.isInteger(Number(group?.pax)) || Number(group?.pax) <= 0 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(arrivalDate) || !/^\d{4}-\d{2}-\d{2}$/.test(departureDate) || arrivalDate > departureDate;
+    });
+    if (invalidGroup) {
+      res.status(400).json({ error: "Every flight group needs a leader, passenger count, arrival date, and departure date." });
+      return;
+    }
+
+    const passengerTotal = groups.reduce((total: number, group: any) => total + Number(group.pax), 0);
+    if (passengerTotal !== Number(tour.pax)) {
+      res.status(400).json({ error: "Flight group passenger counts must equal the tour total." });
+      return;
+    }
+
+    const ids = groups.map((group: any) => group?.id);
+    if (ids.some((id: unknown) => typeof id !== "string" || !id) || new Set(ids).size !== ids.length) {
+      res.status(400).json({ error: "Each flight group needs a unique ID." });
+      return;
+    }
+
+    const savedTour = await saveFlightGroupsInSqlite(id, groups);
+    if (!savedTour) {
+      res.status(404).json({ error: "Tour not found" });
+      return;
+    }
+
+    let emailResult = null;
+    if (currentUser) {
+      const notification: EmailNotification = {
+        action: "update",
+        type: "arrival",
+        changes: {
+          "Flight Groups": {
+            old: tour.flight_groups || "Single group",
+            new: groups.map((group: any) => `${group.leader || "Unassigned leader"} (${group.pax} pax)`).join(", "),
+          },
+        },
+        changedBy: { id: currentUser.userId, name: currentUser.name, email: currentUser.email },
+        recordId: tour.id,
+        recordName: `${tour.name} (Flight Groups)`,
+        timestamp: new Date().toISOString(),
+      };
+      emailResult = await sendNotificationEmail(notification, customRecipients);
+    }
+
+    res.json({ ...savedTour, emailSent: emailResult });
+  } catch (error) {
+    console.error("Error saving flight groups:", error);
+    res.status(500).json({ error: "Failed to save flight groups" });
+  }
+};
 
 export const saveTourSchedule: RequestHandler = async (req, res) => {
   try {

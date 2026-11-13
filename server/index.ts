@@ -8,7 +8,7 @@ import http from "http";
 import { initializeWebSocket } from "./websocket";
 import { getDatabase } from "./db";
 import { handleDemo } from "./routes/demo";
-import { getTours, createTour, updateTour, deleteTour, saveTourSchedule, getTourSchedule, translateText } from "./routes/tours";
+import { getTours, createTour, updateTour, deleteTour, saveTourSchedule, saveTourFlightGroups, getTourSchedule, translateText } from "./routes/tours";
 import { getAllStaff, createStaff, updateStaff, deleteStaff } from "./routes/staff";
 import { login, logout, getSession } from "./routes/auth";
 import { initializeDemo, initializePasswords } from "./routes/setup";
@@ -83,6 +83,7 @@ export function createServer() {
   app.patch("/api/tours/:id", updateTour);
   app.delete("/api/tours/:id", deleteTour);
   app.post("/api/tours/:id/schedule", saveTourSchedule);
+  app.put("/api/tours/:id/flight-groups", saveTourFlightGroups);
   app.post("/api/translate", translateText);
 
   // Staff API routes

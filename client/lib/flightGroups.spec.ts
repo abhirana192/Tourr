@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { getTourFirstArrivalDate, getTourFlightDetails, getTourFlightGroups, getTourScheduleEndDate, getTourScheduleStartDate } from "./flightGroups";
+
+describe("tour flight groups", () => {
+  const tour = {
+    id: "tour-1",
+    name: "Booking Contact",
+    pax: 5,
+    arrival: "2026-11-13 | 09:00 | FL100",
+    departure: "2026-11-17 | 10:00 | FL200",
+    schedule_start_date: "2026-11-13",
+    flight_groups: JSON.stringify([
+      { id: "group-1", leader: "Alex One", pax: 2, arrival: "2026-11-13 | 09:00 | FL100", departure: "2026-11-17 | 10:00 | FL200", members: '["Taylor One"]' },
+      { id: "group-2", leader: "Jordan Two", pax: 3, arrival: "2026-11-14 | 11:00 | FL300", departure: "2026-11-18 | 12:00 | FL400", members: "Casey Two, Riley Two" },
+    ]),
+  };
+
+  it("keeps leaders, passengers, and flight details on separate groups", () => {
+    const groups = getTourFlightGroups(tour);
+    expect(groups.map((group) => [group.leader, group.pax])).toEqual([["Alex One", 2], ["Jordan Two", 3]]);
+    expect(groups[0].members).toBe("Taylor One");
+    expect(groups[1].members).toBe("Casey Two, Riley Two");
+  });
+
+  it("uses the shared tour date range and lists each group's flights", () => {
+    expect(getTourFirstArrivalDate(tour)).toBe("2026-11-13");
+    expect(getTourScheduleStartDate(tour)).toBe("2026-11-13");
+    expect(getTourScheduleEndDate(tour)).toBe("2026-11-18");
+    expect(getTourFlightDetails(tour, "arrival")).toContain("FL100");
+    expect(getTourFlightDetails(tour, "arrival")).toContain("FL300");
+  });
+
+  it("converts a legacy tour into one flight group", () => {
+    const groups = getTourFlightGroups({ ...tour, flight_groups: undefined, members: '["Pat Legacy"]' });
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ id: "primary", leader: "Booking Contact", pax: 5, members: "Pat Legacy" });
+  });
+});

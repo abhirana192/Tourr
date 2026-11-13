@@ -3,6 +3,7 @@ import { useToday } from "@/hooks/useToday";
 import { AlertCircle, Loader2, Edit2, Save, X, Printer, FileSpreadsheet } from "lucide-react";
 import { ActivityVehicleAssignmentEditor, type ActivityVanAssignment } from "@/components/ActivityVehicleAssignmentEditor";
 import { getBookedNights, getLastContactDayIndex, getStayProgress } from "@/lib/tourStay";
+import { getTourFlightGroups, getTourScheduleStartDate, type TourFlightGroup } from "@/lib/flightGroups";
 
 interface Tour {
   id: string;
@@ -36,6 +37,8 @@ interface Tour {
   departure_notes?: string;
   activity_notes?: string;
   activity_schedule?: string;
+  flight_groups?: string;
+  schedule_start_date?: string;
 }
 
 interface Activity {
@@ -90,6 +93,11 @@ interface GuestActivityRow {
   gearCollectionReminder?: string;
   activitySchedule?: unknown;
   fallbackDuration?: string;
+  flightGroupId?: string;
+  flightGroups?: TourFlightGroup[];
+  scheduleAnchor?: string;
+  stayArrival?: string;
+  stayDeparture?: string;
 }
 
 
@@ -237,8 +245,29 @@ export default function Summary() {
   const [isSaving, setIsSaving] = useState(false);
   const [allTourGuests, setAllTourGuests] = useState<GuestActivityRow[]>([]);
   const [activityNotesByTour, setActivityNotesByTour] = useState<Map<string, Record<string, string>>>(new Map());
-  const getGuestStayProgress = (guest: GuestActivityRow) =>
-    getStayProgress(guest.arrival, guest.departure, guest.activitySchedule, guest.fallbackDuration, today);
+  const getGuestStayProgress = (guest: GuestActivityRow) => {
+    if (!guest.flightGroupId) {
+      return getStayProgress(guest.stayArrival || guest.arrival, guest.stayDeparture || guest.departure, guest.activitySchedule, guest.fallbackDuration, today);
+    }
+
+    const anchor = guest.scheduleAnchor || guest.stayArrival || guest.arrival;
+    const anchorTime = Date.parse(`${anchor}T00:00:00Z`);
+    const groupTime = Date.parse(`${guest.arrival}T00:00:00Z`);
+    const dayOffset = Math.round((groupTime - anchorTime) / 86400000);
+    let schedule = guest.activitySchedule;
+    if (typeof schedule === "string") {
+      try {
+        schedule = JSON.parse(schedule);
+      } catch {
+        schedule = {};
+      }
+    }
+    const groupSchedule = schedule && typeof schedule === "object" && !Array.isArray(schedule)
+      ? Object.fromEntries(Object.entries(schedule).map(([dayIndex, day]) => [String(Number(dayIndex) - dayOffset), day]))
+      : {};
+
+    return getStayProgress(guest.arrival, guest.departure, groupSchedule, guest.fallbackDuration, today);
+  };
   const [editingNotes, setEditingNotes] = useState<Map<string, { arrival_notes: string; departure_notes: string }>>(new Map());
   const [editingActivityNotes, setEditingActivityNotes] = useState<Map<string, string>>(new Map());
 
@@ -301,38 +330,36 @@ export default function Summary() {
     });
   };
 
-  const saveGuestNotes = async (tourId: string, arrival_notes: string, departure_notes: string) => {
+  const saveGuestNotes = async (guest: GuestActivityRow, arrival_notes: string, departure_notes: string) => {
+    if (!guest.flightGroupId || !guest.flightGroups) return;
     try {
       setIsSaving(true);
-      const response = await fetch(`/api/tours/${tourId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          arrival_notes,
-          departure_notes,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to save notes");
-      }
-
-      // Update the allTourGuests with new notes
-      setAllTourGuests((prev) =>
-        prev.map((guest) =>
-          guest.tourId === tourId
-            ? { ...guest, arrival_notes, departure_notes }
-            : guest
-        )
+      const groups = guest.flightGroups.map((group) => group.id === guest.flightGroupId
+        ? { ...group, arrival_notes, departure_notes }
+        : group,
       );
+      const response = await fetch(`/api/tours/${guest.tourId}/flight-groups`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groups }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Failed to save notes");
 
-      // Clear editing state for this guest
-      const newEditingNotes = new Map(editingNotes);
-      newEditingNotes.delete(tourId);
-      setEditingNotes(newEditingNotes);
+      setAllTourGuests((previous) => previous.map((row) => row.tourId === guest.tourId
+        ? {
+            ...row,
+            flightGroups: groups,
+            ...(row.flightGroupId === guest.flightGroupId ? { arrival_notes, departure_notes } : {}),
+          }
+        : row,
+      ));
+      const nextEditingNotes = new Map(editingNotes);
+      nextEditingNotes.delete(`${guest.tourId}-${guest.flightGroupId}`);
+      setEditingNotes(nextEditingNotes);
     } catch (err) {
       console.error("Error saving notes:", err);
-      alert("Failed to save notes");
+      alert(err instanceof Error ? err.message : "Failed to save notes");
     } finally {
       setIsSaving(false);
     }
@@ -498,13 +525,15 @@ export default function Summary() {
         setActivityNotesByTour(activityNotesMap);
 
         for (const tour of tours) {
-          const arrivalData = extractDateAndTime(tour.arrival);
-          const departureData = extractDateAndTime(tour.departure);
-
-          // Add to all guests list for arrivals/departures
+          const tourArrivalData = extractDateAndTime(tour.arrival);
+          const tourDepartureData = extractDateAndTime(tour.departure);
+          const flightGroups = getTourFlightGroups(tour);
+          const activityGuestName = flightGroups.map((group) => group.leader).filter(Boolean).join(" / ") || tour.name;
+          const stayArrival = tourArrivalData.date;
+          const stayDeparture = tourDepartureData.date;
           const guestBaseRow: GuestActivityRow = {
             tourId: tour.id,
-            guestName: tour.name,
+            guestName: activityGuestName,
             language: tour.language,
             pax: tour.pax,
             tourName: tour.name,
@@ -513,16 +542,20 @@ export default function Summary() {
             tourDuration: getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today),
             activitySchedule: tour.activity_schedule,
             fallbackDuration: tour.td,
-            arrival: arrivalData.date,
-            arrivalTime: arrivalData.time,
-            arrivalFlight: arrivalData.flight,
-            departure: departureData.date,
-            departureTime: departureData.time,
-            departureFlight: departureData.flight,
+            stayArrival,
+            stayDeparture,
+            scheduleAnchor: getTourScheduleStartDate(tour),
+            arrival: tourArrivalData.date,
+            arrivalTime: tourArrivalData.time,
+            arrivalFlight: tourArrivalData.flight,
+            departure: tourDepartureData.date,
+            departureTime: tourDepartureData.time,
+            departureFlight: tourDepartureData.flight,
             accommodation: tour.accommodation,
             departureAccommodation: tour.accommodation,
             arrival_notes: tour.arrival_notes || "",
             departure_notes: tour.departure_notes || "",
+            flightGroups,
           };
           const hotelStays = getHotelStays(tour.hotel_stays);
           const hotelByDate = new Map(hotelStays.map((stay) => [stay.date, stay.hotel.trim()]));
@@ -530,9 +563,28 @@ export default function Summary() {
             if (hotelByDate.size === 0) return tour.accommodation || "Not specified";
             return hotelByDate.get(date)?.trim() || "Not specified";
           };
-          guestBaseRow.accommodation = getHotelForDate(arrivalData.date);
-          guestBaseRow.departureAccommodation = getHotelForDate(getDateOffset(departureData.date, -1));
-          allTourGuests.push(guestBaseRow);
+          guestBaseRow.accommodation = getHotelForDate(tourArrivalData.date);
+          guestBaseRow.departureAccommodation = getHotelForDate(getDateOffset(tourDepartureData.date, -1));
+          for (const group of flightGroups) {
+            const arrivalData = extractDateAndTime(group.arrival);
+            const departureData = extractDateAndTime(group.departure);
+            allTourGuests.push({
+              ...guestBaseRow,
+              guestName: group.leader || tour.name,
+              pax: group.pax,
+              flightGroupId: group.id,
+              arrival: arrivalData.date,
+              arrivalTime: arrivalData.time,
+              arrivalFlight: arrivalData.flight,
+              departure: departureData.date,
+              departureTime: departureData.time,
+              departureFlight: departureData.flight,
+              arrival_notes: group.arrival_notes,
+              departure_notes: group.departure_notes,
+              accommodation: getHotelForDate(arrivalData.date),
+              departureAccommodation: getHotelForDate(getDateOffset(departureData.date, -1)),
+            });
+          }
 
           try {
             const scheduleResponse = await fetch(`/api/tours/${tour.id}/schedule`);
@@ -560,7 +612,7 @@ export default function Summary() {
                       }
 
                       // Calculate the actual activity date
-                      const activityDateStr = getDateOffset(arrivalData.date, dayIndex);
+                      const activityDateStr = getDateOffset(getTourScheduleStartDate(tour), dayIndex);
 
                       const tourActivityNotes = activityNotesMap.get(tour.id) || {};
                       const activityNote = tourActivityNotes[timingData.name] || "";
@@ -651,17 +703,20 @@ export default function Summary() {
 
 
   // Filter guests based on date range
-  const uniqueGuestsByTour = Array.from(new Map(allTourGuests.map((g) => [g.tourName + g.invoiceNumber, g])).values());
+  const uniqueGuestsByTour = Array.from(new Map(allTourGuests.map((guest) => [
+    guest.flightGroupId ? `${guest.tourId}-${guest.flightGroupId}` : `${guest.tourName}-${guest.invoiceNumber}`,
+    guest,
+  ])).values());
 
   const arrivals = uniqueGuestsByTour.filter((guest) => {
     if (!guest.arrival) return false;
     return guest.arrival >= filterFromDate && guest.arrival <= filterToDate;
-  }).sort((a, b) => getTimeInMinutes(a.arrivalTime) - getTimeInMinutes(b.arrivalTime));
+  }).sort((a, b) => a.arrival.localeCompare(b.arrival) || getTimeInMinutes(a.arrivalTime) - getTimeInMinutes(b.arrivalTime));
 
   const departures = uniqueGuestsByTour.filter((guest) => {
     if (!guest.departure) return false;
     return guest.departure >= filterFromDate && guest.departure <= filterToDate;
-  }).sort((a, b) => getTimeInMinutes(a.departureTime) - getTimeInMinutes(b.departureTime));
+  }).sort((a, b) => a.departure.localeCompare(b.departure) || getTimeInMinutes(a.departureTime) - getTimeInMinutes(b.departureTime));
 
   console.log("Date filter:", { filterFromDate, filterToDate });
   console.log("Arrivals:", arrivals.length);
@@ -1232,7 +1287,7 @@ export default function Summary() {
                   </tr>
                 ) : (
                   arrivals.map((guest, idx) => {
-                    const isEditing = editingNotes.get(guest.tourId);
+                    const isEditing = editingNotes.get(`${guest.tourId}-${guest.flightGroupId || "primary"}`);
                     return (
                       <tr key={idx} className={`border-b border-gray-200 hover:bg-green-50 ${idx % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
                         <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}</td>
@@ -1251,14 +1306,14 @@ export default function Summary() {
                                 value={isEditing.arrival_notes}
                                 onChange={(e) => {
                                   const updated = new Map(editingNotes);
-                                  updated.set(guest.tourId, { ...isEditing, arrival_notes: e.target.value });
+                                  updated.set(`${guest.tourId}-${guest.flightGroupId || "primary"}`, { ...isEditing, arrival_notes: e.target.value });
                                   setEditingNotes(updated);
                                 }}
                                 placeholder="Add note..."
                                 className="flex-1 px-2 py-1 text-xs border border-gray-300 rounded focus:ring-2 focus:ring-green-500 focus:border-transparent"
                               />
                               <button
-                                onClick={() => saveGuestNotes(guest.tourId, isEditing.arrival_notes, isEditing.departure_notes)}
+                                onClick={() => saveGuestNotes(guest, isEditing.arrival_notes, isEditing.departure_notes)}
                                 disabled={isSaving}
                                 className="px-2 py-1 bg-green-600 text-white text-xs rounded hover:bg-green-700 disabled:bg-gray-400"
                               >
@@ -1267,7 +1322,7 @@ export default function Summary() {
                               <button
                                 onClick={() => {
                                   const updated = new Map(editingNotes);
-                                  updated.delete(guest.tourId);
+                                  updated.delete(`${guest.tourId}-${guest.flightGroupId || "primary"}`);
                                   setEditingNotes(updated);
                                 }}
                                 className="px-2 py-1 bg-gray-400 text-white text-xs rounded hover:bg-gray-500"
@@ -1279,7 +1334,7 @@ export default function Summary() {
                             <button
                               onClick={() => {
                                 const updated = new Map(editingNotes);
-                                updated.set(guest.tourId, {
+                                updated.set(`${guest.tourId}-${guest.flightGroupId || "primary"}`, {
                                   arrival_notes: guest.arrival_notes || "",
                                   departure_notes: guest.departure_notes || "",
                                 });
@@ -1381,7 +1436,7 @@ export default function Summary() {
                   </tr>
                 ) : (
                   departures.map((guest, idx) => {
-                    const isEditing = editingNotes.get(guest.tourId);
+                    const isEditing = editingNotes.get(`${guest.tourId}-${guest.flightGroupId || "primary"}`);
                     return (
                       <tr key={idx} className={`border-b border-gray-200 hover:bg-red-50 ${idx % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
                         <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-200 font-medium">{guest.guestName}</td>
@@ -1400,14 +1455,14 @@ export default function Summary() {
                                 value={isEditing.departure_notes}
                                 onChange={(e) => {
                                   const updated = new Map(editingNotes);
-                                  updated.set(guest.tourId, { ...isEditing, departure_notes: e.target.value });
+                                  updated.set(`${guest.tourId}-${guest.flightGroupId || "primary"}`, { ...isEditing, departure_notes: e.target.value });
                                   setEditingNotes(updated);
                                 }}
                                 placeholder="Add note..."
                                 className="flex-1 px-2 py-1 text-xs border border-gray-300 rounded focus:ring-2 focus:ring-red-500 focus:border-transparent"
                               />
                               <button
-                                onClick={() => saveGuestNotes(guest.tourId, isEditing.arrival_notes, isEditing.departure_notes)}
+                                onClick={() => saveGuestNotes(guest, isEditing.arrival_notes, isEditing.departure_notes)}
                                 disabled={isSaving}
                                 className="px-2 py-1 bg-red-600 text-white text-xs rounded hover:bg-red-700 disabled:bg-gray-400"
                               >
@@ -1416,7 +1471,7 @@ export default function Summary() {
                               <button
                                 onClick={() => {
                                   const updated = new Map(editingNotes);
-                                  updated.delete(guest.tourId);
+                                  updated.delete(`${guest.tourId}-${guest.flightGroupId || "primary"}`);
                                   setEditingNotes(updated);
                                 }}
                                 className="px-2 py-1 bg-gray-400 text-white text-xs rounded hover:bg-gray-500"
@@ -1428,7 +1483,7 @@ export default function Summary() {
                             <button
                               onClick={() => {
                                 const updated = new Map(editingNotes);
-                                updated.set(guest.tourId, {
+                                updated.set(`${guest.tourId}-${guest.flightGroupId || "primary"}`, {
                                   arrival_notes: guest.arrival_notes || "",
                                   departure_notes: guest.departure_notes || "",
                                 });

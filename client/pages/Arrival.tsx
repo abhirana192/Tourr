@@ -8,6 +8,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { ActivityPickerModal } from "./ActivityPickerModal";
 import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
 import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLanguageDialog";
+import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
+import {
+  getTourFlightGroups,
+  getTourFirstArrivalDate,
+  getTourScheduleEndDate,
+  getTourScheduleStartDate,
+  type TourFlightGroup,
+} from "@/lib/flightGroups";
 
 interface Tour {
   id: string;
@@ -22,6 +30,11 @@ interface Tour {
   agent: string;
   arrival: string;
   departure: string;
+  flight_groups?: string;
+  schedule_start_date?: string;
+  flightGroupId?: string;
+  flightGroup?: TourFlightGroup;
+  totalPax?: number;
   accommodation: string;
   hotel_stays?: string;
   gears: string;
@@ -51,9 +64,7 @@ interface Activity {
 
 type DayPeriod = "Morning" | "Afternoon" | "Night";
 type ActivityColumn = "planned" | "arrival" | "hotel";
-type FlightKind = "arrival" | "departure";
 type FlightDetails = { date: string; time: string; flight: string };
-type FlightDetailsDraft = Record<FlightKind, FlightDetails>;
 
 interface ActivityEntry {
   activity: Activity;
@@ -64,8 +75,9 @@ interface ActivityEntry {
 interface DayItinerary {
   day: string;
   date: string;
+  scheduleDayIndex: number;
   hotelStay: string;
-  arrivalInfo: string;
+  arrivalInfo?: string;
   arrivalDetails: FlightDetails;
   departureDetails?: FlightDetails;
   departureInfo?: string;
@@ -259,33 +271,6 @@ interface ActivitySchedule {
   };
 }
 
-function FlightDetailsEditor({
-  title,
-  details,
-  onChange,
-}: {
-  title: string;
-  details: FlightDetails;
-  onChange: (field: keyof FlightDetails, value: string) => void;
-}) {
-  return (
-    <div className="arrival-flight-editor mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-      <label className="text-xs font-semibold text-gray-700">
-        {title} date
-        <input type="date" value={details.date} onChange={(event) => onChange("date", event.target.value)} className="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm" />
-      </label>
-      <label className="text-xs font-semibold text-gray-700">
-        Time
-        <input type="time" value={details.time} onChange={(event) => onChange("time", event.target.value)} className="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm" />
-      </label>
-      <label className="text-xs font-semibold text-gray-700">
-        Flight number
-        <input type="text" value={details.flight} onChange={(event) => onChange("flight", event.target.value)} placeholder="Flight #" className="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm" />
-      </label>
-    </div>
-  );
-}
-
 const ACTIVITY_TIMINGS: { [key: string]: Activity } = {
   city_tour: {
     name: "City Tour",
@@ -402,7 +387,6 @@ export default function Arrival() {
   const [error, setError] = useState("");
   const [schedules, setSchedules] = useState<{ [tourId: string]: ActivitySchedule }>({});
   const [hotelStays, setHotelStays] = useState<Array<{ date: string; hotel: string }>>([]);
-  const [flightDetailsDraft, setFlightDetailsDraft] = useState<FlightDetailsDraft | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [selectedDayForActivity, setSelectedDayForActivity] = useState<number | null>(null);
@@ -413,14 +397,26 @@ export default function Arrival() {
   const [showEmailDialog, setShowEmailDialog] = useState(false);
   const [pendingScheduleData, setPendingScheduleData] = useState<any>(null);
   const [showPrintLanguageDialog, setShowPrintLanguageDialog] = useState(false);
-  const [isEditingGroupInfo, setIsEditingGroupInfo] = useState(false);
-  const [editingLeader, setEditingLeader] = useState("");
-  const [editingMembers, setEditingMembers] = useState("");
+  const [flightGroupsDialogOpen, setFlightGroupsDialogOpen] = useState(false);
+  const [flightGroupsDraft, setFlightGroupsDraft] = useState<TourFlightGroup[]>([]);
+  const [savingFlightGroups, setSavingFlightGroups] = useState(false);
 
   const getActivityParticipantCount = (activity: Activity) => {
-    const maxParticipants = Math.max(1, selectedTour?.pax ?? 1);
+    const maxParticipants = Math.max(1, selectedTour?.totalPax ?? selectedTour?.pax ?? 1);
     return Math.min(Math.max(1, activity.participants ?? maxParticipants), maxParticipants);
   };
+
+  const getFlightGroupView = (tour: Tour, group: TourFlightGroup): Tour => ({
+    ...tour,
+    flightGroupId: group.id,
+    flightGroup: group,
+    totalPax: Number(tour.pax) || 0,
+    pax: group.pax,
+    leader: group.leader,
+    members: group.members,
+    arrival: group.arrival,
+    departure: group.departure,
+  });
 
   // Subscribe to real-time changes
   useRealtimeSync({
@@ -435,9 +431,9 @@ export default function Arrival() {
           tour.id === updatedTour.id ? updatedTour : tour
         )
       );
-      // If the updated tour is currently selected, update it
       if (selectedTour?.id === updatedTour.id) {
-        setSelectedTour(updatedTour);
+        const group = getTourFlightGroups(updatedTour).find((item) => item.id === selectedTour.flightGroupId);
+        setSelectedTour(group ? getFlightGroupView(updatedTour, group) : updatedTour);
       }
       toast.success(`Tour updated: ${updatedTour.name || updatedTour.invoice}`);
     },
@@ -574,8 +570,8 @@ export default function Arrival() {
     if (!selectedTour) return;
 
     const initializeSchedule = async () => {
-      const arrival = extractDateAndTime(selectedTour.arrival);
-      const departure = extractDateAndTime(selectedTour.departure);
+      const arrival = extractDateAndTime(getTourScheduleStartDate(selectedTour));
+      const departure = extractDateAndTime(getTourScheduleEndDate(selectedTour));
 
       let daysDiff = 3;
 
@@ -670,18 +666,20 @@ export default function Arrival() {
     setSelectedTour(null);
   };
 
-  const filteredTours = tours.filter((tour) => {
-    const query = searchQuery.toLowerCase();
-    return (
-      tour.name.toLowerCase().includes(query) ||
-      tour.invoice.toLowerCase().includes(query) ||
-      tour.group_id.toLowerCase().includes(query)
-    );
-  });
+  const filteredTours = tours.flatMap((tour) =>
+    getTourFlightGroups(tour)
+      .map((group) => getFlightGroupView(tour, group))
+      .filter((groupTour) => {
+        const query = searchQuery.toLowerCase();
+        return [groupTour.name, groupTour.leader || "", groupTour.invoice, groupTour.group_id]
+          .some((value) => value.toLowerCase().includes(query));
+      }),
+  );
 
   const generateDayItinerary = (tour: Tour): DayItinerary[] => {
-    const arrival = isEditMode && flightDetailsDraft ? flightDetailsDraft.arrival : extractDateAndTime(tour.arrival);
-    const departure = isEditMode && flightDetailsDraft ? flightDetailsDraft.departure : extractDateAndTime(tour.departure);
+    const parentTour = tours.find((item) => item.id === tour.id) || tour;
+    const arrival = extractDateAndTime(tour.arrival);
+    const departure = extractDateAndTime(tour.departure);
     const itinerary: DayItinerary[] = [];
     const tourSchedule = schedules[tour.id] || {};
     const scheduleDayCount = Object.keys(tourSchedule).reduce((count, dayIndex) => {
@@ -690,9 +688,12 @@ export default function Arrival() {
         ? Math.max(count, parsedDayIndex + 1)
         : count;
     }, 0);
-
-    const arrivalDate = arrival.date ? new Date(`${arrival.date}T00:00:00Z`) : null;
-    const departureDate = departure.date ? new Date(`${departure.date}T00:00:00Z`) : null;
+    const scheduleAnchor = getTourScheduleStartDate(parentTour);
+    const itineraryStart = getTourFirstArrivalDate(parentTour);
+    const scheduleEnd = getTourScheduleEndDate(parentTour);
+    const scheduleAnchorDate = scheduleAnchor ? new Date(`${scheduleAnchor}T00:00:00Z`) : null;
+    const itineraryStartDate = itineraryStart ? new Date(`${itineraryStart}T00:00:00Z`) : null;
+    const scheduleEndDate = scheduleEnd ? new Date(`${scheduleEnd}T00:00:00Z`) : null;
     let hotelStays: Array<{ date: string; hotel: string }> = [];
     try {
       const parsedHotelStays = JSON.parse(tour.hotel_stays || "[]");
@@ -704,15 +705,15 @@ export default function Arrival() {
     }
     const hotelByDate = new Map(hotelStays.map((stay) => [stay.date, stay.hotel]));
     const hasValidDateRange =
-      arrivalDate &&
-      departureDate &&
-      Number.isFinite(arrivalDate.getTime()) &&
-      Number.isFinite(departureDate.getTime());
+      scheduleAnchorDate &&
+      itineraryStartDate &&
+      scheduleEndDate &&
+      Number.isFinite(scheduleAnchorDate.getTime()) &&
+      Number.isFinite(itineraryStartDate.getTime()) &&
+      Number.isFinite(scheduleEndDate.getTime()) &&
+      scheduleEndDate >= itineraryStartDate;
     const daysDiff = hasValidDateRange
-      ? Math.max(
-          1,
-          Math.ceil((departureDate.getTime() - arrivalDate.getTime()) / (1000 * 3600 * 24)) + 1,
-        )
+      ? Math.max(1, Math.floor((scheduleEndDate.getTime() - itineraryStartDate.getTime()) / 86400000) + 1)
       : Math.max(scheduleDayCount, 3);
 
     const dayLabels = Array.from({ length: daysDiff }, (_, index) => {
@@ -729,80 +730,49 @@ export default function Arrival() {
       return `${dayNumber}${suffix} Day`;
     });
 
-    // Generate itinerary for each day
     for (let i = 0; i < daysDiff; i++) {
-      const daySchedule = tourSchedule[i] || { plannedActivities: [], arrivalActivities: [], hotelActivities: [], note: "" };
-      const dayDate = arrivalDate ? new Date(arrivalDate) : null;
+      const dayDate = itineraryStartDate ? new Date(itineraryStartDate) : null;
       dayDate?.setUTCDate(dayDate.getUTCDate() + i);
       const date = dayDate?.toISOString().slice(0, 10) || "";
-      const hotelStay = i < daysDiff - 1
-        ? hotelByDate.has(date)
+      const scheduleDayIndex = scheduleAnchorDate && dayDate
+        ? Math.floor((dayDate.getTime() - scheduleAnchorDate.getTime()) / 86400000)
+        : i;
+      const daySchedule = tourSchedule[scheduleDayIndex] || { plannedActivities: [], arrivalActivities: [], hotelActivities: [], note: "" };
+      const isArrivalDay = Boolean(arrival.date && date === arrival.date);
+      const isDepartureDay = Boolean(departure.date && date === departure.date);
+      const hotelStay = isDepartureDay
+        ? "-"
+        : hotelByDate.has(date)
           ? hotelByDate.get(date) || "-"
-          : tour.accommodation || "-"
-        : "-";
+          : tour.accommodation || "-";
+      const dayDetails: DayItinerary = {
+        day: dayLabels[i],
+        date,
+        scheduleDayIndex,
+        hotelStay,
+        arrivalDetails: arrival,
+        periodNotes: daySchedule.periodNotes || {},
+        plannedActivities: daySchedule.plannedActivities || [],
+        arrivalActivities: daySchedule.arrivalActivities || [],
+        hotelActivities: daySchedule.hotelActivities || [],
+        hotelInfo: tour.accommodation || "-",
+        paymentInfo: i === 1 && tour.payment ? `*Optional (Self-pay) - ${tour.payment}` : "-",
+        note: daySchedule.note || "",
+      };
 
-      if (i === 0) {
-        // Arrival Day
-        itinerary.push({
-          day: dayLabels[i],
-          date,
-          hotelStay,
-          arrivalDetails: arrival,
-          arrivalInfo: arrival.date ? `${arrival.date} ${arrival.time}${arrival.flight ? ` ${arrival.flight}` : ""}`.trim() : "-",
-          arrivalPeriod: getPeriodFromTime(arrival.time) || "Morning",
-          periodNotes: daySchedule.periodNotes || {},
-          plannedActivities: daySchedule.plannedActivities || [],
-          arrivalActivities: daySchedule.arrivalActivities || [],
-          hotelActivities: daySchedule.hotelActivities || [],
-          hotelInfo: tour.accommodation ? `${tour.accommodation}` : "-",
-          paymentInfo: tour.pax ? `${tour.pax}` : "-",
-          note: daySchedule.note || "",
-        });
-      } else if (i === daysDiff - 1) {
-        // Departure Day
-        const plannedActivities = daySchedule.plannedActivities || [];
-        const arrivalActivities = daySchedule.arrivalActivities || [];
-        const hotelActivities = daySchedule.hotelActivities || [];
-
-        itinerary.push({
-          day: dayLabels[i],
-          date,
-          hotelStay,
-          arrivalDetails: arrival,
-          departureDetails: departure,
-          arrivalInfo: "Shuttle service is scheduled 2 hours before the departure flight. Please wait in the lobby of your accommodation.",
-          departureInfo: `${departure.date ? departure.date : "-"} ${departure.time ? departure.time : ""}${departure.flight ? ` ${departure.flight}` : ""}`.trim(),
-          periodNotes: daySchedule.periodNotes || {},
-          departureGearInfo: "(Cold-weather gear will be collected)",
-          departurePeriod: getPeriodFromTime(departure.time) || "Morning",
-          plannedActivities,
-          arrivalActivities,
-          hotelActivities,
-          hotelInfo: tour.accommodation ? `${tour.accommodation}` : "-",
-          paymentInfo: "-",
-          note: daySchedule.note || "",
-        });
-      } else {
-        // Middle days
-        const plannedActivities = daySchedule.plannedActivities || [];
-        const arrivalActivities = daySchedule.arrivalActivities || [];
-        const hotelActivities = daySchedule.hotelActivities || [];
-
-        itinerary.push({
-          day: dayLabels[i],
-          date,
-          hotelStay,
-          arrivalDetails: arrival,
-          arrivalInfo: "*Free activity",
-          periodNotes: daySchedule.periodNotes || {},
-          plannedActivities,
-          arrivalActivities,
-          hotelActivities,
-          hotelInfo: tour.accommodation ? `${tour.accommodation}` : "-",
-          paymentInfo: i === 1 && tour.payment ? `*Optional (Self-pay) - ${tour.payment}` : "-",
-          note: daySchedule.note || "",
-        });
+      if (isArrivalDay) {
+        dayDetails.arrivalInfo = `${arrival.date} ${arrival.time}${arrival.flight ? ` ${arrival.flight}` : ""}`.trim();
+        dayDetails.arrivalPeriod = getPeriodFromTime(arrival.time) || "Morning";
       }
+      if (isDepartureDay) {
+        dayDetails.departureDetails = departure;
+        dayDetails.arrivalInfo = "Shuttle service is scheduled 2 hours before the departure flight. Please wait in the lobby of your accommodation.";
+        dayDetails.departureInfo = `${departure.date || "-"} ${departure.time || ""}${departure.flight ? ` ${departure.flight}` : ""}`.trim();
+        dayDetails.departureGearInfo = "(Cold-weather gear will be collected)";
+        dayDetails.departurePeriod = getPeriodFromTime(departure.time) || "Morning";
+        dayDetails.paymentInfo = "-";
+      }
+      itinerary.push(dayDetails);
     }
 
     return itinerary;
@@ -866,7 +836,7 @@ export default function Arrival() {
   const handleActivityParticipantsChange = (dayIndex: number, activityIndex: number, participants: number, column: "planned" | "arrival" | "hotel" = "planned") => {
     if (!selectedTour) return;
 
-    const maxParticipants = Math.max(1, selectedTour.pax);
+    const maxParticipants = Math.max(1, selectedTour.totalPax ?? selectedTour.pax);
     const participantCount = Math.min(Math.max(1, Math.floor(participants) || 1), maxParticipants);
 
     setSchedules((prev) => {
@@ -903,7 +873,7 @@ export default function Arrival() {
     const newActivity: Activity = {
       name: activityData.name,
       timings: [customTiming],
-      participants: Math.min(Math.max(1, Math.floor(participants) || 1), Math.max(1, selectedTour.pax)),
+      participants: Math.min(Math.max(1, Math.floor(participants) || 1), Math.max(1, selectedTour.totalPax ?? selectedTour.pax)),
     };
 
     setSchedules((prev) => {
@@ -931,23 +901,6 @@ export default function Arrival() {
 
   const handleHotelStayChange = (date: string, hotel: string) => {
     setHotelStays((current) => current.map((stay) => stay.date === date ? { ...stay, hotel } : stay));
-  };
-
-  const handleFlightDetailsChange = (kind: FlightKind, field: keyof FlightDetails, value: string) => {
-    if (!selectedTour) return;
-    const current = flightDetailsDraft || {
-      arrival: extractDateAndTime(selectedTour.arrival),
-      departure: extractDateAndTime(selectedTour.departure),
-    };
-    const next = { ...current, [kind]: { ...current[kind], [field]: value } };
-    setFlightDetailsDraft(next);
-    if (field === "date") {
-      const hotelsByDate = new Map(hotelStays.map((stay) => [stay.date, stay.hotel]));
-      setHotelStays(getOvernightDates(next.arrival.date, next.departure.date).map((date) => ({
-        date,
-        hotel: hotelsByDate.get(date) || selectedTour.accommodation || "",
-      })));
-    }
   };
 
   const handlePeriodNoteChange = (dayIndex: number, period: DayPeriod, note: string) => {
@@ -985,10 +938,6 @@ export default function Arrival() {
     setPendingScheduleData({
       schedule: schedules[selectedTour.id],
       hotelStays,
-      flightDetails: flightDetailsDraft || {
-        arrival: extractDateAndTime(selectedTour.arrival),
-        departure: extractDateAndTime(selectedTour.departure),
-      },
     });
     setShowEmailDialog(true);
   };
@@ -1011,8 +960,6 @@ export default function Arrival() {
         body: JSON.stringify({
           schedule: pendingScheduleData.schedule,
           hotel_stays: pendingScheduleData.hotelStays,
-          arrival: serializeFlightDetails(pendingScheduleData.flightDetails.arrival),
-          departure: serializeFlightDetails(pendingScheduleData.flightDetails.departure),
           customRecipients: recipients,
         }),
       });
@@ -1023,8 +970,9 @@ export default function Arrival() {
 
       const result = await response.json();
       if (result.data) {
-        setSelectedTour(result.data);
         setTours((current) => current.map((tour) => tour.id === result.data.id ? result.data : tour));
+        const group = getTourFlightGroups(result.data).find((item) => item.id === selectedTour.flightGroupId);
+        setSelectedTour(group ? getFlightGroupView(result.data, group) : result.data);
       }
 
       if (result.emailSent) {
@@ -1037,7 +985,6 @@ export default function Arrival() {
       }
 
       setPendingScheduleData(null);
-      setFlightDetailsDraft(null);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to save schedule";
       toast.error(errorMessage);
@@ -1055,12 +1002,6 @@ export default function Arrival() {
       date: day.date,
       hotel: day.hotelStay === "-" ? "" : day.hotelStay,
     })));
-    if (selectedTour) {
-      setFlightDetailsDraft({
-        arrival: extractDateAndTime(selectedTour.arrival),
-        departure: extractDateAndTime(selectedTour.departure),
-      });
-    }
     setIsEditMode(true);
     setShowEditConfirmation(false);
     toast.success("Schedule is now editable");
@@ -1130,62 +1071,39 @@ export default function Arrival() {
     return translations;
   };
 
-  const handleEditGroupInfo = () => {
-    if (selectedTour) {
-      setEditingLeader(selectedTour.leader || "");
-      setEditingMembers(selectedTour.members || "");
-      setIsEditingGroupInfo(true);
-    }
+  const handleManageFlightGroups = () => {
+    if (!selectedTour) return;
+    const parentTour = tours.find((tour) => tour.id === selectedTour.id) || selectedTour;
+    setFlightGroupsDraft(getTourFlightGroups(parentTour));
+    setFlightGroupsDialogOpen(true);
   };
 
-  const handleSaveGroupInfo = async () => {
+  const handleSaveFlightGroups = async () => {
     if (!selectedTour) return;
-
-    setIsSaving(true);
+    setSavingFlightGroups(true);
     try {
       const sessionToken = localStorage.getItem("sessionToken");
-
       const headers: HeadersInit = { "Content-Type": "application/json" };
-      if (sessionToken) {
-        headers["Authorization"] = `Bearer ${sessionToken}`;
-      }
+      if (sessionToken) headers["Authorization"] = `Bearer ${sessionToken}`;
 
-      const [leaderFirstName = "", ...leaderLastNameParts] = editingLeader.trim().split(/\s+/);
-      const response = await fetch(`/api/tours/${selectedTour.id}`, {
-        method: "PATCH",
+      const response = await fetch(`/api/tours/${selectedTour.id}/flight-groups`, {
+        method: "PUT",
         headers,
-        body: JSON.stringify({
-          name: editingLeader,
-          leader: editingLeader,
-          leader_first_name: leaderFirstName,
-          leader_last_name: leaderLastNameParts.join(" "),
-          members: editingMembers,
-        }),
+        body: JSON.stringify({ groups: flightGroupsDraft }),
       });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Failed to save flight groups");
 
-      if (!response.ok) {
-        throw new Error("Failed to save group information");
-      }
-
-      const updatedTour = await response.json();
-
-      // Update the selected tour
-      setSelectedTour(updatedTour);
-
-      // Update the tours list
-      setTours((prev) =>
-        prev.map((tour) =>
-          tour.id === selectedTour.id ? updatedTour : tour
-        )
-      );
-
-      setIsEditingGroupInfo(false);
-      toast.success("Group information saved successfully!");
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Failed to save group information";
-      toast.error(errorMessage);
+      setTours((previous) => previous.map((tour) => tour.id === result.id ? result : tour));
+      const selectedGroup = getTourFlightGroups(result).find((group) => group.id === selectedTour.flightGroupId);
+      setSelectedTour(selectedGroup ? getFlightGroupView(result, selectedGroup) : getFlightGroupView(result, getTourFlightGroups(result)[0]));
+      setFlightGroupsDraft([]);
+      setFlightGroupsDialogOpen(false);
+      toast.success("Flight groups saved. Activities remain shared across the tour.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to save flight groups");
     } finally {
-      setIsSaving(false);
+      setSavingFlightGroups(false);
     }
   };
 
@@ -1356,7 +1274,7 @@ export default function Arrival() {
 
     console.log("[Print] Tour pax:", selectedTour.pax, "Leader:", selectedTour.leader, "Members:", selectedTour.members);
 
-    if (selectedTour.pax > 2 && (hasLeader || hasMembers)) {
+    if (hasLeader || hasMembers) {
       // Show leader in big font
       const leaderName = hasLeader ? selectedTour.leader : guestName;
 
@@ -1785,7 +1703,7 @@ export default function Arrival() {
     const leaderNameParts = (selectedTour.leader || selectedTour.name || "").trim().split(/\s+/);
     const guestInfo = [
       ["Guest Arrival Information"],
-      ["Guest Name", selectedTour.name],
+      ["Guest Name", selectedTour.leader || selectedTour.name],
       ["Leader First Name", selectedTour.leader_first_name || leaderNameParts[0] || ""],
       ["Leader Last Name", selectedTour.leader_last_name || leaderNameParts.slice(1).join(" ")],
       ["Invoice", selectedTour.invoice],
@@ -1795,7 +1713,7 @@ export default function Arrival() {
       ["Arrival", selectedTour.arrival],
       ["Departure", selectedTour.departure],
       ["Hotel Stays", dayItinerary.filter((day) => day.hotelStay !== "-").map((day) => `${day.date}: ${day.hotelStay}`).join("; ") || selectedTour.accommodation],
-      ["Members", selectedTour.members ? JSON.parse(selectedTour.members).join(", ") : ""],
+      ["Members", selectedTour.members || ""],
     ];
     const infoSheet = XLSX.utils.aoa_to_sheet(guestInfo);
     infoSheet["!cols"] = [{ wch: 24 }, { wch: 52 }];
@@ -1805,7 +1723,7 @@ export default function Arrival() {
         .map((activity) => [
           activity.name,
           activity.timings.filter(Boolean).join(", "),
-          `Participants: ${getActivityParticipantCount(activity)} / ${selectedTour.pax}`,
+          `Participants: ${getActivityParticipantCount(activity)} / ${selectedTour.totalPax ?? selectedTour.pax}`,
           activity.notes ? `Note: ${activity.notes}` : "",
         ].filter(Boolean).join(" — "))
         .join("\n");
@@ -1881,16 +1799,17 @@ export default function Arrival() {
                 <div className="divide-y divide-gray-200">
                   {filteredTours.map((tour) => (
                     <button
-                      key={tour.id}
+                      key={`${tour.id}-${tour.flightGroupId}`}
                       onClick={() => {
                         setSelectedTour(tour);
                         setSearchQuery("");
+                        setIsEditMode(false);
                       }}
                       className="w-full text-left px-3 py-2 hover:bg-blue-50 focus:bg-blue-50 transition-colors text-xs"
                     >
-                      <div className="font-semibold text-gray-900">{tour.name}</div>
+                      <div className="font-semibold text-gray-900">{tour.leader || tour.name}</div>
                       <div className="text-gray-600 mt-0.5">
-                        Invoice: {tour.invoice} | Group: {tour.group_id} | {tour.pax} pax | {tour.start_date}
+                        Invoice: {tour.invoice} | Group: {tour.group_id} | {tour.pax} pax | Arrival: {extractDateAndTime(tour.arrival).date || "Not set"}
                       </div>
                     </button>
                   ))}
@@ -1931,15 +1850,20 @@ export default function Arrival() {
             <div className="p-4 border-b border-gray-200 bg-gray-50">
               <div className="flex justify-between items-start">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">{selectedTour.name}</h2>
+                  <h2 className="text-lg font-semibold text-gray-900">{selectedTour.leader || selectedTour.name}</h2>
+                  <p className="text-sm text-gray-600">Shared tour itinerary · {selectedTour.flightGroup?.id === "primary" ? "Flight Group 1" : `Flight Group ${getTourFlightGroups(tours.find((tour) => tour.id === selectedTour.id) || selectedTour).findIndex((group) => group.id === selectedTour.flightGroupId) + 1}`}</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3 text-sm font-semibold">
                     <div>
                       <span className="font-bold text-gray-700">Invoice:</span>
                       <p className="font-semibold text-gray-900">{selectedTour.invoice}</p>
                     </div>
                     <div>
-                      <span className="font-bold text-gray-700">Pax:</span>
+                      <span className="font-bold text-gray-700">Group Pax:</span>
                       <p className="font-semibold text-gray-900">{selectedTour.pax}</p>
+                    </div>
+                    <div>
+                      <span className="font-bold text-gray-700">Tour Pax:</span>
+                      <p className="font-semibold text-gray-900">{selectedTour.totalPax ?? selectedTour.pax}</p>
                     </div>
                     <div>
                       <span className="font-bold text-gray-700">Language:</span>
@@ -1951,61 +1875,13 @@ export default function Arrival() {
                     </div>
                   </div>
 
-                  {/* Leader and Members Info */}
-                  {selectedTour.pax > 2 && (
-                    <div className="mt-4 pt-4 border-t border-gray-200">
-                      {!isEditingGroupInfo ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                          <div>
-                            <span className="text-gray-600">Leader:</span>
-                            <p className="font-semibold text-gray-900">{selectedTour.leader || "Not set"}</p>
-                          </div>
-                          <div>
-                            <span className="text-gray-600">Members:</span>
-                            <p className="font-semibold text-gray-900">{selectedTour.members || "Not set"}</p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                          <div>
-                            <label className="block text-gray-600 mb-1">Leader:</label>
-                            <Input
-                              type="text"
-                              placeholder="Enter leader name"
-                              value={editingLeader}
-                              onChange={(e) => setEditingLeader(e.target.value)}
-                              className="w-full px-2 py-1 border border-gray-300 rounded text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-gray-600 mb-1">Members (comma-separated):</label>
-                            <Input
-                              type="text"
-                              placeholder="e.g., John Doe, Jane Smith"
-                              value={editingMembers}
-                              onChange={(e) => setEditingMembers(e.target.value)}
-                              className="w-full px-2 py-1 border border-gray-300 rounded text-xs"
-                            />
-                          </div>
-                        </div>
-                      )}
-                      <Button
-                        onClick={isEditingGroupInfo ? handleSaveGroupInfo : handleEditGroupInfo}
-                        disabled={isSaving}
-                        className="mt-3 bg-purple-600 hover:bg-purple-700 text-white text-xs py-1.5 px-3 rounded-lg disabled:opacity-60 disabled:cursor-not-allowed"
-                      >
-                        {isSaving ? "Saving..." : isEditingGroupInfo ? "Save Group Info" : "Edit Group Info"}
-                      </Button>
-                      {isEditingGroupInfo && (
-                        <Button
-                          onClick={() => setIsEditingGroupInfo(false)}
-                          className="mt-3 ml-2 bg-gray-500 hover:bg-gray-600 text-white text-xs py-1.5 px-3 rounded-lg"
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4 text-sm">
+                    <div><span className="text-gray-600">Leader:</span> <span className="font-semibold text-gray-900">{selectedTour.leader || "Not set"}</span></div>
+                    <div><span className="text-gray-600">Members:</span> <span className="font-semibold text-gray-900">{selectedTour.members || "Not set"}</span></div>
+                    <Button onClick={handleManageFlightGroups} className="bg-purple-600 hover:bg-purple-700 text-white text-xs">
+                      Manage Flight Groups
+                    </Button>
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   {!isEditMode ? (
@@ -2066,53 +1942,37 @@ export default function Arrival() {
                   {dayItinerary.map((day, idx) => (
                     <tr key={`${day.day}-${idx}`} className={`border-b border-gray-400 ${idx % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
                       <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-400 font-bold align-top">
-                        <div className="whitespace-normal">{idx === 0 ? "Arrival Day" : day.day}</div>
+                        <div className="whitespace-normal">{day.arrivalPeriod ? "Arrival Day" : day.day}</div>
                       </td>
                       {PERIODS.map((period) => (
                         <ActivityPeriodCell
                           key={period}
                           entries={getActivityEntriesForPeriod(day, period)}
                           isEditMode={isEditMode}
-                          participantLimit={Math.max(1, selectedTour?.pax ?? 1)}
+                          participantLimit={Math.max(1, selectedTour?.totalPax ?? selectedTour?.pax ?? 1)}
                           period={period}
                           periodNote={day.periodNotes[period] || ""}
                           hasArrivalOrDeparture={
                             (day.arrivalPeriod === period && (day.arrivalInfo !== "-" || isEditMode)) ||
                             (day.departurePeriod === period && Boolean(day.departureInfo))
                           }
-                          onPeriodNoteChange={(note) => handlePeriodNoteChange(idx, period, note)}
-                          onAdd={() => handleAddActivity(idx, ACTIVITY_COLUMNS[period])}
-                          onRemove={(entry) => handleActivityChange(idx, entry.index, null, entry.column)}
-                          onNoteChange={(entry, notes) => handleActivityNoteChange(idx, entry.index, notes, entry.column)}
-                          onParticipantChange={(entry, participants) => handleActivityParticipantsChange(idx, entry.index, participants, entry.column)}
+                          onPeriodNoteChange={(note) => handlePeriodNoteChange(day.scheduleDayIndex, period, note)}
+                          onAdd={() => handleAddActivity(day.scheduleDayIndex, ACTIVITY_COLUMNS[period])}
+                          onRemove={(entry) => handleActivityChange(day.scheduleDayIndex, entry.index, null, entry.column)}
+                          onNoteChange={(entry, notes) => handleActivityNoteChange(day.scheduleDayIndex, entry.index, notes, entry.column)}
+                          onParticipantChange={(entry, participants) => handleActivityParticipantsChange(day.scheduleDayIndex, entry.index, participants, entry.column)}
                         >
                           {day.arrivalPeriod === period && (day.arrivalInfo !== "-" || isEditMode) && (
                             <div className="rounded border border-green-200 bg-green-50 p-2">
                               <div className="font-bold text-gray-900">Arrival</div>
-                              {isEditMode ? (
-                                <FlightDetailsEditor
-                                  title="Arrival"
-                                  details={day.arrivalDetails}
-                                  onChange={(field, value) => handleFlightDetailsChange("arrival", field, value)}
-                                />
-                              ) : (
-                                <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.arrivalInfo}</div>
-                              )}
+                              <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.arrivalInfo}</div>
                             </div>
                           )}
                           {day.departurePeriod === period && day.departureInfo && (
                             <div className="rounded border border-amber-200 bg-amber-50 p-2">
                               <div className="font-bold text-gray-900">Departure</div>
                               <div className="mb-1 font-semibold text-gray-700">{day.arrivalInfo}</div>
-                              {isEditMode && day.departureDetails ? (
-                                <FlightDetailsEditor
-                                  title="Departure"
-                                  details={day.departureDetails}
-                                  onChange={(field, value) => handleFlightDetailsChange("departure", field, value)}
-                                />
-                              ) : (
-                                <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.departureInfo}</div>
-                              )}
+                              <div className="whitespace-pre-wrap font-semibold text-gray-700">{day.departureInfo}</div>
                               {day.departureGearInfo && <div className="font-semibold text-gray-700">{day.departureGearInfo}</div>}
                             </div>
                           )}
@@ -2133,25 +1993,25 @@ export default function Arrival() {
                                   <div className="text-sm font-semibold text-gray-700">{activity.timings[0]}</div>
                                   {isEditMode ? (
                                     <label className="mt-2 block text-xs text-gray-600">
-                                      Participants (max {selectedTour?.pax ?? 1})
+                                      Participants (max {selectedTour?.totalPax ?? selectedTour?.pax ?? 1})
                                       <input
                                         type="number"
                                         min={1}
-                                        max={Math.max(1, selectedTour?.pax ?? 1)}
+                                        max={Math.max(1, selectedTour?.totalPax ?? selectedTour?.pax ?? 1)}
                                         value={getActivityParticipantCount(activity)}
-                                        onChange={(e) => handleActivityParticipantsChange(idx, actIdx, Number(e.target.value), "arrival")}
+                                        onChange={(e) => handleActivityParticipantsChange(day.scheduleDayIndex, actIdx, Number(e.target.value), "arrival")}
                                         className="mt-1 w-20 rounded border border-gray-300 bg-white px-2 py-1 text-sm"
                                       />
                                     </label>
                                   ) : (
-                                    <div className="mt-1 text-sm font-semibold text-gray-700">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
+                                    <div className="mt-1 text-sm font-semibold text-gray-700">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.totalPax ?? selectedTour?.pax ?? 1}</div>
                                   )}
                                   {isEditMode && (
                                     <input
                                       type="text"
                                       placeholder="Add notes (optional)"
                                       value={activity.notes || ""}
-                                      onChange={(e) => handleActivityNoteChange(idx, actIdx, e.target.value, "arrival")}
+                                      onChange={(e) => handleActivityNoteChange(day.scheduleDayIndex, actIdx, e.target.value, "arrival")}
                                       className="mt-2 w-full text-xs p-1 border border-gray-300 rounded bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
                                     />
                                   )}
@@ -2161,7 +2021,7 @@ export default function Arrival() {
                                 </div>
                                 {isEditMode && (
                                   <button
-                                    onClick={() => handleActivityChange(idx, actIdx, null, "arrival")}
+                                    onClick={() => handleActivityChange(day.scheduleDayIndex, actIdx, null, "arrival")}
                                     className="text-red-500 hover:text-red-700 font-bold text-sm flex-shrink-0"
                                   >
                                     ✕
@@ -2173,7 +2033,7 @@ export default function Arrival() {
                         )}
                         {idx > 0 && isEditMode && (
                           <button
-                            onClick={() => handleAddActivity(idx, "arrival")}
+                            onClick={() => handleAddActivity(day.scheduleDayIndex, "arrival")}
                             className="w-full text-xs py-1 px-2 border border-dashed border-gray-300 rounded hover:bg-green-50 text-gray-600 font-medium"
                           >
                             + Add Activity
@@ -2192,25 +2052,25 @@ export default function Arrival() {
                                   <div className="text-sm font-semibold text-gray-700">{activity.timings[0]}</div>
                                   {isEditMode ? (
                                     <label className="mt-2 block text-xs text-gray-600">
-                                      Participants (max {selectedTour?.pax ?? 1})
+                                      Participants (max {selectedTour?.totalPax ?? selectedTour?.pax ?? 1})
                                       <input
                                         type="number"
                                         min={1}
-                                        max={Math.max(1, selectedTour?.pax ?? 1)}
+                                        max={Math.max(1, selectedTour?.totalPax ?? selectedTour?.pax ?? 1)}
                                         value={getActivityParticipantCount(activity)}
-                                        onChange={(e) => handleActivityParticipantsChange(idx, actIdx, Number(e.target.value), "planned")}
+                                        onChange={(e) => handleActivityParticipantsChange(day.scheduleDayIndex, actIdx, Number(e.target.value), "planned")}
                                         className="mt-1 w-20 rounded border border-gray-300 bg-white px-2 py-1 text-sm"
                                       />
                                     </label>
                                   ) : (
-                                    <div className="mt-1 text-sm font-semibold text-gray-700">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
+                                    <div className="mt-1 text-sm font-semibold text-gray-700">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.totalPax ?? selectedTour?.pax ?? 1}</div>
                                   )}
                                   {isEditMode && (
                                     <input
                                       type="text"
                                       placeholder="Add notes (optional)"
                                       value={activity.notes || ""}
-                                      onChange={(e) => handleActivityNoteChange(idx, actIdx, e.target.value, "planned")}
+                                      onChange={(e) => handleActivityNoteChange(day.scheduleDayIndex, actIdx, e.target.value, "planned")}
                                       className="mt-2 w-full text-xs p-1 border border-gray-300 rounded bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                     />
                                   )}
@@ -2220,7 +2080,7 @@ export default function Arrival() {
                                 </div>
                                 {isEditMode && (
                                   <button
-                                    onClick={() => handleActivityChange(idx, actIdx, null, "planned")}
+                                    onClick={() => handleActivityChange(day.scheduleDayIndex, actIdx, null, "planned")}
                                     className="text-red-500 hover:text-red-700 font-bold text-sm flex-shrink-0"
                                   >
                                     ✕
@@ -2230,7 +2090,7 @@ export default function Arrival() {
                             ))}
                             {idx > 0 && isEditMode && (
                               <button
-                                onClick={() => handleAddActivity(idx, "planned")}
+                                onClick={() => handleAddActivity(day.scheduleDayIndex, "planned")}
                                 className="w-full text-xs py-1 px-2 border border-dashed border-gray-300 rounded hover:bg-gray-100 text-gray-600"
                               >
                                 + Add Activity
@@ -2240,7 +2100,7 @@ export default function Arrival() {
                         )}
                         {idx > 0 && (day.plannedActivities?.length ?? 0) === 0 && isEditMode && (
                           <button
-                            onClick={() => handleAddActivity(idx, "planned")}
+                            onClick={() => handleAddActivity(day.scheduleDayIndex, "planned")}
                             className="w-full text-xs py-1 px-2 border border-dashed border-gray-300 rounded hover:bg-gray-100 text-gray-600"
                           >
                             + Add Activity
@@ -2261,25 +2121,25 @@ export default function Arrival() {
                                     <div className="text-sm font-semibold text-gray-700">{activity.timings[0]}</div>
                                     {isEditMode ? (
                                       <label className="mt-2 block text-xs text-gray-600">
-                                        Participants (max {selectedTour?.pax ?? 1})
+                                        Participants (max {selectedTour?.totalPax ?? selectedTour?.pax ?? 1})
                                         <input
                                           type="number"
                                           min={1}
-                                          max={Math.max(1, selectedTour?.pax ?? 1)}
+                                          max={Math.max(1, selectedTour?.totalPax ?? selectedTour?.pax ?? 1)}
                                           value={getActivityParticipantCount(activity)}
-                                          onChange={(e) => handleActivityParticipantsChange(idx, actIdx, Number(e.target.value), "hotel")}
+                                          onChange={(e) => handleActivityParticipantsChange(day.scheduleDayIndex, actIdx, Number(e.target.value), "hotel")}
                                           className="mt-1 w-20 rounded border border-gray-300 bg-white px-2 py-1 text-sm"
                                         />
                                       </label>
                                     ) : (
-                                      <div className="mt-1 text-sm font-semibold text-gray-700">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
+                                      <div className="mt-1 text-sm font-semibold text-gray-700">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.totalPax ?? selectedTour?.pax ?? 1}</div>
                                     )}
                                     {isEditMode && (
                                       <input
                                         type="text"
                                         placeholder="Add notes (optional)"
                                         value={activity.notes || ""}
-                                        onChange={(e) => handleActivityNoteChange(idx, actIdx, e.target.value, "hotel")}
+                                        onChange={(e) => handleActivityNoteChange(day.scheduleDayIndex, actIdx, e.target.value, "hotel")}
                                         className="mt-2 w-full text-xs p-1 border border-gray-300 rounded bg-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                                       />
                                     )}
@@ -2289,7 +2149,7 @@ export default function Arrival() {
                                   </div>
                                   {isEditMode && (
                                     <button
-                                      onClick={() => handleActivityChange(idx, actIdx, null, "hotel")}
+                                      onClick={() => handleActivityChange(day.scheduleDayIndex, actIdx, null, "hotel")}
                                       className="text-red-500 hover:text-red-700 font-bold text-sm flex-shrink-0"
                                     >
                                       ✕
@@ -2309,7 +2169,7 @@ export default function Arrival() {
                           )}
                           {idx > 0 && isEditMode && (
                             <button
-                              onClick={() => handleAddActivity(idx, "hotel")}
+                              onClick={() => handleAddActivity(day.scheduleDayIndex, "hotel")}
                               className="w-full text-xs py-1 px-2 border border-dashed border-gray-300 rounded hover:bg-purple-50 text-gray-600 font-medium"
                             >
                               + Add Activity
@@ -2364,7 +2224,7 @@ export default function Arrival() {
                               {isEditMode && notesEditingDay === idx ? (
                                 <textarea
                                   value={day.note}
-                                  onChange={(e) => handleNoteChange(idx, e.target.value)}
+                                  onChange={(e) => handleNoteChange(day.scheduleDayIndex, e.target.value)}
                                   onBlur={() => setNotesEditingDay(null)}
                                   className="w-full px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
                                   rows={2}
@@ -2397,13 +2257,23 @@ export default function Arrival() {
           </div>
         )}
 
+        <FlightGroupsDialog
+          open={flightGroupsDialogOpen}
+          groups={flightGroupsDraft}
+          totalPax={selectedTour?.totalPax ?? selectedTour?.pax ?? 0}
+          saving={savingFlightGroups}
+          onOpenChange={setFlightGroupsDialogOpen}
+          onChange={setFlightGroupsDraft}
+          onSave={handleSaveFlightGroups}
+        />
+
         {/* Activity Picker Modal */}
         <ActivityPickerModal
           open={activityPickerOpen}
           onOpenChange={setActivityPickerOpen}
           activities={ACTIVITY_TIMINGS}
           availableActivityKeys={selectedTour ? getAvailableActivities(selectedTour) : []}
-          maxParticipants={Math.max(1, selectedTour?.pax ?? 1)}
+          maxParticipants={Math.max(1, selectedTour?.totalPax ?? selectedTour?.pax ?? 1)}
           onSelectActivity={handleSelectActivity}
         />
 
@@ -2439,7 +2309,7 @@ export default function Arrival() {
           open={showEmailDialog}
           onOpenChange={setShowEmailDialog}
           onConfirm={handleConfirmEmailRecipients}
-          tourName={selectedTour ? `${selectedTour.name} (${selectedTour.pax} pax)` : undefined}
+          tourName={selectedTour ? `${selectedTour.leader || selectedTour.name} (${selectedTour.pax} pax)` : undefined}
           isLoading={isSaving}
         />
 
