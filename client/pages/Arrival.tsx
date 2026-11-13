@@ -1487,19 +1487,19 @@ export default function Arrival() {
         <div className="mb-4 bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="lg:col-span-3">
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Search Guest (by Name, Invoice, or Group ID)</label>
+              <label className="block text-sm font-bold text-gray-800 mb-1.5">Search Guest (by Name, Invoice, or Group ID)</label>
               <Input
                 type="text"
                 placeholder="Enter name, invoice, or group ID..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="py-2 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="py-2 text-sm font-semibold border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
             </div>
             <div className="flex items-end">
               <Button
                 onClick={handleReset}
-                className="w-full bg-gray-500 hover:bg-gray-600 text-white text-xs py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 font-medium"
+                className="w-full bg-gray-500 hover:bg-gray-600 text-white text-sm py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 font-semibold"
               >
                 <RotateCcw size={14} /> Clear
               </Button>
@@ -1564,21 +1564,21 @@ export default function Arrival() {
               <div className="flex justify-between items-start">
                 <div>
                   <h2 className="text-lg font-semibold text-gray-900">{selectedTour.name}</h2>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3 text-sm">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3 text-sm font-semibold">
                     <div>
-                      <span className="text-gray-600">Invoice:</span>
+                      <span className="font-bold text-gray-700">Invoice:</span>
                       <p className="font-semibold text-gray-900">{selectedTour.invoice}</p>
                     </div>
                     <div>
-                      <span className="text-gray-600">Pax:</span>
+                      <span className="font-bold text-gray-700">Pax:</span>
                       <p className="font-semibold text-gray-900">{selectedTour.pax}</p>
                     </div>
                     <div>
-                      <span className="text-gray-600">Language:</span>
+                      <span className="font-bold text-gray-700">Language:</span>
                       <p className="font-semibold text-gray-900">{selectedTour.language}</p>
                     </div>
                     <div>
-                      <span className="text-gray-600">Group:</span>
+                      <span className="font-bold text-gray-700">Group:</span>
                       <p className="font-semibold text-gray-900">{selectedTour.group_id}</p>
                     </div>
                   </div>
@@ -1686,21 +1686,21 @@ export default function Arrival() {
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="bg-gray-800 text-white border-b border-gray-400 sticky top-0">
-                    <th className="px-4 py-3 text-left text-xs font-bold border-r border-gray-400 min-w-24">Basic Info</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold border-r border-gray-400 min-w-40">Arrival Date ARR.</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold border-r border-gray-400 min-w-56">Planned Activities</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold border-r border-gray-400 min-w-40">Hotel Stay HOTEL</th>
-                    <th className="px-4 py-3 text-center text-xs font-bold min-w-20">People pax</th>
+                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-24">Basic Info</th>
+                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-40">Arrival Date ARR.</th>
+                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-56">Planned Activities</th>
+                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-40">Hotel Stay HOTEL</th>
+                    <th className="px-4 py-3 text-center text-sm font-bold min-w-20">People pax</th>
                   </tr>
                 </thead>
                 <tbody>
                   {dayItinerary.map((day, idx) => (
                     <tr key={`${day.day}-${idx}`} className={`border-b border-gray-400 ${idx % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
-                      <td className="px-4 py-3 text-xs text-gray-900 border-r border-gray-400 font-semibold align-top">
+                      <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-400 font-bold align-top">
                         <div className="whitespace-normal">{day.day}</div>
-                        {idx === 0 && <div className="mt-1 text-[10px] font-normal text-gray-600">Arrival date</div>}
+                        {idx === 0 && <div className="mt-1 text-xs font-bold text-gray-700">Arrival date</div>}
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-700 border-r border-gray-400 align-top">
+                      <td className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
                         {(day.arrivalActivities?.length ?? 0) === 0 && (
                           <div className="whitespace-normal text-justify leading-relaxed mb-2">
                             {day.arrivalInfo}
@@ -1712,7 +1712,7 @@ export default function Arrival() {
                               <div key={actIdx} className="flex items-start justify-between gap-2 p-2 bg-green-50 rounded border border-green-200">
                                 <div className="flex-1">
                                   <div className="font-semibold text-gray-900">{activity.name}</div>
-                                  <div className="text-xs text-gray-600">{activity.timings[0]}</div>
+                                  <div className="text-sm font-semibold text-gray-700">{activity.timings[0]}</div>
                                   {isEditMode ? (
                                     <label className="mt-2 block text-xs text-gray-600">
                                       Participants (max {selectedTour?.pax ?? 1})
@@ -1726,7 +1726,7 @@ export default function Arrival() {
                                       />
                                     </label>
                                   ) : (
-                                    <div className="mt-1 text-xs text-gray-600">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
+                                    <div className="mt-1 text-sm font-semibold text-gray-700">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
                                   )}
                                   {isEditMode && (
                                     <input
@@ -1738,7 +1738,7 @@ export default function Arrival() {
                                     />
                                   )}
                                   {!isEditMode && activity.notes && (
-                                    <div className="text-xs text-gray-700 mt-1 italic">Note: {activity.notes}</div>
+                                    <div className="text-sm font-semibold text-gray-800 mt-1 italic">Note: {activity.notes}</div>
                                   )}
                                 </div>
                                 {isEditMode && (
@@ -1762,7 +1762,7 @@ export default function Arrival() {
                           </button>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-700 border-r border-gray-400 align-top">
+                      <td className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
                         {(day.plannedActivities?.length ?? 0) === 0 ? (
                           <div className="whitespace-normal text-gray-500 italic">*Free activity</div>
                         ) : (
@@ -1771,7 +1771,7 @@ export default function Arrival() {
                               <div key={actIdx} className="flex items-start justify-between gap-2 p-2 bg-blue-50 rounded border border-blue-200">
                                 <div className="flex-1">
                                   <div className="font-semibold text-gray-900">{activity.name}</div>
-                                  <div className="text-xs text-gray-600">{activity.timings[0]}</div>
+                                  <div className="text-sm font-semibold text-gray-700">{activity.timings[0]}</div>
                                   {isEditMode ? (
                                     <label className="mt-2 block text-xs text-gray-600">
                                       Participants (max {selectedTour?.pax ?? 1})
@@ -1785,7 +1785,7 @@ export default function Arrival() {
                                       />
                                     </label>
                                   ) : (
-                                    <div className="mt-1 text-xs text-gray-600">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
+                                    <div className="mt-1 text-sm font-semibold text-gray-700">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
                                   )}
                                   {isEditMode && (
                                     <input
@@ -1797,7 +1797,7 @@ export default function Arrival() {
                                     />
                                   )}
                                   {!isEditMode && activity.notes && (
-                                    <div className="text-xs text-gray-700 mt-1 italic">Note: {activity.notes}</div>
+                                    <div className="text-sm font-semibold text-gray-800 mt-1 italic">Note: {activity.notes}</div>
                                   )}
                                 </div>
                                 {isEditMode && (
@@ -1829,7 +1829,7 @@ export default function Arrival() {
                           </button>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-700 border-r border-gray-400 align-top">
+                      <td className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
                         {idx === 0 && (
                           <div className="whitespace-normal text-justify leading-relaxed mb-2">{day.hotelInfo}</div>
                         )}
@@ -1840,7 +1840,7 @@ export default function Arrival() {
                                 <div key={actIdx} className="flex items-start justify-between gap-2 p-2 bg-purple-50 rounded border border-purple-200">
                                   <div className="flex-1">
                                     <div className="font-semibold text-gray-900">{activity.name}</div>
-                                    <div className="text-xs text-gray-600">{activity.timings[0]}</div>
+                                    <div className="text-sm font-semibold text-gray-700">{activity.timings[0]}</div>
                                     {isEditMode ? (
                                       <label className="mt-2 block text-xs text-gray-600">
                                         Participants (max {selectedTour?.pax ?? 1})
@@ -1854,7 +1854,7 @@ export default function Arrival() {
                                         />
                                       </label>
                                     ) : (
-                                      <div className="mt-1 text-xs text-gray-600">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
+                                      <div className="mt-1 text-sm font-semibold text-gray-700">Participants: {getActivityParticipantCount(activity)} / {selectedTour?.pax ?? 1}</div>
                                     )}
                                     {isEditMode && (
                                       <input
@@ -1866,7 +1866,7 @@ export default function Arrival() {
                                       />
                                     )}
                                     {!isEditMode && activity.notes && (
-                                      <div className="text-xs text-gray-700 mt-1 italic">Note: {activity.notes}</div>
+                                      <div className="text-sm font-semibold text-gray-800 mt-1 italic">Note: {activity.notes}</div>
                                     )}
                                   </div>
                                   {isEditMode && (
@@ -1899,7 +1899,7 @@ export default function Arrival() {
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-900 align-top">
+                      <td className="px-4 py-3 text-sm font-medium text-gray-900 align-top">
                         <div className="space-y-2">
                           <div className="text-center font-semibold">{day.paymentInfo}</div>
                           {idx !== 0 && (
@@ -1922,7 +1922,7 @@ export default function Arrival() {
                                   }`}
                                 >
                                   {day.note ? (
-                                    <div className="whitespace-pre-wrap text-gray-700 text-xs text-center">{day.note}</div>
+                                    <div className="whitespace-pre-wrap text-gray-800 text-sm font-semibold text-center">{day.note}</div>
                                   ) : (
                                     <div className={`italic text-xs ${isEditMode ? "text-gray-400" : "text-gray-300"}`}>+ Note</div>
                                   )}
