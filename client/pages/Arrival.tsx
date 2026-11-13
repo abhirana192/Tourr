@@ -1698,7 +1698,7 @@ export default function Arrival() {
                     <tr key={`${day.day}-${idx}`} className={`border-b border-gray-400 ${idx % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
                       <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-400 font-bold align-top">
                         <div className="whitespace-normal">{day.day}</div>
-                        {idx === 0 && <div className="mt-1 text-xs font-bold text-gray-700">Arrival date</div>}
+                        {idx === 0 && <div className="mt-1 text-xs font-bold text-gray-700">Arrival day</div>}
                       </td>
                       <td className="px-4 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top">
                         {(day.arrivalActivities?.length ?? 0) === 0 && (
