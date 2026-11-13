@@ -31,6 +31,7 @@ interface Tour {
   arrival: string;
   departure: string;
   accommodation: string;
+  hotel_stays?: string;
   gears: string;
   snowshoe: string;
   nlt: string;
@@ -52,6 +53,24 @@ interface Tour {
   members?: string;
   is_cancelled?: boolean;
 }
+
+const getHotelStaySummary = (tour: Tour) => {
+  try {
+    const stays = JSON.parse(tour.hotel_stays || "[]");
+    if (Array.isArray(stays)) {
+      const validStays = stays.filter((stay) => typeof stay?.date === "string" && typeof stay?.hotel === "string");
+      const datedStays = validStays.filter((stay) => stay.hotel.trim());
+      if (validStays.length > 0) {
+        return datedStays.length > 0
+          ? datedStays.map((stay) => `${stay.date}: ${stay.hotel}`).join("; ")
+          : "Not set";
+      }
+    }
+  } catch {
+    return tour.accommodation || "-";
+  }
+  return tour.accommodation || "-";
+};
 
 const paymentStatus = (value?: string | null) => {
   const payment = String(value ?? "").trim();
@@ -558,7 +577,7 @@ export default function Schedule() {
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.agent}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.arrival}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.departure}</td>
-          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.accommodation}</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getHotelStaySummary(tour))}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.gears}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.snowshoe}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.nlt}</td>
@@ -624,7 +643,7 @@ export default function Schedule() {
                 <th>AGT</th>
                 <th>ARR</th>
                 <th>DEP</th>
-                <th>ACCOM</th>
+                <th>HOTEL STAYS</th>
                 <th>GRS</th>
                 <th>SNW</th>
                 <th>NLT</th>
@@ -692,7 +711,7 @@ export default function Schedule() {
   const handleConfirmExportExcel = async () => {
     const XLSX = await import("xlsx-js-style");
     const headers = [
-      "DATE", "INV", "LANG", "FIRST NAME", "LAST NAME", "EMAIL", "PAX", "MEMBERS", "GRP", "DNR", "T/D", "AGT", "ARR", "DEP", "ACCOM", "Gears", "Snowshoe",
+      "DATE", "INV", "LANG", "FIRST NAME", "LAST NAME", "EMAIL", "PAX", "MEMBERS", "GRP", "DNR", "T/D", "AGT", "ARR", "DEP", "HOTEL STAYS", "Gears", "Snowshoe",
       "Aurora Viewing", "City Tour", "Cameron Fall Hiking", "Ice Fishing", "Dog Sledging", "Snowmobile", "Ice Lake Tour", "Aurora Village", "PAY", "RES#", "RMK", "STATUS",
     ];
     const rows = exportPreviewTours.map((tour) => {
@@ -717,7 +736,7 @@ export default function Schedule() {
         tour.agent,
         tour.arrival,
         tour.departure,
-        tour.accommodation,
+        getHotelStaySummary(tour),
         tour.gears,
         tour.snowshoe,
         activityCell("nlt"),
@@ -959,7 +978,7 @@ export default function Schedule() {
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-14 whitespace-nowrap">AGT</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-12 whitespace-nowrap">ARR</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-12 whitespace-nowrap">DEP</th>
-                    <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-cyan-100 border-r border-gray-400 min-w-14 whitespace-nowrap">ACCOM</th>
+                    <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-cyan-100 border-r border-gray-400 min-w-14 whitespace-nowrap">HOTEL STAYS</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-cyan-100 border-r border-gray-400 min-w-16 whitespace-nowrap">Gears</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-green-100 border-r border-gray-400 min-w-14 whitespace-nowrap">Snowshoe</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-blue-100 border-r border-gray-400 min-w-20 whitespace-nowrap">Aurora Viewing</th>
@@ -1007,7 +1026,7 @@ export default function Schedule() {
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.agent}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.arrival}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.departure}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.accommodation}</td>
+                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{getHotelStaySummary(tour)}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.gears}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 text-center min-w-10 whitespace-nowrap">{tour.snowshoe}</td>
                       {(() => {

@@ -18,6 +18,7 @@ interface Tour {
   arrival: string;
   departure: string;
   accommodation: string;
+  hotel_stays?: string;
   gears: string;
   snowshoe: string;
   nlt: string;
@@ -42,6 +43,11 @@ interface Activity {
   name: string;
   timings: string[];
   notes?: string;
+}
+
+interface HotelStay {
+  date: string;
+  hotel: string;
 }
 
 interface TourModalProps {
@@ -86,6 +92,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
     arrival: "",
     departure: "",
     accommodation: "",
+    hotel_stays: "",
     gears: "",
     snowshoe: "",
     nlt: "",
@@ -108,6 +115,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
   const [agentType, setAgentType] = useState<"predefined" | "other">("predefined");
   const [accommodationType, setAccommodationType] = useState<"predefined" | "airbnb" | "other">("predefined");
   const [customAccommodation, setCustomAccommodation] = useState("");
+  const [hotelStays, setHotelStays] = useState<HotelStay[]>([]);
   const [arrivalDate, setArrivalDate] = useState<string>("");
   const [arrivalTime, setArrivalTime] = useState<string>("");
   const [arrivalFlight, setArrivalFlight] = useState<string>("");
@@ -210,10 +218,34 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
     return parts.length > 0 ? parts.join(" | ") : "";
   };
 
+  const getOvernightDates = (arrival: string, departure: string) => {
+    if (!arrival || !departure || departure <= arrival) return [];
+    const dates: string[] = [];
+    const current = new Date(`${arrival}T00:00:00Z`);
+    const last = new Date(`${departure}T00:00:00Z`);
+    while (current < last) {
+      dates.push(current.toISOString().slice(0, 10));
+      current.setUTCDate(current.getUTCDate() + 1);
+    }
+    return dates;
+  };
+
+  const parseHotelStays = (value: string): HotelStay[] => {
+    try {
+      const parsed = JSON.parse(value || "[]");
+      return Array.isArray(parsed)
+        ? parsed.filter((stay): stay is HotelStay => Boolean(stay && typeof stay.date === "string" && typeof stay.hotel === "string"))
+        : [];
+    } catch {
+      return [];
+    }
+  };
+
   useEffect(() => {
     if (tour) {
       const { id, invoice, ...rest } = tour;
-      setFormData({ ...rest, email: rest.email || "" });
+      setFormData({ ...rest, email: rest.email || "", hotel_stays: rest.hotel_stays || "" });
+      setHotelStays(parseHotelStays(rest.hotel_stays || ""));
       const leaderNameParts = (rest.leader || "").trim().split(/\s+/);
       setLeaderFirstName(rest.leader_first_name || leaderNameParts[0] || "");
       setLeaderLastName(rest.leader_last_name || leaderNameParts.slice(1).join(" "));
@@ -269,7 +301,8 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
         arrival: "",
         departure: "",
         accommodation: "",
-        gears: "",
+    hotel_stays: "",
+    gears: "",
         snowshoe: "",
         nlt: "",
         city_tour: "",
@@ -293,6 +326,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       setAgentType("predefined");
       setAccommodationType("predefined");
       setCustomAccommodation("");
+      setHotelStays([]);
       setArrivalDate("");
       setArrivalTime("");
       setArrivalFlight("");
@@ -301,6 +335,16 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       setDepartureFlight("");
     }
   }, [tour, isOpen]);
+
+  useEffect(() => {
+    setHotelStays((current) => {
+      const existingStays = new Map(current.map((stay) => [stay.date, stay.hotel]));
+      return getOvernightDates(arrivalDate, departureDate).map((date) => ({
+        date,
+        hotel: existingStays.get(date) || formData.accommodation || "",
+      }));
+    });
+  }, [arrivalDate, departureDate, formData.accommodation]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -381,6 +425,8 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       leader_last_name: leaderLastName.trim(),
       arrival: combinedArrival,
       departure: combinedDeparture,
+      accommodation: hotelStays.find((stay) => stay.hotel.trim())?.hotel || formData.accommodation,
+      hotel_stays: JSON.stringify(hotelStays),
       members: filteredMembers.length > 0 ? JSON.stringify(filteredMembers) : "",
       ...(updatedSchedule && { activity_schedule: updatedSchedule }),
     };
@@ -689,7 +735,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
             {/* ACCOMMODATION */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Accommodation
+                Default Hotel (fills empty nights)
               </label>
               <div className="space-y-2">
                 <select
@@ -738,6 +784,32 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
                     required
                   />
                 )}
+              </div>
+            </div>
+
+            {/* HOTEL STAYS */}
+            <div className="md:col-span-3">
+              <label className="mb-1 block text-sm font-semibold text-gray-700">Hotel Stay by Night</label>
+              <div className="space-y-2 rounded-lg border border-gray-200 p-3">
+                {hotelStays.length > 0 ? hotelStays.map((stay, index) => (
+                  <div key={stay.date} className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr] sm:items-center">
+                    <div className="text-sm font-medium text-gray-700">Night of {new Date(`${stay.date}T00:00:00`).toLocaleDateString()}</div>
+                    <Input
+                      type="text"
+                      list="tour-hotel-options"
+                      value={stay.hotel}
+                      onChange={(event) => setHotelStays((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, hotel: event.target.value } : item))}
+                      placeholder="Enter or select hotel"
+                      className="w-full"
+                    />
+                  </div>
+                )) : (
+                  <p className="text-sm text-gray-500">Set arrival and departure dates to enter a hotel for each night.</p>
+                )}
+                <datalist id="tour-hotel-options">
+                  {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel} />)}
+                  <option value="Airbnb" />
+                </datalist>
               </div>
             </div>
 

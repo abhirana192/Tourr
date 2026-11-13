@@ -29,6 +29,7 @@ const tourColumns = [
   "arrival",
   "departure",
   "accommodation",
+  "hotel_stays",
   "gears",
   "snowshoe",
   "nlt",
@@ -162,6 +163,7 @@ function initializeSchema(database: SqlJsDatabase) {
       arrival TEXT,
       departure TEXT,
       accommodation TEXT,
+      hotel_stays TEXT,
       gears TEXT,
       snowshoe TEXT,
       nlt TEXT,
@@ -192,6 +194,7 @@ function initializeSchema(database: SqlJsDatabase) {
 
   const tourSchemaMigrations = [
     ["email", "TEXT"],
+    ["hotel_stays", "TEXT"],
     ["activity_schedule", "TEXT"],
     ["leader", "TEXT"],
     ["leader_first_name", "TEXT"],

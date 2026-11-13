@@ -23,6 +23,7 @@ interface Tour {
   arrival: string;
   departure: string;
   accommodation: string;
+  hotel_stays?: string;
   gears: string;
   snowshoe: string;
   nlt: string;
@@ -59,6 +60,8 @@ interface ActivityEntry {
 
 interface DayItinerary {
   day: string;
+  date: string;
+  hotelStay: string;
   arrivalInfo: string;
   departureInfo?: string;
   departureGearInfo?: string;
@@ -256,6 +259,7 @@ const HEADER_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
   Afternoon: PERIOD_TRANSLATIONS.Afternoon,
   Night: PERIOD_TRANSLATIONS.Night,
   Accommodation: { zh: "住宿", ja: "宿泊施設" },
+  "Hotel Stay": { zh: "酒店入住", ja: "ホテル滞在" },
   "Arrival Date ARR.": { zh: "到达日期", ja: "到着日" },
   "Planned Activities": { zh: "计划活动", ja: "予定されたアクティビティ" },
   "Hotel Stay HOTEL": { zh: "酒店入住", ja: "ホテル滞在" },
@@ -598,8 +602,18 @@ export default function Arrival() {
         : count;
     }, 0);
 
-    const arrivalDate = arrival.date ? new Date(arrival.date) : null;
-    const departureDate = departure.date ? new Date(departure.date) : null;
+    const arrivalDate = arrival.date ? new Date(`${arrival.date}T00:00:00Z`) : null;
+    const departureDate = departure.date ? new Date(`${departure.date}T00:00:00Z`) : null;
+    let hotelStays: Array<{ date: string; hotel: string }> = [];
+    try {
+      const parsedHotelStays = JSON.parse(tour.hotel_stays || "[]");
+      if (Array.isArray(parsedHotelStays)) {
+        hotelStays = parsedHotelStays.filter((stay) => typeof stay?.date === "string" && typeof stay?.hotel === "string");
+      }
+    } catch {
+      hotelStays = [];
+    }
+    const hotelByDate = new Map(hotelStays.map((stay) => [stay.date, stay.hotel]));
     const hasValidDateRange =
       arrivalDate &&
       departureDate &&
@@ -629,11 +643,21 @@ export default function Arrival() {
     // Generate itinerary for each day
     for (let i = 0; i < daysDiff; i++) {
       const daySchedule = tourSchedule[i] || { plannedActivities: [], arrivalActivities: [], hotelActivities: [], note: "" };
+      const dayDate = arrivalDate ? new Date(arrivalDate) : null;
+      dayDate?.setUTCDate(dayDate.getUTCDate() + i);
+      const date = dayDate?.toISOString().slice(0, 10) || "";
+      const hotelStay = i < daysDiff - 1
+        ? hotelByDate.has(date)
+          ? hotelByDate.get(date) || "-"
+          : tour.accommodation || "-"
+        : "-";
 
       if (i === 0) {
         // Arrival Day
         itinerary.push({
           day: dayLabels[i],
+          date,
+          hotelStay,
           arrivalInfo: arrival.date ? `${arrival.date} ${arrival.time}${arrival.flight ? ` ${arrival.flight}` : ""}`.trim() : "-",
           arrivalPeriod: getPeriodFromTime(arrival.time) || "Morning",
           plannedActivities: [],
@@ -651,6 +675,8 @@ export default function Arrival() {
 
         itinerary.push({
           day: dayLabels[i],
+          date,
+          hotelStay,
           arrivalInfo: "Shuttle service is scheduled 2 hours before the departure flight. Please wait in the lobby of your accommodation.",
           departureInfo: `${departure.date ? departure.date : "-"} ${departure.time ? departure.time : ""}${departure.flight ? ` ${departure.flight}` : ""}`.trim(),
           departureGearInfo: "(Cold-weather gear will be collected)",
@@ -670,6 +696,8 @@ export default function Arrival() {
 
         itinerary.push({
           day: dayLabels[i],
+          date,
+          hotelStay,
           arrivalInfo: "*Free activity",
           plannedActivities,
           arrivalActivities,
@@ -1578,7 +1606,7 @@ export default function Arrival() {
       ["Group ID", selectedTour.group_id],
       ["Arrival", selectedTour.arrival],
       ["Departure", selectedTour.departure],
-      ["Accommodation", selectedTour.accommodation],
+      ["Hotel Stays", dayItinerary.filter((day) => day.hotelStay !== "-").map((day) => `${day.date}: ${day.hotelStay}`).join("; ") || selectedTour.accommodation],
       ["Members", selectedTour.members ? JSON.parse(selectedTour.members).join(", ") : ""],
     ];
     const infoSheet = XLSX.utils.aoa_to_sheet(guestInfo);
@@ -1594,22 +1622,28 @@ export default function Arrival() {
         ].filter(Boolean).join(" — "))
         .join("\n");
 
+      const detailsByPeriod = PERIODS.map((period) => {
+        const flightDetails = [
+          day.arrivalPeriod === period && day.arrivalInfo !== "-" ? `Arrival: ${day.arrivalInfo}` : "",
+          day.departurePeriod === period && day.departureInfo ? `Departure: ${day.departureInfo} ${day.departureGearInfo || ""}`.trim() : "",
+        ].filter(Boolean);
+        return [...flightDetails, ...getActivityEntriesForPeriod(day, period).map(({ activity }) => formatActivities([activity]))].join("\n");
+      });
+
       return [
         day.day,
-        day.arrivalInfo,
-        formatActivities(day.plannedActivities),
-        formatActivities(day.arrivalActivities),
-        formatActivities(day.hotelActivities),
-        day.hotelInfo,
+        day.date,
+        ...detailsByPeriod,
+        day.hotelStay,
         day.paymentInfo,
         day.note,
       ];
     });
-    const itineraryHeaders = ["Day", "Arrival Information", "Planned Activities", "Arrival Activities", "Hotel Activities", "Hotel Stay", "People / Payment", "Day Notes"];
+    const itineraryHeaders = ["Day", "Date", "Morning", "Afternoon", "Night", "Hotel Stay", "People / Payment", "Day Notes"];
     const itinerarySheet = XLSX.utils.aoa_to_sheet([itineraryHeaders, ...itineraryRows]);
     itinerarySheet["!autofilter"] = { ref: itinerarySheet["!ref"] || "A1" };
     itinerarySheet["!cols"] = [
-      { wch: 18 }, { wch: 42 }, { wch: 36 }, { wch: 36 }, { wch: 36 }, { wch: 40 }, { wch: 24 }, { wch: 36 },
+      { wch: 18 }, { wch: 14 }, { wch: 40 }, { wch: 40 }, { wch: 40 }, { wch: 32 }, { wch: 24 }, { wch: 36 },
     ];
 
     const workbook = XLSX.utils.book_new();
@@ -1835,6 +1869,7 @@ export default function Arrival() {
                     <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-48">Morning</th>
                     <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-48">Afternoon</th>
                     <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-48">Night</th>
+                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-40">Hotel Stay</th>
                     <th className="px-4 py-3 text-center text-sm font-bold min-w-20">People pax</th>
                   </tr>
                 </thead>
@@ -1873,12 +1908,6 @@ export default function Arrival() {
                             day.plannedActivities.length + day.arrivalActivities.length + day.hotelActivities.length === 0 &&
                             period === "Afternoon" && (
                             <div className="whitespace-normal font-semibold italic text-gray-600">*Free activity</div>
-                          )}
-                          {period === "Night" && day.hotelInfo && day.hotelInfo !== "-" && (
-                            <div className="rounded border border-purple-200 bg-purple-50 p-2">
-                              <div className="font-bold text-gray-900">Accommodation</div>
-                              <div className="font-semibold text-gray-700">{day.hotelInfo}</div>
-                            </div>
                           )}
                         </ActivityPeriodCell>
                       ))}
@@ -2080,6 +2109,16 @@ export default function Arrival() {
                             </button>
                           )}
                         </div>
+                      </td>
+                      <td className="px-4 py-3 text-sm font-semibold text-gray-800 border-r border-gray-400 align-top">
+                        {idx === dayItinerary.length - 1 ? (
+                          <span className="text-gray-500">—</span>
+                        ) : (
+                          <>
+                            <div>{day.hotelStay !== "-" ? day.hotelStay : <span className="text-gray-500">Not set</span>}</div>
+                            <div className="mt-1 text-xs font-medium text-gray-500">Night of {day.date}</div>
+                          </>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-sm font-medium text-gray-900 align-top">
                         <div className="space-y-2">
