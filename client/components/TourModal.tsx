@@ -794,22 +794,38 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
                 {hotelStays.length > 0 ? hotelStays.map((stay, index) => (
                   <div key={stay.date} className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr] sm:items-center">
                     <div className="text-sm font-medium text-gray-700">Night of {new Date(`${stay.date}T00:00:00`).toLocaleDateString()}</div>
-                    <Input
-                      type="text"
-                      list="tour-hotel-options"
-                      value={stay.hotel}
-                      onChange={(event) => setHotelStays((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, hotel: event.target.value } : item))}
-                      placeholder="Enter or select hotel"
-                      className="w-full"
-                    />
+                    {(() => {
+                      const isAirbnb = /^Airbnb(?:\s*[-:]\s*)?/i.test(stay.hotel);
+                      const choice = PREDEFINED_ACCOMMODATIONS.includes(stay.hotel) ? stay.hotel : isAirbnb ? "AIRBNB" : stay.hotel ? "OTHER" : "";
+                      const updateHotel = (hotel: string) => setHotelStays((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, hotel } : item));
+                      return (
+                        <div className="space-y-1.5">
+                          <select
+                            value={choice}
+                            onChange={(event) => updateHotel(event.target.value === "AIRBNB" ? "Airbnb" : event.target.value === "OTHER" ? "" : event.target.value)}
+                            className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+                          >
+                            <option value="">Not set</option>
+                            {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel}>{hotel}</option>)}
+                            <option value="AIRBNB">Airbnb</option>
+                            <option value="OTHER">Other</option>
+                          </select>
+                          {(choice === "AIRBNB" || choice === "OTHER") && (
+                            <Input
+                              type="text"
+                              value={isAirbnb ? stay.hotel.replace(/^Airbnb(?:\s*[-:]\s*)?/i, "") : stay.hotel}
+                              onChange={(event) => updateHotel(choice === "AIRBNB" ? `Airbnb - ${event.target.value}` : event.target.value)}
+                              placeholder={choice === "AIRBNB" ? "Enter Airbnb name or address" : "Enter hotel name"}
+                              className="w-full"
+                            />
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )) : (
                   <p className="text-sm text-gray-500">Set arrival and departure dates to enter a hotel for each night.</p>
                 )}
-                <datalist id="tour-hotel-options">
-                  {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel} />)}
-                  <option value="Airbnb" />
-                </datalist>
               </div>
             </div>
 

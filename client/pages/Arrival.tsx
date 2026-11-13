@@ -2139,16 +2139,34 @@ export default function Arrival() {
                           <span className="text-gray-500">—</span>
                         ) : (
                           <>
-                            {isEditMode ? (
-                              <input
-                                type="text"
-                                list="arrival-hotel-options"
-                                value={hotelStays.find((stay) => stay.date === day.date)?.hotel ?? (day.hotelStay === "-" ? "" : day.hotelStay)}
-                                onChange={(event) => handleHotelStayChange(day.date, event.target.value)}
-                                placeholder="Choose or enter hotel"
-                                className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm font-medium text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                              />
-                            ) : (
+                            {isEditMode ? (() => {
+                              const hotel = hotelStays.find((stay) => stay.date === day.date)?.hotel ?? (day.hotelStay === "-" ? "" : day.hotelStay);
+                              const isAirbnb = /^Airbnb(?:\s*[-:]\s*)?/i.test(hotel);
+                              const choice = isAirbnb ? "AIRBNB" : HOTEL_OPTIONS.includes(hotel) ? hotel : hotel ? "OTHER" : "";
+                              return (
+                                <div className="space-y-1.5">
+                                  <select
+                                    value={choice}
+                                    onChange={(event) => handleHotelStayChange(day.date, event.target.value === "AIRBNB" ? "Airbnb" : event.target.value === "OTHER" ? "" : event.target.value)}
+                                    className="w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm font-medium text-gray-900"
+                                  >
+                                    <option value="">Not set</option>
+                                    {HOTEL_OPTIONS.filter((option) => option !== "Airbnb").map((option) => <option key={option} value={option}>{option}</option>)}
+                                    <option value="AIRBNB">Airbnb</option>
+                                    <option value="OTHER">Other</option>
+                                  </select>
+                                  {(choice === "AIRBNB" || choice === "OTHER") && (
+                                    <input
+                                      type="text"
+                                      value={isAirbnb ? hotel.replace(/^Airbnb(?:\s*[-:]\s*)?/i, "") : hotel}
+                                      onChange={(event) => handleHotelStayChange(day.date, choice === "AIRBNB" ? `Airbnb - ${event.target.value}` : event.target.value)}
+                                      placeholder={choice === "AIRBNB" ? "Enter Airbnb name or address" : "Enter hotel name"}
+                                      className="w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm font-medium text-gray-900"
+                                    />
+                                  )}
+                                </div>
+                              );
+                            })() : (
                               <div>{day.hotelStay !== "-" ? day.hotelStay : <span className="text-gray-500">Not set</span>}</div>
                             )}
                             <div className="mt-1 text-xs font-medium text-gray-500">Night of {day.date}</div>
@@ -2197,10 +2215,6 @@ export default function Arrival() {
         )}
 
         {/* Activity Picker Modal */}
-        <datalist id="arrival-hotel-options">
-          {HOTEL_OPTIONS.map((hotel) => <option key={hotel} value={hotel} />)}
-        </datalist>
-
         <ActivityPickerModal
           open={activityPickerOpen}
           onOpenChange={setActivityPickerOpen}
