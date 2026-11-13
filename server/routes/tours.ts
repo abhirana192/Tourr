@@ -40,7 +40,11 @@ export const getTours: RequestHandler = async (req, res) => {
 export const createTour: RequestHandler = async (req, res) => {
   try {
     const currentUser = getSessionFromRequest(req);
-    const { customRecipients, ...tour } = req.body;
+    const { customRecipients, invoice, ...tour } = req.body;
+    if (invoice !== undefined && (typeof invoice !== "string" || invoice.trim())) {
+      res.status(400).json({ error: "Assign invoices from the Invoices page." });
+      return;
+    }
 
     const newTour = await createTourInSqlite({
       ...tour,
@@ -67,7 +71,7 @@ export const createTour: RequestHandler = async (req, res) => {
           email: currentUser.email,
         },
         recordId: newTour.id,
-        recordName: tour.name || tour.invoice,
+        recordName: tour.name || newTour.invoice,
         timestamp: new Date().toISOString(),
       };
       emailResult = await sendNotificationEmail(notification, customRecipients);
@@ -85,12 +89,16 @@ export const updateTour: RequestHandler = async (req, res) => {
   try {
     const currentUser = getSessionFromRequest(req);
     const { id } = req.params;
-    const { customRecipients, ...updates } = req.body;
+    const { customRecipients, invoice, ...updates } = req.body;
 
     const oldTour = await getTourByIdInSqlite(id);
 
     if (!oldTour) {
       res.status(404).json({ error: "Tour not found" });
+      return;
+    }
+    if (invoice !== undefined && (typeof invoice !== "string" || invoice.trim() !== String(oldTour.invoice || "").trim())) {
+      res.status(400).json({ error: "Assign or change invoices from the Invoices page." });
       return;
     }
 

@@ -49,7 +49,7 @@ interface TourModalProps {
   tour: Tour | null;
   associatedInvoiceNumbers?: string[];
   onClose: () => void;
-  onSubmit: (tour: Omit<Tour, "id">) => void;
+  onSubmit: (tour: Omit<Tour, "id" | "invoice">) => void;
 }
 
 const PREDEFINED_AGENTS = [
@@ -73,9 +73,8 @@ const PREDEFINED_ACCOMMODATIONS = [
 ];
 
 export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [], onClose, onSubmit }: TourModalProps) {
-  const [formData, setFormData] = useState<Omit<Tour, "id">>({
+  const [formData, setFormData] = useState<Omit<Tour, "id" | "invoice">>({
     start_date: "",
-    invoice: "",
     language: "",
     name: "",
     email: "",
@@ -213,7 +212,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
 
   useEffect(() => {
     if (tour) {
-      const { id, ...rest } = tour;
+      const { id, invoice, ...rest } = tour;
       setFormData({ ...rest, email: rest.email || "" });
       const leaderNameParts = (rest.leader || "").trim().split(/\s+/);
       setLeaderFirstName(rest.leader_first_name || leaderNameParts[0] || "");
@@ -259,7 +258,6 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
     } else {
       setFormData({
         start_date: "",
-        invoice: "",
         language: "",
     name: "",
     email: "",
@@ -426,22 +424,12 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               />
             </div>
 
-            {/* INVOICE */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Invoice
-              </label>
-              <Input
-                type="text"
-                name="invoice"
-                value={formData.invoice}
-                onChange={handleChange}
-                className="border border-gray-300 rounded px-3 py-2 w-full"
-                required
-              />
-              {associatedInvoiceNumbers.length > 0 && (
-                <p className="mt-1 text-xs text-gray-500">Saved invoices for this guest: {associatedInvoiceNumbers.join(", ")}</p>
-              )}
+              <p className="block text-sm font-semibold text-gray-700 mb-1">Invoice</p>
+              <div className="min-h-10 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                {associatedInvoiceNumbers.length > 0 ? associatedInvoiceNumbers.join(", ") : "Not assigned yet"}
+              </div>
+              <p className="mt-1 text-xs text-gray-500">Assign or change invoices on the Invoices page.</p>
             </div>
 
             <div>

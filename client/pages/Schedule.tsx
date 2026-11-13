@@ -201,7 +201,7 @@ export default function Schedule() {
   const [exportPreviewOpen, setExportPreviewOpen] = useState(false);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [pendingTourData, setPendingTourData] = useState<{
-    tourData: Omit<Tour, "id">;
+    tourData: Omit<Tour, "id" | "invoice">;
     tourId?: string;
     operation: "create" | "update";
     tourName?: string;
@@ -314,25 +314,25 @@ export default function Schedule() {
     fetchTours("", "", "", "");
   };
 
-  const handleAddTour = async (tourData: Omit<Tour, "id">) => {
+  const handleAddTour = async (tourData: Omit<Tour, "id" | "invoice">) => {
     setPendingStatusChange(null);
     setIsModalOpen(false);
     setPendingTourData({
       tourData,
       operation: "create",
-      tourName: tourData.name || tourData.invoice,
+      tourName: tourData.name,
     });
     setEmailDialogOpen(true);
   };
 
-  const handleUpdateTour = async (id: string, tourData: Omit<Tour, "id">) => {
+  const handleUpdateTour = async (id: string, tourData: Omit<Tour, "id" | "invoice">) => {
     setPendingStatusChange(null);
     setIsModalOpen(false);
     setPendingTourData({
       tourData,
       tourId: id,
       operation: "update",
-      tourName: tourData.name || tourData.invoice,
+      tourName: tourData.name,
     });
     setEmailDialogOpen(true);
   };
@@ -543,7 +543,7 @@ export default function Schedule() {
         (tour) => `
         <tr>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.start_date}</td>
-          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.invoice}</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getTourInvoiceNumbers(tour, savedInvoices).join(", ") || "Not assigned yet")}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.language}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getLeaderNameParts(tour).firstName}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getLeaderNameParts(tour).lastName}</td>
@@ -704,7 +704,7 @@ export default function Schedule() {
 
       return [
         tour.start_date,
-        tour.invoice,
+        getTourInvoiceNumbers(tour, savedInvoices).join(", ") || "Not assigned yet",
         tour.language,
         firstName,
         lastName,
@@ -984,7 +984,7 @@ export default function Schedule() {
                       className={`border-b border-gray-300 ${tour.is_cancelled ? "bg-red-100" : "hover:bg-gray-100"}`}
                     >
                       <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${tour.is_cancelled ? "bg-red-100" : "bg-white"}`}>{tour.start_date}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-normal">{getTourInvoiceNumbers(tour, savedInvoices).map((number) => <div key={number}>{number}</div>)}</td>
+                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-normal">{getTourInvoiceNumbers(tour, savedInvoices).length ? getTourInvoiceNumbers(tour, savedInvoices).map((number) => <div key={number}>{number}</div>) : "Not assigned yet"}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.language}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 font-semibold min-w-20 whitespace-nowrap">{getLeaderNameParts(tour).firstName || "-"}</td>
                     <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 font-semibold min-w-20 whitespace-nowrap">{getLeaderNameParts(tour).lastName || "-"}</td>
