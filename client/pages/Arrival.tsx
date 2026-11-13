@@ -161,6 +161,7 @@ function ActivityPeriodCell({
   period,
   periodNote,
   onPeriodNoteChange,
+  hasArrivalOrDeparture,
   children,
 }: {
   entries: ActivityEntry[];
@@ -168,6 +169,7 @@ function ActivityPeriodCell({
   participantLimit: number;
   period: DayPeriod;
   periodNote: string;
+  hasArrivalOrDeparture: boolean;
   onPeriodNoteChange: (note: string) => void;
   onAdd: () => void;
   onRemove: (entry: ActivityEntry) => void;
@@ -179,7 +181,7 @@ function ActivityPeriodCell({
     <td className="px-3 py-3 text-sm font-medium text-gray-800 border-r border-gray-400 align-top min-w-48">
       <div className="space-y-2">
         {children}
-        {entries.length === 0 && (
+        {entries.length === 0 && !hasArrivalOrDeparture && (
           <div className="whitespace-normal font-semibold italic text-gray-600">*Free activity</div>
         )}
         {entries.map((entry) => (
@@ -2044,6 +2046,10 @@ export default function Arrival() {
                           participantLimit={Math.max(1, selectedTour?.pax ?? 1)}
                           period={period}
                           periodNote={day.periodNotes[period] || ""}
+                          hasArrivalOrDeparture={
+                            (day.arrivalPeriod === period && (day.arrivalInfo !== "-" || isEditMode)) ||
+                            (day.departurePeriod === period && Boolean(day.departureInfo))
+                          }
                           onPeriodNoteChange={(note) => handlePeriodNoteChange(idx, period, note)}
                           onAdd={() => handleAddActivity(idx, ACTIVITY_COLUMNS[period])}
                           onRemove={(entry) => handleActivityChange(idx, entry.index, null, entry.column)}
