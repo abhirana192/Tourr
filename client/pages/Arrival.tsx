@@ -412,7 +412,7 @@ export default function Arrival() {
     flightGroup: group,
     totalPax: Number(tour.pax) || 0,
     pax: group.pax,
-    leader: group.leader,
+    leader: tour.leader || tour.name,
     members: group.members,
     arrival: group.arrival,
     departure: group.departure,
@@ -668,7 +668,7 @@ export default function Arrival() {
 
   const filteredTours = tours.flatMap((tour) =>
     getTourFlightGroups(tour)
-      .map((group) => getFlightGroupView(tour, group))
+      .map((group, index) => ({ ...getFlightGroupView(tour, group), flightGroupNumber: index + 1 }))
       .filter((groupTour) => {
         const query = searchQuery.toLowerCase();
         return [groupTour.name, groupTour.leader || "", groupTour.invoice, groupTour.group_id]
@@ -1695,6 +1695,8 @@ export default function Arrival() {
   };
 
   const dayItinerary = selectedTour ? generateDayItinerary(selectedTour) : [];
+  const selectedParentTour = selectedTour ? tours.find((tour) => tour.id === selectedTour.id) || selectedTour : null;
+  const selectedFlightGroups = selectedParentTour ? getTourFlightGroups(selectedParentTour) : [];
 
   const handleExportExcel = async () => {
     if (!selectedTour) return;
@@ -1809,7 +1811,7 @@ export default function Arrival() {
                     >
                       <div className="font-semibold text-gray-900">{tour.leader || tour.name}</div>
                       <div className="text-gray-600 mt-0.5">
-                        Invoice: {tour.invoice} | Group: {tour.group_id} | {tour.pax} pax | Arrival: {extractDateAndTime(tour.arrival).date || "Not set"}
+                        Flight Group {tour.flightGroupNumber} | Invoice: {tour.invoice} | Group: {tour.group_id} | {tour.pax} pax | Arrival: {extractDateAndTime(tour.arrival).date || "Not set"}
                       </div>
                     </button>
                   ))}
@@ -1851,15 +1853,29 @@ export default function Arrival() {
               <div className="flex justify-between items-start">
                 <div>
                   <h2 className="text-lg font-semibold text-gray-900">{selectedTour.leader || selectedTour.name}</h2>
-                  <p className="text-sm text-gray-600">Shared tour itinerary · {selectedTour.flightGroup?.id === "primary" ? "Flight Group 1" : `Flight Group ${getTourFlightGroups(tours.find((tour) => tour.id === selectedTour.id) || selectedTour).findIndex((group) => group.id === selectedTour.flightGroupId) + 1}`}</p>
+                  <p className="text-sm text-gray-600">Shared tour itinerary</p>
+                  {selectedFlightGroups.length > 1 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-gray-700">Arrival sheet:</span>
+                      {selectedFlightGroups.map((group, index) => (
+                        <Button
+                          key={group.id}
+                          onClick={() => {
+                            if (!selectedParentTour) return;
+                            setSelectedTour(getFlightGroupView(selectedParentTour, group));
+                            setIsEditMode(false);
+                          }}
+                          className={selectedTour.flightGroupId === group.id ? "bg-blue-700 text-white" : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-100"}
+                        >
+                          Flight Group {index + 1}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3 text-sm font-semibold">
                     <div>
                       <span className="font-bold text-gray-700">Invoice:</span>
                       <p className="font-semibold text-gray-900">{selectedTour.invoice}</p>
-                    </div>
-                    <div>
-                      <span className="font-bold text-gray-700">Group Pax:</span>
-                      <p className="font-semibold text-gray-900">{selectedTour.pax}</p>
                     </div>
                     <div>
                       <span className="font-bold text-gray-700">Tour Pax:</span>

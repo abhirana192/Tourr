@@ -567,19 +567,12 @@ export async function saveFlightGroups(tourId: string, groups: Array<Record<stri
     }
   }
 
-  const firstGroup = groups[0];
-  const leaderParts = String(firstGroup?.leader || "").trim().split(/\s+/);
   const updated = await updateTour(tourId, {
     flight_groups: JSON.stringify(groups),
     schedule_start_date: scheduleStartDate,
     start_date: firstArrivalDate || tour.start_date,
     arrival: arrivalGroups[0]?.arrival || "",
     departure: departureGroups[departureGroups.length - 1]?.departure || "",
-    ...(firstGroup ? {
-      leader: firstGroup.leader,
-      leader_first_name: leaderParts[0] || "",
-      leader_last_name: leaderParts.slice(1).join(" "),
-    } : {}),
     ...(scheduleData ? { activity_schedule: JSON.stringify(scheduleData) } : {}),
   });
 
