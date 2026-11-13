@@ -114,6 +114,16 @@ const PERIOD_TRANSLATIONS: Record<DayPeriod, { zh: string; ja: string }> = {
 };
 
 const PERIODS: DayPeriod[] = ["Morning", "Afternoon", "Night"];
+const HOTEL_OPTIONS = [
+  "Explorer Hotel",
+  "Chateau Nova Yellowknife",
+  "Nova Inn Yellowknife",
+  "Quality Inn & Suites Yellowknife",
+  "Capital Suites Yellowknife",
+  "Super 8 by Wyndham Yellowknife",
+  "Discovery Inn",
+  "Airbnb",
+];
 const ACTIVITY_COLUMNS: Record<DayPeriod, ActivityColumn> = {
   Morning: "arrival",
   Afternoon: "planned",
@@ -320,6 +330,7 @@ export default function Arrival() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [schedules, setSchedules] = useState<{ [tourId: string]: ActivitySchedule }>({});
+  const [hotelStays, setHotelStays] = useState<Array<{ date: string; hotel: string }>>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [selectedDayForActivity, setSelectedDayForActivity] = useState<number | null>(null);
@@ -833,6 +844,10 @@ export default function Arrival() {
     setSelectedColumnForActivity(null);
   };
 
+  const handleHotelStayChange = (date: string, hotel: string) => {
+    setHotelStays((current) => current.map((stay) => stay.date === date ? { ...stay, hotel } : stay));
+  };
+
   const handleNoteChange = (dayIndex: number, noteText: string) => {
     if (!selectedTour) return;
 
@@ -852,7 +867,7 @@ export default function Arrival() {
 
   const handleSaveSchedule = async () => {
     if (!selectedTour) return;
-    setPendingScheduleData(schedules[selectedTour.id]);
+    setPendingScheduleData({ schedule: schedules[selectedTour.id], hotelStays });
     setShowEmailDialog(true);
   };
 
@@ -872,7 +887,8 @@ export default function Arrival() {
         method: "POST",
         headers,
         body: JSON.stringify({
-          schedule: pendingScheduleData,
+          schedule: pendingScheduleData.schedule,
+          hotel_stays: pendingScheduleData.hotelStays,
           customRecipients: recipients,
         }),
       });
@@ -882,6 +898,10 @@ export default function Arrival() {
       }
 
       const result = await response.json();
+      if (result.data) {
+        setSelectedTour(result.data);
+        setTours((current) => current.map((tour) => tour.id === result.data.id ? result.data : tour));
+      }
 
       if (result.emailSent) {
         const emailTime = new Date(result.emailSent.timestamp).toLocaleTimeString();
@@ -906,6 +926,10 @@ export default function Arrival() {
   };
 
   const handleConfirmEdit = () => {
+    setHotelStays(dayItinerary.slice(0, -1).map((day) => ({
+      date: day.date,
+      hotel: day.hotelStay === "-" ? "" : day.hotelStay,
+    })));
     setIsEditMode(true);
     setShowEditConfirmation(false);
     toast.success("Schedule is now editable");
@@ -2115,7 +2139,18 @@ export default function Arrival() {
                           <span className="text-gray-500">—</span>
                         ) : (
                           <>
-                            <div>{day.hotelStay !== "-" ? day.hotelStay : <span className="text-gray-500">Not set</span>}</div>
+                            {isEditMode ? (
+                              <input
+                                type="text"
+                                list="arrival-hotel-options"
+                                value={hotelStays.find((stay) => stay.date === day.date)?.hotel ?? (day.hotelStay === "-" ? "" : day.hotelStay)}
+                                onChange={(event) => handleHotelStayChange(day.date, event.target.value)}
+                                placeholder="Choose or enter hotel"
+                                className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm font-medium text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                              />
+                            ) : (
+                              <div>{day.hotelStay !== "-" ? day.hotelStay : <span className="text-gray-500">Not set</span>}</div>
+                            )}
                             <div className="mt-1 text-xs font-medium text-gray-500">Night of {day.date}</div>
                           </>
                         )}
@@ -2162,6 +2197,10 @@ export default function Arrival() {
         )}
 
         {/* Activity Picker Modal */}
+        <datalist id="arrival-hotel-options">
+          {HOTEL_OPTIONS.map((hotel) => <option key={hotel} value={hotel} />)}
+        </datalist>
+
         <ActivityPickerModal
           open={activityPickerOpen}
           onOpenChange={setActivityPickerOpen}

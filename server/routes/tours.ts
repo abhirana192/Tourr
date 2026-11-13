@@ -306,7 +306,7 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
   try {
     const currentUser = getSessionFromRequest(req);
     const { id } = req.params;
-    const { schedule, customRecipients } = req.body;
+    const { schedule, hotel_stays, customRecipients } = req.body;
 
     if (!id || !schedule) {
       res.status(400).json({ error: "Missing tour ID or schedule data" });
@@ -322,6 +322,11 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
 
     const scheduleJson = JSON.stringify(schedule);
     const oldSchedule = tour.activity_schedule;
+    const hotelStays = Array.isArray(hotel_stays)
+      ? hotel_stays.filter((stay: any) => typeof stay?.date === "string" && typeof stay?.hotel === "string")
+      : undefined;
+    const hotelStaysJson = hotelStays ? JSON.stringify(hotelStays) : undefined;
+    const hotelStaysChanged = hotelStaysJson !== undefined && hotelStaysJson !== (tour.hotel_stays || "[]");
 
     // Extract activities from schedule and determine which flags to set
     const presentActivities = extractActivitiesFromSchedule(schedule);
@@ -337,7 +342,10 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
       nlt: presentActivities.has("nlt") ? "Yes" : "No",
     };
 
-    await updateTourInSqlite(id, activityFlags);
+    await updateTourInSqlite(id, {
+      ...activityFlags,
+      ...(hotelStaysJson !== undefined ? { hotel_stays: hotelStaysJson } : {}),
+    });
     await saveScheduleInSqlite(id, schedule);
     const updated = await getTourByIdInSqlite(id);
 
@@ -348,8 +356,22 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
 
     // Send notification email if user is authenticated
     let emailResult = null;
-    if (currentUser && oldSchedule !== scheduleJson) {
+    if (currentUser && (oldSchedule !== scheduleJson || hotelStaysChanged)) {
       const changes = analyzeScheduleChanges(oldSchedule, schedule);
+      if (hotelStaysChanged && hotelStays) {
+        const describeHotelStays = (stays: Array<{ date: string; hotel: string }>) =>
+          stays.map((stay) => `${stay.date}: ${stay.hotel || "Not set"}`).join(", ") || "Not set";
+        let oldHotelStays: Array<{ date: string; hotel: string }> = [];
+        try {
+          oldHotelStays = JSON.parse(tour.hotel_stays || "[]");
+        } catch {
+          oldHotelStays = [];
+        }
+        changes["Hotel Stays"] = {
+          old: describeHotelStays(oldHotelStays),
+          new: describeHotelStays(hotelStays),
+        };
+      }
 
       const notification: EmailNotification = {
         action: "update",
