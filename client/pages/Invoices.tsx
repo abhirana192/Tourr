@@ -930,6 +930,7 @@ export default function Invoices() {
     ] as const : [
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
       ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
+      ["Total after tax", currency(subtotal + taxAmount), [255, 255, 255] as [number, number, number]],
       ["Payment / Credit (CAD)", currency(invoice.paymentCredit), [254, 240, 138] as [number, number, number]],
       ["Balance Due", currency(balanceDue), [132, 204, 22] as [number, number, number]],
     ] as const;
@@ -1510,7 +1511,7 @@ export default function Invoices() {
               <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(subtotal + taxAmount)}</div>
             </div>
             <label className="block text-sm font-medium">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} /></label>
-            {invoice.documentType === "invoice" && <label className="block text-sm font-medium">Payment / credit<Input className="mt-1" type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} /></label>}
+            {invoice.documentType === "invoice" && <label className="block text-sm font-medium">Payment / credit<div className="mt-1 flex items-center rounded-md border bg-background px-3"><span className="text-sm text-slate-500">$</span><Input className="border-0 shadow-none focus-visible:ring-0" type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} /></div></label>}
             <label className="block text-sm font-medium">Booking payment policy and terms<textarea className="mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} /></label>
           </div>}
 
@@ -1687,7 +1688,8 @@ export default function Invoices() {
                   <tr className="invoice-total-row"><td>Estimated Total</td><td className="bg-lime-500 text-right">{currency(subtotal + taxAmount)}</td></tr>
                 ) : (
                   <>
-                    <tr className="invoice-total-row"><td>Payment / Credit (CAD)</td><td className="bg-yellow-200 text-right"><input type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right" /></td></tr>
+                    <tr className="invoice-total-row"><td>Total after tax</td><td className="text-right">{currency(subtotal + taxAmount)}</td></tr>
+                    <tr className="invoice-total-row"><td>Payment / Credit (CAD)</td><td className="bg-yellow-200 text-right"><div className="flex items-center justify-end"><span>$</span><input type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right" /></div></td></tr>
                     <tr className="invoice-total-row"><td>Balance Due</td><td className="bg-lime-500 text-right">{currency(balanceDue)}</td></tr>
                   </>
                 )}
