@@ -316,6 +316,7 @@ async function initializeDatabase(): Promise<SqlJsDatabase> {
 
     db.run("PRAGMA foreign_keys = ON");
     initializeSchema(db);
+    backfillReservationNumbers(db);
 
     const admin = queryOne(db, "SELECT id FROM staff WHERE lower(first_name) = lower(?)", ["Admin"]);
     if (!admin) {
@@ -402,6 +403,36 @@ function formatTour(row: Record<string, any>): Record<string, any> {
   return { ...row, email: row.email || "", is_cancelled: row.is_cancelled === 1 || row.is_cancelled === true };
 }
 
+function generateReservationNumber(database: SqlJsDatabase) {
+  let reservationNumber = "";
+  do {
+    reservationNumber = `RES-${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+  } while (queryOne(database, "SELECT id FROM tours WHERE reservation_number = ? COLLATE NOCASE", [reservationNumber]));
+  return reservationNumber;
+}
+
+function backfillReservationNumbers(database: SqlJsDatabase) {
+  const seen = new Set<string>();
+  const tours = queryRows<{ id: string; reservation_number: string | null }>(
+    database,
+    "SELECT id, reservation_number FROM tours ORDER BY created_at ASC, id ASC",
+  );
+
+  for (const tour of tours) {
+    const reservationNumber = String(tour.reservation_number || "").trim();
+    const normalized = reservationNumber.toLowerCase();
+    if (!reservationNumber || seen.has(normalized)) {
+      const generated = generateReservationNumber(database);
+      database.run("UPDATE tours SET reservation_number = ? WHERE id = ?", [generated, tour.id]);
+      seen.add(generated.toLowerCase());
+    } else {
+      seen.add(normalized);
+    }
+  }
+
+  database.run("CREATE UNIQUE INDEX IF NOT EXISTS idx_tours_reservation_number ON tours(reservation_number COLLATE NOCASE)");
+}
+
 export async function getAllTours() {
   const database = await getDatabase();
   return queryRows(database, "SELECT * FROM tours ORDER BY start_date ASC").map(formatTour);
@@ -442,6 +473,7 @@ export async function createTour(data: any): Promise<any> {
   const tour = {
     ...data,
     id: data.id || `tour-${Date.now()}`,
+    reservation_number: generateReservationNumber(database),
     is_cancelled: data.is_cancelled === true,
     created_at: data.created_at || new Date().toISOString(),
   };
@@ -460,7 +492,7 @@ export async function updateTour(id: string, updates: any) {
   const current = await getTourById(id);
   if (!current) return null;
 
-  const fields = tourColumns.filter((column) => Object.prototype.hasOwnProperty.call(updates, column) && updates[column] !== undefined);
+  const fields = tourColumns.filter((column) => column !== "reservation_number" && Object.prototype.hasOwnProperty.call(updates, column) && updates[column] !== undefined);
   if (fields.length === 0) return current;
 
   if (fields.includes("invoice")) {

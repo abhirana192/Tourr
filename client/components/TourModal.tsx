@@ -843,17 +843,17 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               />
             </div>
 
-            {/* RESERVATION NUMBER */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Reservation Number
+                Reservation ID
               </label>
               <Input
                 type="text"
                 name="reservation_number"
                 value={formData.reservation_number}
-                onChange={handleChange}
-                className="border border-gray-300 rounded px-3 py-2 w-full"
+                placeholder="Generated automatically when saved"
+                readOnly
+                className="border border-gray-300 rounded px-3 py-2 w-full read-only:bg-gray-100"
               />
             </div>
 
