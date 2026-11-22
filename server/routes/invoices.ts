@@ -98,9 +98,9 @@ export const saveInvoice: RequestHandler = async (req, res) => {
   if (!invoice || typeof invoice !== "object" || typeof invoice.id !== "string" || !invoice.id ||
     (isQuotation
       ? invoice.quotationNumber !== undefined && typeof invoice.quotationNumber !== "string"
-      : typeof invoice.invoiceNumber !== "string" || !invoice.invoiceNumber.trim()) ||
-    typeof invoice.customerName !== "string" || !Array.isArray(invoice.items)) {
-    res.status(400).json({ error: isQuotation ? "Quotation reference must be text" : "Enter an invoice number before saving" });
+      : typeof invoice.invoiceNumber !== "string" || !invoice.invoiceNumber.trim() || typeof invoice.customerName !== "string" || !invoice.customerName.trim()) ||
+    (isQuotation && typeof invoice.customerName !== "string") || !Array.isArray(invoice.items)) {
+    res.status(400).json({ error: isQuotation ? "Invalid quotation details" : "Enter the guest name and invoice number before saving" });
     return;
   }
 
@@ -188,16 +188,21 @@ export const emailInvoice: RequestHandler = async (req, res) => {
 
   try {
     const savedInvoice = (await getInvoicesFromSqlite()).find((entry: any) => entry.id === invoiceId);
-    if (!savedInvoice?.tourId) {
-      res.status(409).json({ error: "Assign a guest and save the invoice before sending" });
-      return;
-    }
-    const assignedTour = await getTourById(savedInvoice.tourId);
-    if (!assignedTour || assignedTour.is_cancelled) {
-      res.status(409).json({ error: "The assigned guest tour is no longer available" });
+    if (!savedInvoice) {
+      res.status(404).json({ error: "Saved document not found" });
       return;
     }
     const isQuotation = savedInvoice.documentType === "quotation";
+    if (savedInvoice.tourId) {
+      const assignedTour = await getTourById(savedInvoice.tourId);
+      if (!assignedTour || assignedTour.is_cancelled) {
+        res.status(409).json({ error: "The assigned guest tour is no longer available" });
+        return;
+      }
+    } else if (!isQuotation) {
+      res.status(409).json({ error: "Save the invoice with guest details before sending" });
+      return;
+    }
     const reference = (isQuotation ? savedInvoice.quotationNumber : savedInvoice.invoiceNumber) || "from JiGuang Tour";
     const subject = `${isQuotation ? "Quotation" : "Invoice"} ${String(reference).replace(/[\r\n]/g, " ").slice(0, 80)}`;
 

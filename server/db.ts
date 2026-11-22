@@ -742,21 +742,76 @@ function syncTourPaymentFromInvoices(database: SqlJsDatabase, tourId: string, up
   }
 }
 
+function createTourFromInvoice(
+  database: SqlJsDatabase,
+  invoice: Record<string, unknown>,
+  tourId: string,
+  invoiceNumber: string,
+  createdAt: string,
+) {
+  const customerName = String(invoice.customerName || "").trim();
+  const nameParts = customerName.split(/\s+/);
+  const items = Array.isArray(invoice.items) ? invoice.items as Array<Record<string, unknown>> : [];
+  const tour = {
+    id: tourId,
+    invoice: invoiceNumber,
+    language: "",
+    name: String(items[0]?.description || invoice.description || "Tour package").trim(),
+    email: String(invoice.customerEmail || "").trim(),
+    pax: Math.max(1, Math.floor(Number(invoice.guestCount) || Number(items[0]?.quantity) || 1)),
+    group_id: "",
+    dnr: "",
+    td: "",
+    agent: "",
+    arrival: String(invoice.periodStart || ""),
+    departure: String(invoice.periodEnd || ""),
+    accommodation: "",
+    hotel_stays: "[]",
+    gears: "",
+    snowshoe: "",
+    nlt: "",
+    city_tour: "",
+    hiking: "",
+    fishing: "",
+    dog_sledging: "",
+    snowmobile_atv: "",
+    aurora_village: "",
+    aurora_village_activity: "",
+    payment: invoiceBalanceDue(invoice).toFixed(2),
+    reservation_number: generateReservationNumber(database),
+    remarks: String(invoice.remarks || ""),
+    start_date: String(invoice.periodStart || ""),
+    leader: customerName,
+    leader_first_name: nameParts[0] || "",
+    leader_last_name: nameParts.slice(1).join(" "),
+    members: "",
+    is_cancelled: false,
+    created_at: createdAt,
+  };
+  const columns = ["id", ...tourColumns, "created_at"];
+  database.run(
+    `INSERT INTO tours (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+    columns.map((column) => serializeValue(tour[column as keyof typeof tour])),
+  );
+}
+
 export async function saveInvoice(invoice: Record<string, unknown>) {
   const database = await getDatabase();
   const now = new Date().toISOString();
   const documentType = invoice.documentType === "quotation" ? "quotation" : "invoice";
-  const tourId = typeof invoice.tourId === "string" ? invoice.tourId : "";
+  const existing = queryOne<{ tour_id: string; created_at: string; document_type: string; document_json: string }>(database, "SELECT tour_id, created_at, document_type, document_json FROM invoices WHERE id = ?", [invoice.id]);
+  if (existing && existing.document_type !== documentType) throw new Error("A saved document cannot change type.");
+  if (existing?.document_type === "quotation" && JSON.parse(existing.document_json).convertedToInvoiceId) throw new Error("A converted quotation cannot be changed.");
+  let tourId = (typeof invoice.tourId === "string" && invoice.tourId) || existing?.tour_id || "";
+  const createTour = documentType === "invoice" && !tourId;
+  if (createTour) tourId = `invoice-tour-${crypto.randomUUID()}`;
   const invoiceNumber = documentType === "invoice"
     ? ensureUniqueInvoiceNumber(database, invoice.invoiceNumber, tourId, String(invoice.id))
     : "";
   const quotationNumber = documentType === "quotation"
     ? ensureUniqueQuotationNumber(database, invoice.quotationNumber, String(invoice.id))
     : "";
-  const existing = queryOne<{ tour_id: string; created_at: string; document_type: string; document_json: string }>(database, "SELECT tour_id, created_at, document_type, document_json FROM invoices WHERE id = ?", [invoice.id]);
-  if (existing && existing.document_type !== documentType) throw new Error("A saved document cannot change type.");
-  if (existing?.document_type === "quotation" && JSON.parse(existing.document_json).convertedToInvoiceId) throw new Error("A converted quotation cannot be changed.");
-  const savedInvoice = { ...invoice, documentType, invoiceNumber, quotationNumber, createdAt: existing?.created_at || now, updatedAt: now };
+  const savedInvoice = { ...invoice, tourId, documentType, invoiceNumber, quotationNumber, createdAt: existing?.created_at || now, updatedAt: now };
   const convertedFromQuotationId = documentType === "invoice" && typeof invoice.convertedFromQuotationId === "string"
     ? invoice.convertedFromQuotationId
     : "";
@@ -785,6 +840,8 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
        quotation_number = excluded.quotation_number`,
     [invoice.id, tourId, invoiceNumber, invoice.customerName || "", JSON.stringify(savedInvoice), existing?.created_at || now, now, documentType, quotationNumber],
   );
+
+  if (createTour) createTourFromInvoice(database, savedInvoice, tourId, invoiceNumber, now);
 
   if (existing?.document_type === "invoice" && existing.tour_id && existing.tour_id !== tourId) {
     const otherInvoice = queryOne<{ invoice_number: string }>(

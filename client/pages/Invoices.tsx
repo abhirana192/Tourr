@@ -52,6 +52,7 @@ type InvoiceDocument = {
   orderRef: string;
   customerName: string;
   customerEmail: string;
+  guestCount: number;
   description: string;
   periodStart: string;
   periodEnd: string;
@@ -107,6 +108,7 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
   orderRef: "",
   customerName: "",
   customerEmail: "",
+  guestCount: 1,
   description: "",
   periodStart: "",
   periodEnd: "",
@@ -278,7 +280,7 @@ export default function Invoices() {
     return `${entry.documentType === "quotation" ? entry.quotationNumber : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
       .toLowerCase().includes(normalizedSearch);
   }) : [];
-  const canEmailDocument = Boolean(invoice.tourId && invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id) && tours.some((tour) => tour.id === invoice.tourId));
+  const canEmailDocument = Boolean(invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id) && (isQuotation || tours.some((tour) => tour.id === invoice.tourId)));
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
     if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
       toast.error("A converted quotation cannot be changed");
@@ -310,6 +312,7 @@ export default function Invoices() {
       invoiceNumber: documentType === "invoice" ? invoiceNumber : "",
       customerName: tourCustomerName(tour),
       customerEmail: tour.email || "",
+      guestCount: Math.max(1, Number(tour.pax) || 1),
       description: `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
       periodStart: tour.start_date || "",
       periodEnd: datePart(tour.departure),
@@ -364,6 +367,10 @@ export default function Invoices() {
       toast.error("Enter a unique invoice number before saving");
       return null;
     }
+    if (!isQuotation && !invoice.customerName.trim()) {
+      toast.error("Enter the guest name before saving the invoice");
+      return null;
+    }
     setSaving(true);
     try {
       const response = await fetch("/api/invoices", {
@@ -376,7 +383,7 @@ export default function Invoices() {
       setInvoice(result);
       setDocumentStarted(true);
   
-      setSelectedGuestId(result.documentType === "quotation" ? result.tourId : "");
+      setSelectedGuestId(result.tourId || "");
       setSelectedSavedId(result.id);
       setInvoiceSaved(true);
       const previousDocument = savedInvoices.find((entry) => entry.id === result.id);
@@ -390,6 +397,16 @@ export default function Invoices() {
           const balanceDue = tourInvoices.reduce((sum, entry) => sum + invoiceBalanceDueValue(entry), 0);
           return { ...tour, invoice: latestInvoice?.invoiceNumber || "", payment: balanceDue.toFixed(2) };
         }));
+        if (result.tourId && !tours.some((tour) => tour.id === result.tourId)) {
+          try {
+            const toursResponse = await fetch("/api/tours");
+            if (!toursResponse.ok) throw new Error("Could not refresh Schedule tours");
+            const latestTours = await toursResponse.json();
+            setTours(Array.isArray(latestTours) ? latestTours.filter((tour: Tour) => !tour.is_cancelled) : []);
+          } catch {
+            toast.info("Invoice saved; refresh Schedule to load its new tour.");
+          }
+        }
       }
       setSavedInvoices((current) => [
         result,
@@ -397,7 +414,9 @@ export default function Invoices() {
           ? { ...entry, convertedToInvoiceId: result.id, updatedAt: result.updatedAt }
           : entry),
       ]);
-      toast.success(`${result.documentType === "quotation" ? "Quotation" : "Invoice"} saved`);
+      toast.success(result.documentType === "invoice" && !invoice.tourId
+        ? "Invoice saved and tour added to Schedule"
+        : `${result.documentType === "quotation" ? "Quotation" : "Invoice"} saved`);
       if (workflowOpen && workflowStep === "edit") {
         setTourSearch(result.customerName || result.quotationNumber || result.invoiceNumber);
         setDocumentStarted(false);
@@ -475,6 +494,7 @@ export default function Invoices() {
       invoiceDate: localDate(),
       customerName: tourCustomerName(tour),
       customerEmail: tour.email || "",
+      guestCount: Math.max(1, Number(tour.pax) || 1),
       description: preset.document.description || `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
       periodStart: tour.start_date || "",
       periodEnd: datePart(tour.departure),
@@ -706,8 +726,9 @@ export default function Invoices() {
     text("BILL TO:", margin, 122, contentWidth, 11, true);
     text(invoice.customerName, margin, 138, contentWidth, 10, true);
     text(invoice.customerEmail, margin, 150, contentWidth, 8);
+    text(`Guests: ${Math.max(1, Number(invoice.guestCount) || 1)}`, margin, 162, contentWidth, 8);
 
-    let y = 163;
+    let y = 175;
     const descriptionWidth = contentWidth / 2;
     const dateWidth = (contentWidth - descriptionWidth) / 2;
     const topHeaders = [["Description", descriptionWidth], ["Period of Tour", dateWidth + dateWidth]] as const;
@@ -824,7 +845,7 @@ export default function Invoices() {
 
   const sendInvoice = async () => {
     if (!canEmailDocument) {
-      toast.error(`Select a guest and save the ${documentLabel.toLowerCase()} before sending`);
+      toast.error(`Save the ${documentLabel.toLowerCase()} before sending`);
       return;
     }
     const manualRecipients = recipientInput.split(/[;,\s]+/).map((email) => email.trim()).filter(Boolean);
@@ -886,13 +907,24 @@ export default function Invoices() {
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
         <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => openExistingGuestInvoice(entry)}>{active ? "Editing" : "Open / edit"}</Button>
-        <Button size="sm" variant="outline" disabled={!entry.tourId || !tours.some((tour) => tour.id === entry.tourId)} onClick={() => openSavedInvoiceEmail(entry)} title={!entry.tourId ? "Select a guest before emailing" : undefined}><Mail /> Email</Button>
+        <Button size="sm" variant="outline" disabled={entry.documentType !== "quotation" && (!entry.tourId || !tours.some((tour) => tour.id === entry.tourId))} onClick={() => openSavedInvoiceEmail(entry)}><Mail /> Email</Button>
         {isSavedQuotation && entry.status !== "accepted" && !entry.convertedToInvoiceId && <Button size="sm" variant="outline" onClick={() => void markQuotationAccepted(entry)}>Mark accepted</Button>}
         {isSavedQuotation && entry.status === "accepted" && !entry.convertedToInvoiceId && <Button size="sm" onClick={() => convertAcceptedQuotation(entry)}>Convert to invoice</Button>}
         <Button size="icon" variant="ghost" aria-label={`Delete ${isSavedQuotation ? "quotation" : "invoice"} ${reference || "unnumbered"} for ${entry.customerName || "unnamed customer"}`} onClick={() => setDeleteInvoiceId(entry.id)} className="text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></Button>
       </div>
     </div>;
   });
+
+  const beginBlankDocument = (documentType: "invoice" | "quotation") => {
+    setDocumentStarted(true);
+    setStandalonePresetDraft(false);
+    setEditingPresetId("");
+    setInvoice(createEmptyInvoice(documentType));
+    setPresetName("");
+    setSelectedGuestId("");
+    setSelectedSavedId("");
+    setInvoiceSaved(false);
+  };
 
   const beginBlankPreset = () => {
     setDocumentStarted(true);
@@ -1067,13 +1099,15 @@ export default function Invoices() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-3xl font-bold text-slate-900">Guest Invoices &amp; Quotations</h1>
-              <p className="mt-1 text-sm text-slate-600">{standalonePresetDraft ? "Create a reusable quotation without assigning it to a guest." : "Choose a quotation type, find a guest, and follow the guided steps."}</p>
+              <p className="mt-1 text-sm text-slate-600">{standalonePresetDraft ? "Create a reusable quotation preset." : "Create a quotation or invoice directly, or choose a scheduled guest."}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={returnHome}><Home /> Home</Button>
               {!editingPresetId && !standalonePresetDraft && <>
-                <Button variant="outline" onClick={beginBlankPreset}><FilePlus2 /> Start blank quotation</Button>
-                <Button onClick={openPresetLibrary}><FilePlus2 /> Quotation preset</Button>
+                <Button variant="outline" onClick={() => beginBlankDocument("quotation")}><FilePlus2 /> Start blank quotation</Button>
+                <Button variant="outline" onClick={() => beginBlankDocument("invoice")}><FilePlus2 /> Start blank invoice</Button>
+                <Button variant="outline" onClick={beginBlankPreset}><FilePlus2 /> New quotation preset</Button>
+                <Button onClick={openPresetLibrary}><FilePlus2 /> Quotation preset library</Button>
               </>}
             </div>
           </div>
@@ -1132,7 +1166,7 @@ export default function Invoices() {
             <Button variant="outline" onClick={handlePrint}>
               <Printer /> Print / Save PDF
             </Button>
-            {!editingPresetId && !standalonePresetDraft && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!invoice.tourId ? "Select a guest before sending" : !invoiceSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
+            {!editingPresetId && !standalonePresetDraft && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!invoiceSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
               <Mail /> Email {documentLabel.toLowerCase()}
             </Button>}
           </div>}
@@ -1286,6 +1320,7 @@ export default function Invoices() {
             {!editingPresetId && <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Guest name<Input className="mt-1" value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} /></label>
               <label className="text-sm font-medium">Guest email<Input className="mt-1" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} /></label>
+              <label className="text-sm font-medium">Number of guests<Input className="mt-1" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} /></label>
               <label className="text-sm font-medium">Document date<Input className="mt-1" type="date" value={invoice.invoiceDate} onChange={(event) => updateInvoice("invoiceDate", event.target.value)} /></label>
               <label className="text-sm font-medium">Tour start<Input className="mt-1" type="date" value={invoice.periodStart} onChange={(event) => updateInvoice("periodStart", event.target.value)} /></label>
               <label className="text-sm font-medium">Tour end<Input className="mt-1" type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} /></label>
@@ -1363,7 +1398,7 @@ export default function Invoices() {
       </Dialog>
 
       {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : !documentStarted ? (
-        <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Search for a scheduled guest or choose one of the quotation options above to begin. Your document will open here after you choose an action.</div>
+        <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Start a blank quotation or invoice, choose a quotation preset, or search for an existing scheduled guest.</div>
       ) : (
         <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-4 ring-blue-400 ring-offset-2" : ""}`}>
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
@@ -1403,6 +1438,9 @@ export default function Invoices() {
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
               <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="invoice-field !p-0 text-xs text-slate-600" />
+              <label className="mt-1 flex items-center gap-2 text-xs font-semibold">Guests
+                <input type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} className="invoice-field w-16 !p-0 text-center" />
+              </label>
             </>}
           </section>
 
