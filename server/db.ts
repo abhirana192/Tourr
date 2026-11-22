@@ -124,6 +124,17 @@ function generateQuotationNumber(database: SqlJsDatabase) {
   return quotationNumber;
 }
 
+function ensureUniqueQuotationName(database: SqlJsDatabase, value: unknown, ignoredInvoiceId = "") {
+  const quotationName = String(value ?? "").trim();
+  if (!quotationName) throw new Error("Enter a name for this quotation.");
+  const conflict = queryOne(database,
+    "SELECT id FROM invoices WHERE document_type = 'quotation' AND lower(trim(quotation_name)) = lower(?) AND id <> ? LIMIT 1",
+    [quotationName, ignoredInvoiceId],
+  );
+  if (conflict) throw new Error("A quotation with this name already exists. Choose a unique name.");
+  return quotationName;
+}
+
 function ensureUniqueQuotationNumber(database: SqlJsDatabase, value: unknown, ignoredInvoiceId = "") {
   const quotationNumber = String(value ?? "").trim();
   if (!quotationNumber) return generateQuotationNumber(database);
@@ -264,13 +275,15 @@ function initializeSchema(database: SqlJsDatabase) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       document_type TEXT NOT NULL DEFAULT 'invoice',
-      quotation_number TEXT NOT NULL DEFAULT ''
+      quotation_number TEXT NOT NULL DEFAULT '',
+      quotation_name TEXT NOT NULL DEFAULT ''
     )
   `);
 
   const invoiceColumns = new Set(queryRows<{ name: string }>(database, "PRAGMA table_info(invoices)").map((column) => column.name));
   if (!invoiceColumns.has("document_type")) database.run("ALTER TABLE invoices ADD COLUMN document_type TEXT NOT NULL DEFAULT 'invoice'");
   if (!invoiceColumns.has("quotation_number")) database.run("ALTER TABLE invoices ADD COLUMN quotation_number TEXT NOT NULL DEFAULT ''");
+  if (!invoiceColumns.has("quotation_name")) database.run("ALTER TABLE invoices ADD COLUMN quotation_name TEXT NOT NULL DEFAULT ''");
   database.run("CREATE TABLE IF NOT EXISTS quotation_reference_sequence (id INTEGER PRIMARY KEY CHECK (id = 1), next_number INTEGER NOT NULL)");
   database.run("INSERT OR IGNORE INTO quotation_reference_sequence (id, next_number) VALUES (1, 1)");
   database.run("CREATE TABLE IF NOT EXISTS reservation_number_sequence (id INTEGER PRIMARY KEY CHECK (id = 1), next_number INTEGER NOT NULL)");
@@ -289,6 +302,7 @@ function initializeSchema(database: SqlJsDatabase) {
   `);
 
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_start_date ON tours(start_date)");
+  database.run("CREATE UNIQUE INDEX IF NOT EXISTS idx_quotation_name_unique ON invoices(lower(trim(quotation_name))) WHERE document_type = 'quotation' AND trim(quotation_name) <> ''");
   database.run("CREATE INDEX IF NOT EXISTS idx_quotation_presets_name ON quotation_presets(name)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_invoice ON tours(invoice)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_name ON tours(name)");
@@ -675,8 +689,8 @@ export async function deleteAssignment(id: string) {
 
 export async function getInvoices() {
   const database = await getDatabase();
-  return queryRows<{ document_json: string; created_at: string; updated_at: string; document_type: string; quotation_number: string }>(database, "SELECT document_json, created_at, updated_at, document_type, quotation_number FROM invoices ORDER BY updated_at DESC")
-    .map(({ document_json, created_at, updated_at, document_type, quotation_number }) => ({ ...JSON.parse(document_json), documentType: document_type, quotationNumber: quotation_number, createdAt: created_at, updatedAt: updated_at }));
+  return queryRows<{ document_json: string; created_at: string; updated_at: string; document_type: string; quotation_number: string; quotation_name: string }>(database, "SELECT document_json, created_at, updated_at, document_type, quotation_number, quotation_name FROM invoices ORDER BY updated_at DESC")
+    .map(({ document_json, created_at, updated_at, document_type, quotation_number, quotation_name }) => ({ ...JSON.parse(document_json), documentType: document_type, quotationNumber: quotation_number, quotationName: quotation_name || "", createdAt: created_at, updatedAt: updated_at }));
 }
 
 export async function getQuotationPresets(search = "", page = 1, pageSize = 20) {
@@ -845,10 +859,13 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   const invoiceNumber = documentType === "invoice"
     ? ensureUniqueInvoiceNumber(database, invoice.invoiceNumber, tourId, String(invoice.id))
     : "";
+  const quotationName = documentType === "quotation"
+    ? ensureUniqueQuotationName(database, invoice.quotationName, String(invoice.id))
+    : "";
   const quotationNumber = documentType === "quotation"
     ? ensureUniqueQuotationNumber(database, invoice.quotationNumber, String(invoice.id))
     : "";
-  const savedInvoice = { ...invoice, gst: invoiceTax(invoice), tourId, documentType, invoiceNumber, quotationNumber, createdAt: existing?.created_at || now, updatedAt: now };
+  const savedInvoice = { ...invoice, gst: invoiceTax(invoice), tourId, documentType, invoiceNumber, quotationNumber, quotationName, createdAt: existing?.created_at || now, updatedAt: now };
   const convertedFromQuotationId = documentType === "invoice" && typeof invoice.convertedFromQuotationId === "string"
     ? invoice.convertedFromQuotationId
     : "";
@@ -865,8 +882,8 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   }
 
   database.run(
-    `INSERT INTO invoices (id, tour_id, invoice_number, customer_name, document_json, created_at, updated_at, document_type, quotation_number)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO invoices (id, tour_id, invoice_number, customer_name, document_json, created_at, updated_at, document_type, quotation_number, quotation_name)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        tour_id = excluded.tour_id,
        invoice_number = excluded.invoice_number,
@@ -874,8 +891,9 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
        document_json = excluded.document_json,
        updated_at = excluded.updated_at,
        document_type = excluded.document_type,
-       quotation_number = excluded.quotation_number`,
-    [invoice.id, tourId, invoiceNumber, invoice.customerName || "", JSON.stringify(savedInvoice), existing?.created_at || now, now, documentType, quotationNumber],
+       quotation_number = excluded.quotation_number,
+       quotation_name = excluded.quotation_name`,
+    [invoice.id, tourId, invoiceNumber, invoice.customerName || "", JSON.stringify(savedInvoice), existing?.created_at || now, now, documentType, quotationNumber, quotationName],
   );
 
   if (createTour) createTourFromInvoice(database, savedInvoice, tourId, invoiceNumber, now);
@@ -890,7 +908,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
     syncTourPaymentFromInvoices(database, existing.tour_id, now);
   }
   if (documentType === "invoice" && tourId) {
-    const guestCount = Math.max(1, Math.floor(Number(savedInvoice.guestCount) || 1));
+    const guestCount = Math.max(1, Math.floor(Number(invoice.guestCount) || 1));
     database.run("UPDATE tours SET invoice = ?, pax = ?, updated_at = ? WHERE id = ?", [invoiceNumber, guestCount, now, tourId]);
     syncTourActivitiesFromInvoice(database, tourId, savedInvoice, now);
     syncTourPaymentFromInvoices(database, tourId, now);

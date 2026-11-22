@@ -97,7 +97,7 @@ export const saveInvoice: RequestHandler = async (req, res) => {
   const isQuotation = invoice?.documentType === "quotation";
   if (!invoice || typeof invoice !== "object" || typeof invoice.id !== "string" || !invoice.id ||
     (isQuotation
-      ? invoice.quotationNumber !== undefined && typeof invoice.quotationNumber !== "string"
+      ? typeof invoice.quotationName !== "string" || !invoice.quotationName.trim() || invoice.quotationNumber !== undefined && typeof invoice.quotationNumber !== "string"
       : typeof invoice.invoiceNumber !== "string" || !invoice.invoiceNumber.trim() || typeof invoice.customerName !== "string" || !invoice.customerName.trim()) ||
     (isQuotation && typeof invoice.customerName !== "string") || !Array.isArray(invoice.items)) {
     res.status(400).json({ error: isQuotation ? "Invalid quotation details" : "Enter the guest name and invoice number before saving" });
@@ -108,9 +108,9 @@ export const saveInvoice: RequestHandler = async (req, res) => {
     res.json(await saveInvoiceToSqlite(invoice));
   } catch (error) {
     console.error("Error saving invoice:", error);
-    const duplicateReference = error instanceof Error && /already exists/.test(error.message);
+    const duplicateQuotationName = error instanceof Error && /idx_quotation_name_unique/.test(error.message);
     const conflict = error instanceof Error && /already exists|Only accepted quotations|already been converted|no longer exists|cannot change type|converted quotation cannot be changed/.test(error.message);
-    res.status(conflict ? 409 : 500).json({ error: duplicateReference || conflict ? error.message : "Failed to save invoice" });
+    res.status(conflict || duplicateQuotationName ? 409 : 500).json({ error: duplicateQuotationName ? "A quotation with this name already exists. Choose a unique name." : conflict ? error.message : "Failed to save invoice" });
   }
 };
 
