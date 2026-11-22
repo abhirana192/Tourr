@@ -1159,18 +1159,20 @@ export default function Arrival() {
         ].map(({ meal, mealTime, chinese }, mealIndex) => {
           const code = String(previousVoucherCount + passengerIndex * voucherDates.length * 2 + dayIndex * 2 + mealIndex + 1);
           return `
-            <article class="voucher">
-              <div class="serial">${code}</div>
-              <div class="voucher-content">
-                <div class="brand"><span class="brand-name">Jiguang Tour</span><span class="brand-cn">极光旅游</span></div>
-                <h1>Meal Voucher <span>餐券</span></h1>
-                <div class="details">
-                  <div><span>Effective Date / 有效日期</span><strong>${effectiveDate || "—"}</strong></div>
-                  <div><span>Meal / 餐别</span><strong>${meal} · ${chinese}</strong></div>
-                </div>
-                <div class="restaurant">Red Apple Restaurant · Discovery Inn · 4701 Franklin Ave</div>
-                <div class="footer"><span>${mealTime}</span><span>Group ${groupId} · Flight Group ${flightGroupNumber} · ${guestName}</span></div>
-              </div>
+            <article class="voucher ${meal.toLowerCase()}">
+              <header class="voucher-header">
+                <div class="brand-lockup"><span class="brand-mark">JT</span><span><strong>JIGUANG TOUR</strong><small>DINING PASS</small></span></div>
+                <div class="voucher-number"><small>VOUCHER</small><strong>${code}</strong></div>
+              </header>
+              <section class="meal-banner">
+                <div><small>MEAL VOUCHER · 餐券</small><h1>${meal}</h1><span class="meal-chinese">${chinese}</span></div>
+                <div class="service-time">${mealTime}</div>
+              </section>
+              <section class="voucher-details">
+                <div><small>VALID DATE</small><strong>${effectiveDate || "—"}</strong></div>
+                <div class="restaurant"><small>RESTAURANT</small><strong>Red Apple Restaurant</strong><span>Discovery Inn · 4701 Franklin Ave</span></div>
+              </section>
+              <footer class="voucher-footer"><strong>${guestName}</strong><span>Group ${groupId} · Flight Group ${flightGroupNumber}</span></footer>
             </article>
           `;
         }).join("");
@@ -1186,23 +1188,32 @@ export default function Arrival() {
           <style>
             @page { size: A4 portrait; margin: 8mm; }
             * { box-sizing: border-box; }
-            body { margin: 0; color: #241b1b; font-family: Arial, sans-serif; }
-            .voucher-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4mm; }
-            .voucher { display: flex; height: 49mm; overflow: hidden; border: 1px solid #a96969; background: #e8b5b5; break-inside: avoid; page-break-inside: avoid; }
-            .serial { display: flex; width: 9mm; flex: 0 0 9mm; align-items: center; justify-content: center; border-right: 1px solid #b27a7a; font-size: 9pt; font-weight: 700; writing-mode: vertical-rl; transform: rotate(180deg); }
-            .voucher-content { display: flex; min-width: 0; flex: 1; flex-direction: column; justify-content: space-between; padding: 3mm 4mm; }
-            .brand { display: flex; align-items: center; justify-content: space-between; }
-            .brand-name { font-size: 9pt; font-weight: 800; }
-            .brand-cn { font-size: 11pt; font-weight: 800; }
-            h1 { margin: 0; text-align: center; font-family: Georgia, serif; font-size: 17pt; }
-            h1 span { font-family: Arial, sans-serif; font-size: 12pt; }
-            .details { display: flex; justify-content: space-between; gap: 3mm; }
-            .details div { display: flex; flex-direction: column; gap: 1mm; }
-            .details span { font-size: 6.5pt; }
-            .details strong { font-size: 8pt; }
-            .restaurant { border-top: 1px solid #b27a7a; padding-top: 1.5mm; font-size: 7pt; font-weight: 700; text-align: center; }
-            .footer { display: flex; justify-content: space-between; gap: 2mm; font-size: 6.5pt; }
-            @media screen { body { padding: 12px; background: #f3f4f6; } .voucher { box-shadow: 0 1px 3px #0002; } }
+            body { margin: 0; color: #182b3c; font-family: Arial, sans-serif; }
+            .voucher-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5mm; }
+            .voucher { height: 56mm; overflow: hidden; border: 1px solid #d3dde5; border-radius: 3mm; background: #fff; break-inside: avoid; page-break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .voucher-header { display: flex; height: 12mm; align-items: center; justify-content: space-between; padding: 2mm 3mm; background: #17324a; color: #fff; }
+            .brand-lockup { display: flex; align-items: center; gap: 2mm; }
+            .brand-mark { display: grid; width: 8mm; height: 8mm; place-items: center; border: 1px solid #83c8c2; border-radius: 50%; color: #b6e3dc; font-size: 7pt; font-weight: 800; }
+            .brand-lockup strong, .brand-lockup small, .voucher-number small, .voucher-number strong { display: block; }
+            .brand-lockup strong { font-size: 8pt; letter-spacing: .7px; }
+            .brand-lockup small, .voucher-number small { margin-top: .5mm; color: #c4d1dc; font-size: 5.5pt; letter-spacing: 1px; }
+            .voucher-number { text-align: right; }
+            .voucher-number strong { margin-top: .5mm; color: #fff; font-size: 9pt; }
+            .meal-banner { display: flex; min-height: 20mm; align-items: center; justify-content: space-between; padding: 2.5mm 3mm; background: #e8f3f2; border-bottom: 1px solid #d5e6e4; }
+            .supper .meal-banner { background: #f8f0df; border-bottom-color: #eadcbc; }
+            .meal-banner small, .voucher-details small { color: #58717e; font-size: 5.5pt; font-weight: 700; letter-spacing: .8px; }
+            .meal-banner h1 { display: inline-block; margin: 1mm 2mm 0 0; color: #146b67; font-size: 17pt; line-height: 1; }
+            .supper .meal-banner h1 { color: #9a641e; }
+            .meal-chinese { color: #536975; font-size: 9pt; font-weight: 700; }
+            .service-time { padding: 1.5mm 2mm; border: 1px solid #c5dfdb; border-radius: 2mm; color: #175b58; font-size: 7pt; font-weight: 700; white-space: nowrap; }
+            .supper .service-time { border-color: #e8d6b3; color: #835719; }
+            .voucher-details { display: grid; grid-template-columns: .8fr 1.5fr; gap: 2mm; padding: 2.5mm 3mm; }
+            .voucher-details > div { display: flex; flex-direction: column; gap: 1mm; }
+            .voucher-details strong { font-size: 7.5pt; }
+            .restaurant span { color: #647987; font-size: 6pt; }
+            .voucher-footer { display: flex; justify-content: space-between; gap: 2mm; margin: 0 3mm; padding-top: 1.5mm; border-top: 1px solid #e0e7eb; font-size: 6pt; }
+            .voucher-footer span { color: #607480; text-align: right; }
+            @media screen { body { padding: 12px; background: #eef2f5; } .voucher { box-shadow: 0 2px 6px #17324a1c; } }
           </style>
         </head>
         <body><main class="voucher-grid">${vouchers}</main></body>
