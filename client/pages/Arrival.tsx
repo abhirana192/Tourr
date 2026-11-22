@@ -1131,8 +1131,17 @@ export default function Arrival() {
     const groupId = escapeHtml(selectedTour.group_id || "");
     const invoice = escapeHtml(selectedTour.invoice || selectedTour.group_id || "VOUCHER");
     const parentTour = tours.find((tour) => tour.id === selectedTour.id) || selectedTour;
-    const flightGroupIndex = getTourFlightGroups(parentTour).findIndex((group) => group.id === selectedTour.flightGroupId);
-    const flightGroupCode = `FG${String(Math.max(0, flightGroupIndex) + 1).padStart(2, "0")}`;
+    const flightGroups = getTourFlightGroups(parentTour);
+    const flightGroupIndex = flightGroups.findIndex((group) => group.id === selectedTour.flightGroupId);
+    const flightGroupNumber = Math.max(0, flightGroupIndex) + 1;
+    const previousVoucherCount = flightGroups.slice(0, Math.max(0, flightGroupIndex)).reduce((total, group) => {
+      const groupArrival = extractDateAndTime(group.arrival).date;
+      const groupDeparture = extractDateAndTime(group.departure).date;
+      const groupDayCount = groupArrival && groupDeparture >= groupArrival
+        ? getOvernightDates(groupArrival, groupDeparture).length + 1
+        : 1;
+      return total + Math.max(1, Math.floor(Number(group.pax) || 1)) * groupDayCount * 2;
+    }, 0);
     const arrivalDate = extractDateAndTime(selectedTour.arrival).date || selectedTour.start_date || "";
     const departureDate = extractDateAndTime(selectedTour.departure).date;
     const voucherDates = arrivalDate && departureDate >= arrivalDate
@@ -1140,18 +1149,16 @@ export default function Arrival() {
       : [arrivalDate];
     const voucherCount = Math.max(1, Math.floor(Number(selectedTour.pax) || 1));
     const vouchers = Array.from({ length: voucherCount }, (_, passengerIndex) => {
-      const passengerNumber = String(passengerIndex + 1).padStart(3, "0");
       return voucherDates.map((date, dayIndex) => {
         const effectiveDate = escapeHtml(date);
         return [
-          { mealCode: "B", meal: "Breakfast", mealTime: "8:00 AM – 11:00 AM", chinese: "早餐" },
-          { mealCode: "S", meal: "Supper", mealTime: "Supper service", chinese: "晚餐" },
-        ].map(({ mealCode, meal, mealTime, chinese }) => {
-          const dayCode = String(dayIndex + 1).padStart(2, "0");
-          const code = `${flightGroupCode}-D${dayCode}-${mealCode}${passengerNumber}`;
+          { meal: "Breakfast", mealTime: "8:00 AM – 11:00 AM", chinese: "早餐" },
+          { meal: "Supper", mealTime: "Supper service", chinese: "晚餐" },
+        ].map(({ meal, mealTime, chinese }, mealIndex) => {
+          const code = String(previousVoucherCount + passengerIndex * voucherDates.length * 2 + dayIndex * 2 + mealIndex + 1);
           return `
             <article class="voucher">
-              <div class="serial">${invoice}-${code}</div>
+              <div class="serial">${code}</div>
               <div class="voucher-content">
                 <div class="brand"><span class="brand-name">Jiguang Tour</span><span class="brand-cn">极光旅游</span></div>
                 <h1>Meal Voucher <span>餐券</span></h1>
@@ -1160,7 +1167,7 @@ export default function Arrival() {
                   <div><span>Meal / 餐别</span><strong>${meal} · ${chinese}</strong></div>
                 </div>
                 <div class="restaurant">Red Apple Restaurant · Discovery Inn · 4701 Franklin Ave</div>
-                <div class="footer"><span>${mealTime}</span><span>Group ${groupId} · Flight Group ${flightGroupCode} · ${guestName}</span></div>
+                <div class="footer"><span>${mealTime}</span><span>Group ${groupId} · Flight Group ${flightGroupNumber} · ${guestName}</span></div>
               </div>
             </article>
           `;
