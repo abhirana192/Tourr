@@ -176,6 +176,14 @@ const tourCustomerName = (tour: Tour) => {
 
 const datePart = (value?: string) => value?.split(" | ")[0] || "";
 
+const packageEndDate = (arrivalDate: string, durationId: string) => {
+  const days = Number(durationId.match(/^(\d+)D/)?.[1]);
+  if (!arrivalDate || !days) return "";
+  const departureDate = new Date(`${arrivalDate}T00:00:00Z`);
+  departureDate.setUTCDate(departureDate.getUTCDate() + days - 1);
+  return departureDate.toISOString().slice(0, 10);
+};
+
 const tourInvoiceNumbers = (tour: Tour, invoices: InvoiceDocument[]) => {
   const customerName = tourCustomerName(tour).trim().toLowerCase();
   const customerEmail = (tour.email || "").trim().toLowerCase();
@@ -331,6 +339,12 @@ export default function Invoices() {
       ...(current.documentType === "quotation" && current.status !== "draft" ? { status: "draft" as const } : {}),
     }));
   };
+  const updateArrivalDate = (arrivalDate: string) => {
+    updateInvoice("periodStart", arrivalDate);
+    if (selectedPackageDuration) {
+      updateInvoice("periodEnd", packageEndDate(arrivalDate, selectedPackageDuration.id));
+    }
+  };
   const updateGuestCount = (guestCount: number) => {
     updateInvoice("guestCount", guestCount);
     updateInvoice("items", invoice.items.map((item) =>
@@ -359,6 +373,9 @@ export default function Invoices() {
     ].filter(Boolean).join(" · ");
     updateInvoice(key, value);
     updateInvoice("items", invoice.items.map((item) => item.kind === "package" ? { ...item, description: packageLine, unitPrice } : item));
+    if (key === "winterPackageDurationId") {
+      updateInvoice("periodEnd", packageEndDate(nextInvoice.periodStart, value));
+    }
     if (packageDetails && duration) {
       const activities = [...packageDetails.activities, ...(nextInvoice.winterPackageActivityChoice ? [nextInvoice.winterPackageActivityChoice] : [])];
       updateInvoice("description", `${packageDetails.season} Package #${packageDetails.id} · ${packageDetails.name} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`);
@@ -393,6 +410,7 @@ export default function Invoices() {
     updateInvoice("winterPackageAccommodation", accommodation);
     updateInvoice("winterPackageOccupancyId", occupancyId);
     updateInvoice("winterPackageActivityChoice", activityChoice);
+    updateInvoice("periodEnd", packageEndDate(invoice.periodStart, duration.id));
     updateInvoice("description", `${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`);
     updateInvoice("items", [...packageItems, ...customItems]);
   };
@@ -1477,8 +1495,8 @@ export default function Invoices() {
               <label className="text-sm font-medium">Guest email<Input className="mt-1" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} /></label>
               <label className="text-sm font-medium">Pax<Input className="mt-1 w-20" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} /></label>
               <label className="text-sm font-medium">Document date<Input className="mt-1" type="date" value={invoice.invoiceDate} onChange={(event) => updateInvoice("invoiceDate", event.target.value)} /></label>
-              <label className="text-sm font-medium">Tour start<Input className="mt-1" type="date" value={invoice.periodStart} onChange={(event) => updateInvoice("periodStart", event.target.value)} /></label>
-              <label className="text-sm font-medium">Tour end<Input className="mt-1" type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} /></label>
+              <label className="text-sm font-medium">Arrival date<Input className="mt-1" type="date" value={invoice.periodStart} onChange={(event) => updateArrivalDate(event.target.value)} /></label>
+              <label className="text-sm font-medium">{selectedPackageDuration ? "Departure date (calculated)" : "Departure date"}<Input className="mt-1" type={selectedPackageDuration ? "text" : "date"} value={invoice.periodEnd} readOnly={Boolean(selectedPackageDuration)} onChange={(event) => updateInvoice("periodEnd", event.target.value)} /></label>
               <label className="text-sm font-medium">Your reference<Input className="mt-1" value={invoice.yourRef} onChange={(event) => updateInvoice("yourRef", event.target.value)} /></label>
               <label className="text-sm font-medium">Order representative<Input className="mt-1" value={invoice.orderRep} onChange={(event) => updateInvoice("orderRep", event.target.value)} /></label>
               <label className="text-sm font-medium">Order reference<Input className="mt-1" value={invoice.orderRef} onChange={(event) => updateInvoice("orderRef", event.target.value)} /></label>
@@ -1644,13 +1662,13 @@ export default function Invoices() {
           <table className="invoice-table mt-2">
             <thead>
               <tr><th colSpan={2}>Description</th><th colSpan={2}>Period of Tour</th></tr>
-              <tr><th colSpan={2} className="!bg-white">Details</th><th className="!bg-white">Date of Begin</th><th className="!bg-white">Date of End</th></tr>
+              <tr><th colSpan={2} className="!bg-white">Details</th><th className="!bg-white">Arrival Date</th><th className="!bg-white">Departure Date</th></tr>
             </thead>
             <tbody>
               <tr>
                 <td colSpan={2} className="invoice-cell h-[56px] align-top"><textarea value={invoice.description} onChange={(event) => updateInvoice("description", event.target.value)} className="invoice-field invoice-screen-textarea h-full resize-y align-top" placeholder="Tour description, package, guest count, and inclusions" /><div className="invoice-print-text invoice-description-print">{invoice.description}</div></td>
-                <td className="invoice-cell text-center"><input type="date" value={invoice.periodStart} onChange={(event) => updateInvoice("periodStart", event.target.value)} className="invoice-field text-center text-[11px]" /></td>
-                <td className="invoice-cell text-center"><input type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} className="invoice-field text-center text-[11px]" /></td>
+                <td className="invoice-cell text-center"><input type="date" value={invoice.periodStart} onChange={(event) => updateArrivalDate(event.target.value)} className="invoice-field text-center text-[11px]" /></td>
+                <td className="invoice-cell text-center">{selectedPackageDuration ? <input type="text" value={invoice.periodEnd} readOnly className="invoice-field text-center text-[11px]" /> : <input type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} className="invoice-field text-center text-[11px]" />}</td>
               </tr>
             </tbody>
           </table>
