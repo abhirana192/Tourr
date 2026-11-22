@@ -738,6 +738,32 @@ function invoiceBalanceDue(invoice: Record<string, any>) {
   return Math.max(0, invoiceSubtotal(invoice) + invoiceTax(invoice) - (Number(invoice.paymentCredit) || 0));
 }
 
+function syncTourActivitiesFromInvoice(database: SqlJsDatabase, tourId: string, invoice: Record<string, unknown>, updatedAt: string) {
+  const activityColumns: Record<string, string> = {
+    "city tour": "city_tour",
+    "ice fishing": "fishing",
+    "dog sledging": "dog_sledging",
+    "dog sledding": "dog_sledging",
+    "snowmobile": "snowmobile_atv",
+    "cameron fall hiking": "hiking",
+    "ice lake tour": "aurora_village",
+    "aurora viewing": "nlt",
+    "aurora village": "aurora_village_activity",
+    "winter gears": "gears",
+  };
+  const items = Array.isArray(invoice.items) ? invoice.items as Array<Record<string, unknown>> : [];
+  const includedActivities = String(invoice.description || "").match(/Included activities:\s*([^\n]*)/i)?.[1]?.split(",") || [];
+  const selectedColumns = [...items.map((item) => String(item.description || "")), ...includedActivities]
+    .map((name) => activityColumns[name.trim().toLowerCase()])
+    .filter((column): column is string => Boolean(column));
+  const columns = [...new Set(selectedColumns)];
+  if (columns.length === 0) return;
+  database.run(
+    `UPDATE tours SET ${columns.map((column) => `${column} = ?`).join(", ")}, updated_at = ? WHERE id = ?`,
+    [...columns.map(() => "Yes"), updatedAt, tourId],
+  );
+}
+
 function syncTourPaymentFromInvoices(database: SqlJsDatabase, tourId: string, updatedAt: string) {
   const documents = queryRows<{ document_json: string }>(database,
     "SELECT document_json FROM invoices WHERE tour_id = ? AND document_type = 'invoice'",
@@ -865,6 +891,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   }
   if (documentType === "invoice" && tourId) {
     database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, now, tourId]);
+    syncTourActivitiesFromInvoice(database, tourId, savedInvoice, now);
     syncTourPaymentFromInvoices(database, tourId, now);
   }
   if (sourceQuotation) {

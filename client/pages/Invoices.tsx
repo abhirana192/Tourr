@@ -176,6 +176,12 @@ const tourCustomerName = (tour: Tour) => {
 
 const datePart = (value?: string) => value?.split(" | ")[0] || "";
 
+const withGuestCount = (description: string, guestCount: number) => {
+  const lines = description.split(/\r?\n/).filter((line) => !/^Guests:\s*/i.test(line));
+  const details = lines.map((line) => line.replace(/^\d+\s+guests?\s+—\s*/i, "")).join("\n").trimEnd();
+  return `${details}${details ? "\n" : ""}Guests: ${guestCount}`;
+};
+
 const packageEndDate = (arrivalDate: string, durationId: string) => {
   const days = Number(durationId.match(/^(\d+)D/)?.[1]);
   if (!arrivalDate || !days) return "";
@@ -347,6 +353,7 @@ export default function Invoices() {
   };
   const updateGuestCount = (guestCount: number) => {
     updateInvoice("guestCount", guestCount);
+    updateInvoice("description", withGuestCount(invoice.description, guestCount));
     updateInvoice("items", invoice.items.map((item) =>
       item.kind === "package" || item.kind === "included-activity" ? { ...item, quantity: guestCount } : item,
     ));
@@ -378,7 +385,7 @@ export default function Invoices() {
     }
     if (packageDetails && duration) {
       const activities = [...packageDetails.activities, ...(nextInvoice.winterPackageActivityChoice ? [nextInvoice.winterPackageActivityChoice] : [])];
-      updateInvoice("description", `${packageDetails.season} Package #${packageDetails.id} · ${packageDetails.name} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`);
+      updateInvoice("description", withGuestCount(`${packageDetails.season} Package #${packageDetails.id} · ${packageDetails.name} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`, Number(nextInvoice.guestCount) || 1));
     }
   };
   const selectTourPackage = (packageId: string) => {
@@ -411,7 +418,7 @@ export default function Invoices() {
     updateInvoice("winterPackageOccupancyId", occupancyId);
     updateInvoice("winterPackageActivityChoice", activityChoice);
     updateInvoice("periodEnd", packageEndDate(invoice.periodStart, duration.id));
-    updateInvoice("description", `${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`);
+    updateInvoice("description", withGuestCount(`${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`, guestCount));
     updateInvoice("items", [...packageItems, ...customItems]);
   };
   const updatePackageActivityChoice = (activityChoice: string) => {
@@ -420,7 +427,7 @@ export default function Invoices() {
       item.activityKey === "alternative" ? { ...item, description: activityChoice } : item,
     ));
     if (selectedTourPackage && selectedPackageDuration) {
-      updateInvoice("description", `${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${selectedTourPackage.name} · ${selectedPackageDuration.label}\nIncluded activities: ${[...selectedTourPackage.activities, activityChoice].join(", ")}`);
+      updateInvoice("description", withGuestCount(`${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${selectedTourPackage.name} · ${selectedPackageDuration.label}\nIncluded activities: ${[...selectedTourPackage.activities, activityChoice].join(", ")}`, Number(invoice.guestCount) || 1));
     }
   };
   const updateCustomerNamePart = (part: "last" | "first", value: string) => {
@@ -451,7 +458,7 @@ export default function Invoices() {
       customerName: tourCustomerName(tour),
       customerEmail: tour.email || "",
       guestCount: Math.max(1, Number(tour.pax) || 1),
-      description: `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
+      description: withGuestCount(`${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`, Math.max(1, Number(tour.pax) || 1)),
       periodStart: tour.start_date || "",
       periodEnd: datePart(tour.departure),
       items: [{
@@ -512,7 +519,7 @@ export default function Invoices() {
     }
     setSaving(true);
     try {
-      const documentToSave = { ...invoice, gst: taxAmount };
+      const documentToSave = { ...invoice, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount };
       const response = await fetch("/api/invoices", {
         method: "POST",
         headers: sessionHeaders(),
@@ -587,7 +594,7 @@ export default function Invoices() {
       const response = await fetch("/api/quotation-presets", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify({ id: editingPresetId || newId(), name, document: { ...invoice, gst: taxAmount } }),
+        body: JSON.stringify({ id: editingPresetId || newId(), name, document: { ...invoice, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount } }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save quotation preset");
@@ -619,6 +626,7 @@ export default function Invoices() {
   };
 
   const assignPresetToGuest = (tour: Tour, preset: QuotationPreset) => {
+    const guestCount = Math.max(1, Number(tour.pax) || 1);
     setDocumentStarted(false);
     setEditingPresetId("");
     setInvoice({
@@ -634,8 +642,8 @@ export default function Invoices() {
       invoiceDate: localDate(),
       customerName: tourCustomerName(tour),
       customerEmail: tour.email || "",
-      guestCount: Math.max(1, Number(tour.pax) || 1),
-      description: preset.document.description || `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
+      guestCount,
+      description: withGuestCount(preset.document.description || `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`, guestCount),
       periodStart: tour.start_date || "",
       periodEnd: datePart(tour.departure),
       items: preset.document.items.map((item) => ({
@@ -870,7 +878,6 @@ export default function Invoices() {
     text("BILL TO:", margin, 122, contentWidth, 11, true);
     text(invoice.customerName, margin, 138, contentWidth, 10, true);
     text(invoice.customerEmail, margin, 150, contentWidth, 8);
-    text(`Pax: ${Math.max(1, Number(invoice.guestCount) || 1)}`, margin, 162, contentWidth, 8);
 
     let y = 175;
     const descriptionWidth = contentWidth / 2;
@@ -896,7 +903,7 @@ export default function Invoices() {
     cell(margin, y, descriptionWidth, detailsHeight);
     cell(margin + descriptionWidth, y, dateWidth, detailsHeight);
     cell(margin + descriptionWidth + dateWidth, y, dateWidth, detailsHeight);
-    text(invoice.description, margin + 5, y + 12, descriptionWidth - 10, 8);
+    text(withGuestCount(invoice.description, Number(invoice.guestCount) || 1), margin + 5, y + 12, descriptionWidth - 10, 8);
     text(dateText(invoice.periodStart), margin + descriptionWidth + 4, y + 17, dateWidth - 8, 8);
     text(dateText(invoice.periodEnd), margin + descriptionWidth + dateWidth + 4, y + 17, dateWidth - 8, 8);
     y += detailsHeight + 10;
@@ -1066,7 +1073,9 @@ export default function Invoices() {
     setStandalonePresetDraft(false);
     setSplitCustomerNameFields(documentType === "invoice");
     setEditingPresetId("");
-    setInvoice(createEmptyInvoice(documentType));
+    const blankInvoice = createEmptyInvoice(documentType);
+    blankInvoice.description = withGuestCount(blankInvoice.description, blankInvoice.guestCount);
+    setInvoice(blankInvoice);
     setPresetName("");
     setSelectedGuestId("");
     setSelectedSavedId("");
@@ -1493,7 +1502,7 @@ export default function Invoices() {
             {!editingPresetId && <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Guest name<Input className="mt-1" value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} /></label>
               <label className="text-sm font-medium">Guest email<Input className="mt-1" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} /></label>
-              <label className="text-sm font-medium">Pax<Input className="mt-1 w-20" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} /></label>
+              <label className="text-sm font-medium">Guest count<Input className="mt-1 w-20" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} /></label>
               <label className="text-sm font-medium">Document date<Input className="mt-1" type="date" value={invoice.invoiceDate} onChange={(event) => updateInvoice("invoiceDate", event.target.value)} /></label>
               <label className="text-sm font-medium">Arrival date<Input className="mt-1" type="date" value={invoice.periodStart} onChange={(event) => updateArrivalDate(event.target.value)} /></label>
               <label className="text-sm font-medium">{selectedPackageDuration ? "Departure date (calculated)" : "Departure date"}<Input className="mt-1" type={selectedPackageDuration ? "text" : "date"} value={invoice.periodEnd} readOnly={Boolean(selectedPackageDuration)} onChange={(event) => updateInvoice("periodEnd", event.target.value)} /></label>
@@ -1511,7 +1520,7 @@ export default function Invoices() {
                 <label className="text-sm font-medium">GST number<Input className="mt-1" value={invoice.gstNumber} onChange={(event) => updateInvoice("gstNumber", event.target.value)} /></label>
               </div>
             </details>
-            <label className="block text-sm font-medium">Tour and package description<textarea className="mt-1 min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.description} onChange={(event) => updateInvoice("description", event.target.value)} /></label>
+            <label className="block text-sm font-medium">Tour and package description<textarea className="mt-1 min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm" value={withGuestCount(invoice.description, Number(invoice.guestCount) || 1)} onChange={(event) => updateInvoice("description", withGuestCount(event.target.value, Number(invoice.guestCount) || 1))} /></label>
             {!editingPresetId && invoice.documentType === "invoice" && <label className="block text-sm font-medium">Invoice number<input className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={invoice.invoiceNumber} onChange={(event) => updateInvoice("invoiceNumber", event.target.value)} /></label>}
             <div className="space-y-2">
               <div className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2 text-xs font-semibold text-slate-600"><span>Item</span><span>Qty</span><span>Price</span><span>Discount</span><span /></div>
@@ -1614,9 +1623,6 @@ export default function Invoices() {
                 <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field !p-0 text-sm font-bold uppercase" />
               </div> : <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />}
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="invoice-field !p-0 text-xs text-slate-600" />
-              <label className="mt-1 inline-flex w-fit items-center gap-2 whitespace-nowrap text-sm font-semibold leading-none">Pax:
-                <input aria-label="Pax" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} className="invoice-field !w-12 !p-0 text-center" />
-              </label>
             </>}
           </section>
 
@@ -1666,7 +1672,7 @@ export default function Invoices() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={2} className="invoice-cell h-[56px] align-top"><textarea value={invoice.description} onChange={(event) => updateInvoice("description", event.target.value)} className="invoice-field invoice-screen-textarea h-full resize-y align-top" placeholder="Tour description, package, guest count, and inclusions" /><div className="invoice-print-text invoice-description-print">{invoice.description}</div></td>
+                <td colSpan={2} className="invoice-cell h-[56px] align-top"><textarea value={withGuestCount(invoice.description, Number(invoice.guestCount) || 1)} onChange={(event) => updateInvoice("description", withGuestCount(event.target.value, Number(invoice.guestCount) || 1))} className="invoice-field invoice-screen-textarea h-full resize-y align-top" placeholder="Tour description, package, guest count, and inclusions" /><div className="invoice-print-text invoice-description-print">{withGuestCount(invoice.description, Number(invoice.guestCount) || 1)}</div></td>
                 <td className="invoice-cell text-center"><input type="date" value={invoice.periodStart} onChange={(event) => updateArrivalDate(event.target.value)} className="invoice-field text-center text-[11px]" /></td>
                 <td className="invoice-cell text-center">{selectedPackageDuration ? <input type="text" value={invoice.periodEnd} readOnly className="invoice-field text-center text-[11px]" /> : <input type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} className="invoice-field text-center text-[11px]" />}</td>
               </tr>

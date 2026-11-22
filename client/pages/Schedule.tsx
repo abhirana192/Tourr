@@ -209,8 +209,9 @@ const getActivityDetails = (tour: Tour, activityKey: string): { text: string; no
       }
     }
 
+    const activityFlag = tour[activityKey as keyof Tour] as string;
     return {
-      text: dayDetails.length > 0 ? dayDetails.join(", ") : "No",
+      text: dayDetails.length > 0 ? dayDetails.join(", ") : activityFlag === "Yes" ? "Activity scheduled (timing not fixed)" : "No",
       notes: allNotes.length > 0 ? allNotes.join(" | ") : undefined,
     };
   } catch (error) {
