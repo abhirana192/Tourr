@@ -273,6 +273,11 @@ function initializeSchema(database: SqlJsDatabase) {
   if (!invoiceColumns.has("quotation_number")) database.run("ALTER TABLE invoices ADD COLUMN quotation_number TEXT NOT NULL DEFAULT ''");
   database.run("CREATE TABLE IF NOT EXISTS quotation_reference_sequence (id INTEGER PRIMARY KEY CHECK (id = 1), next_number INTEGER NOT NULL)");
   database.run("INSERT OR IGNORE INTO quotation_reference_sequence (id, next_number) VALUES (1, 1)");
+  database.run("CREATE TABLE IF NOT EXISTS reservation_number_sequence (id INTEGER PRIMARY KEY CHECK (id = 1), next_number INTEGER NOT NULL)");
+  const highestReservationNumber = queryRows<{ reservation_number: string }>(database, "SELECT reservation_number FROM tours")
+    .map((tour) => /^RES-(\d+)$/i.exec(String(tour.reservation_number || "")))
+    .reduce((highest, match) => Math.max(highest, match ? Number(match[1]) : 0), 0);
+  database.run("INSERT OR IGNORE INTO reservation_number_sequence (id, next_number) VALUES (1, ?)", [highestReservationNumber + 1]);
   database.run(`
     CREATE TABLE IF NOT EXISTS quotation_presets (
       id TEXT PRIMARY KEY,
@@ -404,10 +409,17 @@ function formatTour(row: Record<string, any>): Record<string, any> {
 }
 
 function generateReservationNumber(database: SqlJsDatabase) {
+  const sequence = queryOne<{ next_number: number }>(database, "SELECT next_number FROM reservation_number_sequence WHERE id = 1");
+  let nextNumber = sequence?.next_number || 1;
   let reservationNumber = "";
-  do {
-    reservationNumber = `RES-${crypto.randomInt(36 ** 4).toString(36).toUpperCase().padStart(4, "0")}`;
-  } while (queryOne(database, "SELECT id FROM tours WHERE reservation_number = ? COLLATE NOCASE", [reservationNumber]));
+  while (!reservationNumber) {
+    const candidate = `RES-${String(nextNumber).padStart(3, "0")}`;
+    nextNumber += 1;
+    if (!queryOne(database, "SELECT id FROM tours WHERE reservation_number = ? COLLATE NOCASE", [candidate])) {
+      reservationNumber = candidate;
+    }
+  }
+  database.run("UPDATE reservation_number_sequence SET next_number = ? WHERE id = 1", [nextNumber]);
   return reservationNumber;
 }
 
