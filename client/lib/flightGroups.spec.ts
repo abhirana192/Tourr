@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTourFirstArrivalDate, getTourFlightDetails, getTourFlightGroups, getTourScheduleEndDate, getTourScheduleStartDate } from "./flightGroups";
+import { getMealVoucherDates, getTourFirstArrivalDate, getTourFlightDetails, getTourFlightGroups, getTourScheduleEndDate, getTourScheduleStartDate } from "./flightGroups";
 
 describe("tour flight groups", () => {
   const tour = {
@@ -34,5 +34,22 @@ describe("tour flight groups", () => {
     const groups = getTourFlightGroups({ ...tour, flight_groups: undefined, members: '["Pat Legacy"]' });
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ id: "primary", leader: "Booking Contact", pax: 5, members: "Pat Legacy" });
+  });
+
+  it("excludes morning departure day from meal vouchers", () => {
+    expect(getMealVoucherDates("2026-11-13", "2026-11-16", "08:30")).toEqual([
+      "2026-11-13",
+      "2026-11-14",
+      "2026-11-15",
+    ]);
+  });
+
+  it("includes departure day for later departures", () => {
+    expect(getMealVoucherDates("2026-11-13", "2026-11-16", "5:00 PM")).toEqual([
+      "2026-11-13",
+      "2026-11-14",
+      "2026-11-15",
+      "2026-11-16",
+    ]);
   });
 });

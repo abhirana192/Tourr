@@ -11,6 +11,7 @@ import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLang
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
 import {
   getTourFlightGroups,
+  getMealVoucherDates,
   getTourFirstArrivalDate,
   getTourScheduleEndDate,
   getTourScheduleStartDate,
@@ -96,18 +97,6 @@ interface DayItinerary {
 const serializeFlightDetails = ({ date, time, flight }: FlightDetails) =>
   date || time || flight ? [date, time, flight].join(" | ") : "";
 
-const getOvernightDates = (arrival: string, departure: string) => {
-  if (!arrival || !departure || departure <= arrival) return [];
-  const dates: string[] = [];
-  const current = new Date(`${arrival}T00:00:00Z`);
-  const last = new Date(`${departure}T00:00:00Z`);
-  while (current < last) {
-    dates.push(current.toISOString().slice(0, 10));
-    current.setUTCDate(current.getUTCDate() + 1);
-  }
-  return dates;
-};
-
 const getPeriodFromTime = (value: string): DayPeriod | null => {
   const time = value.match(/\b(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\b/i);
   if (!time) return null;
@@ -123,12 +112,6 @@ const getPeriodFromTime = (value: string): DayPeriod | null => {
   if (hourOfDay < 12) return "Morning";
   if (hourOfDay < 17) return "Afternoon";
   return "Night";
-};
-
-const getMealVoucherDates = (arrival: string, departure: string, departureTime: string) => {
-  if (!arrival || !departure || departure < arrival) return [arrival];
-  const dates = getOvernightDates(arrival, departure);
-  return getPeriodFromTime(departureTime) === "Morning" ? dates : [...dates, departure];
 };
 
 const getActivityPeriod = (activity: Activity, column: ActivityColumn): DayPeriod =>

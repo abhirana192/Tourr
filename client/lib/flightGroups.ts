@@ -92,3 +92,28 @@ export const getTourFlightDetails = (tour: FlightGroupTour, kind: "arrival" | "d
     .map((group) => group[kind])
     .filter(Boolean)
     .join("; ");
+
+export const getMealVoucherDates = (arrival: string, departure: string, departureTime: string) => {
+  if (!arrival || !departure || departure < arrival) return [arrival];
+
+  const dates: string[] = [];
+  const current = new Date(`${arrival}T00:00:00Z`);
+  const last = new Date(`${departure}T00:00:00Z`);
+  while (current < last) {
+    dates.push(current.toISOString().slice(0, 10));
+    current.setUTCDate(current.getUTCDate() + 1);
+  }
+
+  const time = departureTime.match(/\b(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\b/i);
+  if (!time) return [...dates, departure];
+
+  const hour = Number(time[1]);
+  const minute = Number(time[2] || 0);
+  if (hour > 23 || minute > 59) return [...dates, departure];
+
+  const meridiem = time[3] || departureTime.match(/\b(AM|PM)\b/i)?.[1];
+  const hourOfDay = meridiem
+    ? (hour % 12) + (meridiem.toUpperCase() === "PM" ? 12 : 0)
+    : hour;
+  return hourOfDay < 12 ? dates : [...dates, departure];
+};

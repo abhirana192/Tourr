@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Calendar, AlertCircle, Printer, FileSpreadsheet } from "lucide-react";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { toast } from "sonner";
+import { getMealVoucherDates, getTourFlightGroups } from "@/lib/flightGroups";
 
 const PREDEFINED_AGENTS = [
   { code: "OT", name: "Owen Travel" },
@@ -40,6 +41,7 @@ interface Tour {
   payment: string;
   reservation_number: string;
   remarks: string;
+  flight_groups?: string;
 }
 
 interface DailyActivityCount {
@@ -64,6 +66,12 @@ interface AgentCount {
   total: number;
 }
 
+interface MealVoucherCount {
+  date: string;
+  breakfast: number;
+  supper: number;
+}
+
 export default function MonthlyPlan() {
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -76,6 +84,7 @@ export default function MonthlyPlan() {
 
   const [activities, setActivities] = useState<DailyActivityCount[]>([]);
   const [agents, setAgents] = useState<AgentCount[]>([]);
+  const [mealVoucherCounts, setMealVoucherCounts] = useState<MealVoucherCount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedMonth, setSelectedMonth] = useState(new Date(currentYear, currentMonth, 1));
@@ -139,14 +148,34 @@ export default function MonthlyPlan() {
       const extractDateFromValue = (val: any) => {
         if (!val) return null;
         const str = String(val).trim();
-        // Format is "YYYY-MM-DD | HH:MM | FlightNumber"
         const dateStr = str.split('|')[0]?.trim();
-
-        // Check if date exists and is valid
         if (!dateStr || !dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) return null;
-
         return dateStr;
       };
+      const extractTimeFromValue = (value: string) => {
+        const str = String(value || "").trim();
+        if (str.includes("|")) return str.split("|")[1]?.trim() || "";
+        return str.substring(10).trim().replace(/^T/, "").split(/\s+/).slice(0, 2).join(" ");
+      };
+
+      const mealVoucherDateMap = new Map<string, MealVoucherCount>();
+      for (const tour of tours) {
+        for (const group of getTourFlightGroups(tour)) {
+          const arrivalDate = extractDateFromValue(group.arrival);
+          const departureDate = extractDateFromValue(group.departure);
+          if (!arrivalDate || !departureDate) continue;
+
+          const departureTime = extractTimeFromValue(group.departure);
+          const voucherDates = getMealVoucherDates(arrivalDate, departureDate, departureTime);
+          for (const date of voucherDates) {
+            if (date < rangeStartStr || date > rangeEndStr) continue;
+            const dayCount = mealVoucherDateMap.get(date) || { date, breakfast: 0, supper: 0 };
+            dayCount.breakfast += 1;
+            dayCount.supper += 1;
+            mealVoucherDateMap.set(date, dayCount);
+          }
+        }
+      }
 
       // Group tours by date and count activities
       const dateMap = new Map<string, DailyActivityCount>();
@@ -348,6 +377,7 @@ export default function MonthlyPlan() {
 
       setActivities(allDates);
       setAgents(agentCounts);
+      setMealVoucherCounts(allDates.map((day) => mealVoucherDateMap.get(day.date) || { date: day.date, breakfast: 0, supper: 0 }));
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to load activities";
       setError(errorMessage);
@@ -438,6 +468,14 @@ export default function MonthlyPlan() {
       wch: index === 0 ? 16 : Math.min(Math.max(header.length + 2, 10), 28),
     }));
 
+    const voucherSheet = XLSX.utils.aoa_to_sheet([
+      ["Date", "Breakfast Vouchers", "Supper Vouchers", "Total Vouchers"],
+      ...mealVoucherCounts.map((day) => [day.date, day.breakfast, day.supper, day.breakfast + day.supper]),
+      ["Total", mealVoucherCounts.reduce((sum, day) => sum + day.breakfast, 0), mealVoucherCounts.reduce((sum, day) => sum + day.supper, 0), mealVoucherCounts.reduce((sum, day) => sum + day.breakfast + day.supper, 0)],
+    ]);
+    voucherSheet["!autofilter"] = { ref: voucherSheet["!ref"] || "A1" };
+    voucherSheet["!cols"] = [{ wch: 16 }, { wch: 22 }, { wch: 20 }, { wch: 18 }];
+
     const agentHeaders = ["Agent", "Total Tours"];
     const agentSheet = XLSX.utils.aoa_to_sheet([
       agentHeaders,
@@ -448,6 +486,7 @@ export default function MonthlyPlan() {
 
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, planSheet, "Monthly Plan");
+    XLSX.utils.book_append_sheet(workbook, voucherSheet, "Meal Vouchers");
     XLSX.utils.book_append_sheet(workbook, agentSheet, "Agents Summary");
     XLSX.writeFile(workbook, `monthly-plan-${activities[0].date}-to-${activities[activities.length - 1].date}.xlsx`);
     toast.success("Monthly Plan Excel workbook downloaded.");
@@ -457,8 +496,9 @@ export default function MonthlyPlan() {
     const printWindow = window.open("", "", "height=900,width=900");
     const monthlyPlanDiv = document.querySelector("[data-print='monthly-plan']");
     const agentsSummaryDiv = document.querySelector("[data-print='agents-summary']");
+    const mealVouchersDiv = document.querySelector("[data-print='meal-vouchers']");
 
-    if (printWindow && monthlyPlanDiv && agentsSummaryDiv) {
+    if (printWindow && monthlyPlanDiv && agentsSummaryDiv && mealVouchersDiv) {
       // Extract only the table from the agents summary (not the header with the h2)
       const agentsTable = agentsSummaryDiv.querySelector('table');
       const agentsTableHTML = agentsTable ? agentsTable.outerHTML : '';
@@ -508,6 +548,11 @@ export default function MonthlyPlan() {
 
             <h2>Daily Activities</h2>
             ${monthlyPlanDiv.innerHTML}
+
+            <div style="page-break-before: always;"></div>
+
+            <h2>Meal Vouchers</h2>
+            ${mealVouchersDiv.innerHTML}
 
             <div style="page-break-before: always;"></div>
 
@@ -710,6 +755,43 @@ export default function MonthlyPlan() {
                 )}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {!loading && !error && (
+          <div className="mt-8 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm" data-print="meal-vouchers">
+            <div className="border-b border-gray-200 px-6 py-4">
+              <h2 className="text-lg font-semibold text-gray-900">Meal Vouchers</h2>
+              <p className="mt-1 text-sm text-gray-600">One Breakfast and one Supper voucher per flight group for each eligible day.</p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-gray-100 border-b border-gray-300">
+                    <th className="border-r border-gray-300 px-4 py-3 text-left text-sm font-semibold text-gray-700">Date</th>
+                    <th className="border-r border-gray-300 px-4 py-3 text-center text-sm font-semibold text-gray-700">Breakfast</th>
+                    <th className="border-r border-gray-300 px-4 py-3 text-center text-sm font-semibold text-gray-700">Supper</th>
+                    <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mealVoucherCounts.map((day, index) => (
+                    <tr key={day.date} className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                      <td className="border-r border-gray-300 px-4 py-3 text-sm font-medium text-gray-900">{day.date}</td>
+                      <td className="border-r border-gray-300 px-4 py-3 text-center text-sm text-gray-700">{day.breakfast}</td>
+                      <td className="border-r border-gray-300 px-4 py-3 text-center text-sm text-gray-700">{day.supper}</td>
+                      <td className="px-4 py-3 text-center text-sm font-semibold text-gray-900">{day.breakfast + day.supper}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-gray-300 bg-blue-50 font-bold">
+                    <td className="border-r border-gray-300 px-4 py-3 text-sm text-gray-900">Total</td>
+                    <td className="border-r border-gray-300 px-4 py-3 text-center text-sm text-blue-700">{mealVoucherCounts.reduce((sum, day) => sum + day.breakfast, 0)}</td>
+                    <td className="border-r border-gray-300 px-4 py-3 text-center text-sm text-blue-700">{mealVoucherCounts.reduce((sum, day) => sum + day.supper, 0)}</td>
+                    <td className="px-4 py-3 text-center text-sm text-blue-800">{mealVoucherCounts.reduce((sum, day) => sum + day.breakfast + day.supper, 0)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
