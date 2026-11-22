@@ -1111,6 +1111,87 @@ export default function Arrival() {
     setShowPrintLanguageDialog(true);
   };
 
+  const handlePrintMealVouchers = () => {
+    if (!selectedTour) return;
+
+    const printWindow = window.open("", "", "width=900,height=700");
+    if (!printWindow) {
+      toast.error("Failed to open print window");
+      return;
+    }
+
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "\"": "&quot;",
+      "'": "&#39;",
+    })[character] || character);
+    const guestName = escapeHtml(selectedTour.leader || selectedTour.name);
+    const groupId = escapeHtml(selectedTour.group_id || "");
+    const invoice = escapeHtml(selectedTour.invoice || selectedTour.group_id || "VOUCHER");
+    const parentTour = tours.find((tour) => tour.id === selectedTour.id) || selectedTour;
+    const flightGroupIndex = getTourFlightGroups(parentTour).findIndex((group) => group.id === selectedTour.flightGroupId);
+    const flightGroupCode = `FG${String(Math.max(0, flightGroupIndex) + 1).padStart(2, "0")}`;
+    const effectiveDate = escapeHtml(extractDateAndTime(selectedTour.arrival).date || selectedTour.start_date || "");
+    const voucherCount = Math.max(1, Math.floor(Number(selectedTour.pax) || 1));
+    const vouchers = Array.from({ length: voucherCount }, (_, index) => {
+      const passengerNumber = String(index + 1).padStart(3, "0");
+      return [
+        { code: `${flightGroupCode}-B${passengerNumber}`, meal: "Breakfast", mealTime: "8:00 AM – 11:00 AM", chinese: "早餐" },
+        { code: `${flightGroupCode}-S${passengerNumber}`, meal: "Supper", mealTime: "Supper service", chinese: "晚餐" },
+      ].map(({ code, meal, mealTime, chinese }) => `
+        <article class="voucher">
+          <div class="serial">${invoice}-${code}</div>
+          <div class="voucher-content">
+            <div class="brand"><span class="brand-name">Jiguang Tour</span><span class="brand-cn">极光旅游</span></div>
+            <h1>Meal Voucher <span>餐券</span></h1>
+            <div class="details">
+              <div><span>Effective Date / 有效日期</span><strong>${effectiveDate || "—"}</strong></div>
+              <div><span>Meal / 餐别</span><strong>${meal} · ${chinese}</strong></div>
+            </div>
+            <div class="restaurant">Red Apple Restaurant · Discovery Inn · 4701 Franklin Ave</div>
+            <div class="footer"><span>${mealTime}</span><span>Group ${groupId} · Flight Group ${flightGroupCode} · ${guestName}</span></div>
+          </div>
+        </article>
+      `).join("");
+    }).join("");
+
+    printWindow.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <meta charset="UTF-8" />
+          <title>Meal Vouchers - ${invoice}</title>
+          <style>
+            @page { size: A4 portrait; margin: 8mm; }
+            * { box-sizing: border-box; }
+            body { margin: 0; color: #241b1b; font-family: Arial, sans-serif; }
+            .voucher-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4mm; }
+            .voucher { display: flex; height: 49mm; overflow: hidden; border: 1px solid #a96969; background: #e8b5b5; break-inside: avoid; page-break-inside: avoid; }
+            .serial { display: flex; width: 9mm; flex: 0 0 9mm; align-items: center; justify-content: center; border-right: 1px solid #b27a7a; font-size: 9pt; font-weight: 700; writing-mode: vertical-rl; transform: rotate(180deg); }
+            .voucher-content { display: flex; min-width: 0; flex: 1; flex-direction: column; justify-content: space-between; padding: 3mm 4mm; }
+            .brand { display: flex; align-items: center; justify-content: space-between; }
+            .brand-name { font-size: 9pt; font-weight: 800; }
+            .brand-cn { font-size: 11pt; font-weight: 800; }
+            h1 { margin: 0; text-align: center; font-family: Georgia, serif; font-size: 17pt; }
+            h1 span { font-family: Arial, sans-serif; font-size: 12pt; }
+            .details { display: flex; justify-content: space-between; gap: 3mm; }
+            .details div { display: flex; flex-direction: column; gap: 1mm; }
+            .details span { font-size: 6.5pt; }
+            .details strong { font-size: 8pt; }
+            .restaurant { border-top: 1px solid #b27a7a; padding-top: 1.5mm; font-size: 7pt; font-weight: 700; text-align: center; }
+            .footer { display: flex; justify-content: space-between; gap: 2mm; font-size: 6.5pt; }
+            @media screen { body { padding: 12px; background: #f3f4f6; } .voucher { box-shadow: 0 1px 3px #0002; } }
+          </style>
+        </head>
+        <body><main class="voucher-grid">${vouchers}</main></body>
+      </html>
+    `);
+    printWindow.document.close();
+    setTimeout(() => printWindow.print(), 250);
+  };
+
   const handlePrintWithLanguage = async (language: LanguageOption) => {
     const tableElement = document.querySelector("table");
     if (!tableElement) {
@@ -1929,6 +2010,12 @@ export default function Arrival() {
                     className="bg-green-600 hover:bg-green-700 text-white text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5"
                   >
                     <Printer size={14} /> Print
+                  </Button>
+                  <Button
+                    onClick={handlePrintMealVouchers}
+                    className="bg-rose-700 hover:bg-rose-800 text-white text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5"
+                  >
+                    <Printer size={14} /> Meal Vouchers
                   </Button>
                   <Button
                     onClick={handleExportExcel}
