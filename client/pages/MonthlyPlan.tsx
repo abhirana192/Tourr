@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Calendar, AlertCircle, Printer, FileSpreadsheet, Check } from "lucide-react";
+import { Calendar, AlertCircle, Printer, FileSpreadsheet } from "lucide-react";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { toast } from "sonner";
 import { getMealVoucherDates, getTourFlightGroups } from "@/lib/flightGroups";
@@ -68,15 +68,12 @@ interface AgentCount {
 
 interface MealVoucherRecord {
   tourId: string;
-  flightGroupId: string;
   tourName: string;
   reservationNumber: string;
   groupId: string;
   flightGroupName: string;
-  breakfastEligible: number;
-  supperEligible: number;
-  breakfastIssued: boolean;
-  supperIssued: boolean;
+  breakfast: number;
+  supper: number;
 }
 
 export default function MonthlyPlan() {
@@ -92,7 +89,6 @@ export default function MonthlyPlan() {
   const [activities, setActivities] = useState<DailyActivityCount[]>([]);
   const [agents, setAgents] = useState<AgentCount[]>([]);
   const [mealVoucherRecords, setMealVoucherRecords] = useState<MealVoucherRecord[]>([]);
-  const [savingVoucherKey, setSavingVoucherKey] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedMonth, setSelectedMonth] = useState(new Date(currentYear, currentMonth, 1));
@@ -166,35 +162,27 @@ export default function MonthlyPlan() {
         return str.substring(10).trim().replace(/^T/, "").split(/\s+/).slice(0, 2).join(" ");
       };
 
-      const voucherResponse = await fetch(`/api/meal-vouchers?periodStart=${rangeStartStr}&periodEnd=${rangeEndStr}`);
-      if (!voucherResponse.ok) throw new Error("Failed to load meal voucher records");
-      const savedVoucherRecords: Array<{ tour_id: string; flight_group_id: string; meal: "breakfast" | "supper"; issued: boolean }> = await voucherResponse.json();
-      const savedVoucherMap = new Map(savedVoucherRecords.map((record) => [`${record.tour_id}:${record.flight_group_id}:${record.meal}`, record.issued]));
       const nextMealVoucherRecords: MealVoucherRecord[] = [];
       for (const tour of tours) {
-        getTourFlightGroups(tour).forEach((group, index) => {
+        const flightGroups = getTourFlightGroups(tour);
+        flightGroups.forEach((group, index) => {
           const arrivalDate = extractDateFromValue(group.arrival);
           const departureDate = extractDateFromValue(group.departure);
           if (!arrivalDate || !departureDate) return;
 
           const departureTime = extractTimeFromValue(group.departure);
-          const eligibleDates = getMealVoucherDates(arrivalDate, departureDate, departureTime)
-            .filter((date) => date >= rangeStartStr && date <= rangeEndStr);
-          if (eligibleDates.length === 0) return;
+          const voucherCount = getMealVoucherDates(arrivalDate, departureDate, departureTime)
+            .filter((date) => date >= rangeStartStr && date <= rangeEndStr).length;
+          if (voucherCount === 0) return;
 
-          const flightGroupId = group.id || `flight-group-${index + 1}`;
-          const recordKey = `${tour.id}:${flightGroupId}`;
           nextMealVoucherRecords.push({
             tourId: tour.id,
-            flightGroupId,
             tourName: tour.name || "Unnamed tour",
             reservationNumber: tour.reservation_number || "",
             groupId: tour.group_id || "",
-            flightGroupName: getTourFlightGroups(tour).length > 1 ? `Flight Group ${index + 1}` : "Main group",
-            breakfastEligible: eligibleDates.length,
-            supperEligible: eligibleDates.length,
-            breakfastIssued: savedVoucherMap.get(`${recordKey}:breakfast`) || false,
-            supperIssued: savedVoucherMap.get(`${recordKey}:supper`) || false,
+            flightGroupName: flightGroups.length > 1 ? `Flight Group ${index + 1}` : "Main group",
+            breakfast: voucherCount,
+            supper: voucherCount,
           });
         });
       }
@@ -491,21 +479,20 @@ export default function MonthlyPlan() {
     }));
 
     const voucherSheet = XLSX.utils.aoa_to_sheet([
-      ["Tour", "Reservation ID", "Group ID", "Flight Group", "Breakfast Vouchers", "Breakfast Given", "Supper Vouchers", "Supper Given"],
+      ["Tour", "Reservation ID", "Group ID", "Flight Group", "Breakfast Vouchers", "Supper Vouchers", "Total Vouchers"],
       ...mealVoucherRecords.map((record) => [
         record.tourName,
         record.reservationNumber,
         record.groupId,
         record.flightGroupName,
-        record.breakfastEligible,
-        record.breakfastIssued ? "Yes" : "No",
-        record.supperEligible,
-        record.supperIssued ? "Yes" : "No",
+        record.breakfast,
+        record.supper,
+        record.breakfast + record.supper,
       ]),
-      ["Total", "", "", "", mealVoucherRecords.reduce((sum, record) => sum + record.breakfastEligible, 0), `${mealVoucherRecords.filter((record) => record.breakfastIssued).length} tours`, mealVoucherRecords.reduce((sum, record) => sum + record.supperEligible, 0), `${mealVoucherRecords.filter((record) => record.supperIssued).length} tours`],
+      ["Total", "", "", "", mealVoucherRecords.reduce((sum, record) => sum + record.breakfast, 0), mealVoucherRecords.reduce((sum, record) => sum + record.supper, 0), mealVoucherRecords.reduce((sum, record) => sum + record.breakfast + record.supper, 0)],
     ]);
     voucherSheet["!autofilter"] = { ref: voucherSheet["!ref"] || "A1" };
-    voucherSheet["!cols"] = [{ wch: 28 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 16 }];
+    voucherSheet["!cols"] = [{ wch: 28 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 20 }, { wch: 18 }, { wch: 16 }];
 
     const agentHeaders = ["Agent", "Total Tours"];
     const agentSheet = XLSX.utils.aoa_to_sheet([
@@ -521,35 +508,6 @@ export default function MonthlyPlan() {
     XLSX.utils.book_append_sheet(workbook, agentSheet, "Agents Summary");
     XLSX.writeFile(workbook, `monthly-plan-${activities[0].date}-to-${activities[activities.length - 1].date}.xlsx`);
     toast.success("Monthly Plan Excel workbook downloaded.");
-  };
-
-  const handleSaveVoucherStatus = async (record: MealVoucherRecord, meal: "breakfast" | "supper") => {
-    const issued = meal === "breakfast" ? !record.breakfastIssued : !record.supperIssued;
-    const key = `${record.tourId}:${record.flightGroupId}:${meal}`;
-    setSavingVoucherKey(key);
-    try {
-      const response = await fetch("/api/meal-vouchers", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tourId: record.tourId,
-          flightGroupId: record.flightGroupId,
-          periodStart: isCustomRange ? dateFrom : activities[0]?.date,
-          periodEnd: isCustomRange ? dateTo : activities[activities.length - 1]?.date,
-          meal,
-          issued,
-        }),
-      });
-      if (!response.ok) throw new Error("Could not update voucher status");
-      setMealVoucherRecords((records) => records.map((item) => item.tourId === record.tourId && item.flightGroupId === record.flightGroupId
-        ? { ...item, [meal === "breakfast" ? "breakfastIssued" : "supperIssued"]: issued }
-        : item));
-      toast.success(`${meal === "breakfast" ? "Breakfast" : "Supper"} voucher status updated.`);
-    } catch {
-      toast.error("Could not update meal voucher status.");
-    } finally {
-      setSavingVoucherKey("");
-    }
   };
 
   const handlePrint = () => {
@@ -580,7 +538,6 @@ export default function MonthlyPlan() {
               tr:nth-child(even) { background-color: #f0f9ff; }
               tr:nth-child(odd) { background-color: #ffffff; }
               tr:hover { background-color: #e0f2fe; }
-              .voucher-action { display: none; }
               .text-center { text-align: center; }
               .total-row { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; font-weight: bold; }
               .total-row td { border: 2px solid #047857; }
@@ -823,12 +780,12 @@ export default function MonthlyPlan() {
           <div className="mt-8 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm" data-print="meal-vouchers">
             <div className="border-b border-gray-200 px-6 py-4">
               <h2 className="text-lg font-semibold text-gray-900">Meal Vouchers</h2>
-              <p className="mt-1 text-sm text-gray-600">Totals for the selected period. Mark each meal when its vouchers are given to a tour.</p>
+              <p className="mt-1 text-sm text-gray-600">Vouchers included with each tour package for the selected period.</p>
             </div>
             <div className="grid grid-cols-1 gap-3 border-b border-gray-200 p-4 sm:grid-cols-3">
-              <div className="rounded-lg bg-blue-50 p-3 text-center"><p className="text-xs font-medium uppercase text-blue-700">Breakfast</p><p className="text-xl font-bold text-blue-900">{mealVoucherRecords.reduce((sum, record) => sum + record.breakfastEligible, 0)}</p></div>
-              <div className="rounded-lg bg-amber-50 p-3 text-center"><p className="text-xs font-medium uppercase text-amber-700">Supper</p><p className="text-xl font-bold text-amber-900">{mealVoucherRecords.reduce((sum, record) => sum + record.supperEligible, 0)}</p></div>
-              <div className="rounded-lg bg-gray-100 p-3 text-center"><p className="text-xs font-medium uppercase text-gray-600">Total</p><p className="text-xl font-bold text-gray-900">{mealVoucherRecords.reduce((sum, record) => sum + record.breakfastEligible + record.supperEligible, 0)}</p></div>
+              <div className="rounded-lg bg-blue-50 p-3 text-center"><p className="text-xs font-medium uppercase text-blue-700">Breakfast</p><p className="text-xl font-bold text-blue-900">{mealVoucherRecords.reduce((sum, record) => sum + record.breakfast, 0)}</p></div>
+              <div className="rounded-lg bg-amber-50 p-3 text-center"><p className="text-xs font-medium uppercase text-amber-700">Supper</p><p className="text-xl font-bold text-amber-900">{mealVoucherRecords.reduce((sum, record) => sum + record.supper, 0)}</p></div>
+              <div className="rounded-lg bg-gray-100 p-3 text-center"><p className="text-xs font-medium uppercase text-gray-600">Total</p><p className="text-xl font-bold text-gray-900">{mealVoucherRecords.reduce((sum, record) => sum + record.breakfast + record.supper, 0)}</p></div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
@@ -838,38 +795,22 @@ export default function MonthlyPlan() {
                     <th className="border-r border-gray-300 px-4 py-3 text-left text-sm font-semibold text-gray-700">Flight Group</th>
                     <th className="border-r border-gray-300 px-4 py-3 text-center text-sm font-semibold text-gray-700">Breakfast</th>
                     <th className="border-r border-gray-300 px-4 py-3 text-center text-sm font-semibold text-gray-700">Supper</th>
+                    <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {mealVoucherRecords.length === 0 ? (
-                    <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-gray-500">No eligible meal vouchers for this period.</td></tr>
+                    <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-gray-500">No eligible meal vouchers for this period.</td></tr>
                   ) : mealVoucherRecords.map((record, index) => (
-                    <tr key={`${record.tourId}:${record.flightGroupId}`} className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                    <tr key={`${record.tourId}:${record.flightGroupName}`} className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}>
                       <td className="border-r border-gray-300 px-4 py-3 text-sm font-medium text-gray-900">
                         {record.tourName}
                         <span className="mt-1 block text-xs font-normal text-gray-500">{record.reservationNumber}{record.groupId ? ` · Group ${record.groupId}` : ""}</span>
                       </td>
                       <td className="border-r border-gray-300 px-4 py-3 text-sm text-gray-700">{record.flightGroupName}</td>
-                      {(["breakfast", "supper"] as const).map((meal) => {
-                        const issued = meal === "breakfast" ? record.breakfastIssued : record.supperIssued;
-                        const eligible = meal === "breakfast" ? record.breakfastEligible : record.supperEligible;
-                        const savingKey = `${record.tourId}:${record.flightGroupId}:${meal}`;
-                        return (
-                          <td key={meal} className="border-r border-gray-300 px-4 py-3 text-center">
-                            <span className="mr-2 text-sm font-medium text-gray-700">{eligible}</span>
-                            <span className={`mr-2 text-xs font-semibold ${issued ? "text-green-700" : "text-gray-500"}`}>{issued ? "Given" : "Not given"}</span>
-                            <button
-                              type="button"
-                              className="voucher-action inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
-                              disabled={savingVoucherKey === savingKey}
-                              onClick={() => handleSaveVoucherStatus(record, meal)}
-                            >
-                              {issued && <Check className="h-3 w-3" />}
-                              {issued ? "Undo" : "Mark given"}
-                            </button>
-                          </td>
-                        );
-                      })}
+                      <td className="border-r border-gray-300 px-4 py-3 text-center text-sm text-gray-700">{record.breakfast}</td>
+                      <td className="border-r border-gray-300 px-4 py-3 text-center text-sm text-gray-700">{record.supper}</td>
+                      <td className="px-4 py-3 text-center text-sm font-semibold text-gray-900">{record.breakfast + record.supper}</td>
                     </tr>
                   ))}
                 </tbody>

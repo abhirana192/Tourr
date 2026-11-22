@@ -247,20 +247,6 @@ function initializeSchema(database: SqlJsDatabase) {
     )
   `);
 
-  database.run(`
-    CREATE TABLE IF NOT EXISTS meal_voucher_issuances (
-      tour_id TEXT NOT NULL,
-      flight_group_id TEXT NOT NULL,
-      period_start TEXT NOT NULL,
-      period_end TEXT NOT NULL,
-      meal TEXT NOT NULL CHECK (meal IN ('breakfast', 'supper')),
-      issued INTEGER NOT NULL DEFAULT 0,
-      updated_at TEXT NOT NULL,
-      PRIMARY KEY (tour_id, flight_group_id, period_start, period_end, meal),
-      FOREIGN KEY (tour_id) REFERENCES tours(id) ON DELETE CASCADE
-    )
-  `);
-
   const assignmentColumns = new Set(
     queryRows<{ name: string }>(database, "PRAGMA table_info(assignments)").map((column) => column.name),
   );
@@ -673,35 +659,6 @@ export async function deleteAssignment(id: string) {
   database.run("DELETE FROM assignments WHERE id = ?", [id]);
   saveDatabase();
   return true;
-}
-
-export async function getMealVoucherIssuances(periodStart: string, periodEnd: string) {
-  const database = await getDatabase();
-  return queryRows(database,
-    "SELECT tour_id, flight_group_id, meal, issued FROM meal_voucher_issuances WHERE period_start = ? AND period_end = ?",
-    [periodStart, periodEnd],
-  ).map((row) => ({ ...row, issued: row.issued === 1 }));
-}
-
-export async function saveMealVoucherIssuance(data: {
-  tourId: string;
-  flightGroupId: string;
-  periodStart: string;
-  periodEnd: string;
-  meal: "breakfast" | "supper";
-  issued: boolean;
-}) {
-  const database = await getDatabase();
-  if (!(await getTourById(data.tourId))) return null;
-  database.run(
-    `INSERT INTO meal_voucher_issuances (tour_id, flight_group_id, period_start, period_end, meal, issued, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(tour_id, flight_group_id, period_start, period_end, meal)
-     DO UPDATE SET issued = excluded.issued, updated_at = excluded.updated_at`,
-    [data.tourId, data.flightGroupId, data.periodStart, data.periodEnd, data.meal, data.issued ? 1 : 0, new Date().toISOString()],
-  );
-  saveDatabase();
-  return data;
 }
 
 export async function getInvoices() {

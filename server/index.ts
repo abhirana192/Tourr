@@ -14,7 +14,6 @@ import { login, logout, getSession } from "./routes/auth";
 import { initializeDemo, initializePasswords } from "./routes/setup";
 import { getAssignments, saveAssignment, deleteAssignment } from "./routes/assignments";
 import { deleteInvoice, deleteQuotationPreset, getInvoices, getQuotationPresets, saveInvoice, saveQuotationPreset, emailInvoice, updateQuotationStatus } from "./routes/invoices";
-import { getMealVouchers, updateMealVoucher } from "./routes/mealVouchers";
 import { debugStatus, debugCreateAdminManual } from "./routes/debug";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -97,10 +96,6 @@ export function createServer() {
   app.get("/api/assignments", getAssignments);
   app.post("/api/assignments", saveAssignment);
   app.delete("/api/assignments/:id", deleteAssignment);
-
-  // Meal voucher records
-  app.get("/api/meal-vouchers", getMealVouchers);
-  app.put("/api/meal-vouchers", updateMealVoucher);
 
   // Invoice routes
   app.get("/api/quotation-presets", getQuotationPresets);
