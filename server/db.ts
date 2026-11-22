@@ -890,7 +890,8 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
     syncTourPaymentFromInvoices(database, existing.tour_id, now);
   }
   if (documentType === "invoice" && tourId) {
-    database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, now, tourId]);
+    const guestCount = Math.max(1, Math.floor(Number(savedInvoice.guestCount) || 1));
+    database.run("UPDATE tours SET invoice = ?, pax = ?, updated_at = ? WHERE id = ?", [invoiceNumber, guestCount, now, tourId]);
     syncTourActivitiesFromInvoice(database, tourId, savedInvoice, now);
     syncTourPaymentFromInvoices(database, tourId, now);
   }

@@ -542,7 +542,7 @@ export default function Invoices() {
           const tourInvoices = updatedInvoices.filter((entry) => entry.documentType === "invoice" && entry.tourId === tour.id);
           const latestInvoice = [...tourInvoices].sort((a, b) => Date.parse(b.updatedAt || b.createdAt || "") - Date.parse(a.updatedAt || a.createdAt || ""))[0];
           const balanceDue = tourInvoices.reduce((sum, entry) => sum + invoiceBalanceDueValue(entry), 0);
-          return { ...tour, invoice: latestInvoice?.invoiceNumber || "", payment: balanceDue.toFixed(2) };
+          return { ...tour, invoice: latestInvoice?.invoiceNumber || "", payment: balanceDue.toFixed(2), ...(tour.id === result.tourId ? { pax: Math.max(1, Number(result.guestCount) || 1) } : {}) };
         }));
         if (result.tourId && !tours.some((tour) => tour.id === result.tourId)) {
           try {
@@ -1502,7 +1502,6 @@ export default function Invoices() {
             {!editingPresetId && <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Guest name<Input className="mt-1" value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} /></label>
               <label className="text-sm font-medium">Guest email<Input className="mt-1" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} /></label>
-              <label className="text-sm font-medium">Guest count<Input className="mt-1 w-20" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} /></label>
               <label className="text-sm font-medium">Document date<Input className="mt-1" type="date" value={invoice.invoiceDate} onChange={(event) => updateInvoice("invoiceDate", event.target.value)} /></label>
               <label className="text-sm font-medium">Arrival date<Input className="mt-1" type="date" value={invoice.periodStart} onChange={(event) => updateArrivalDate(event.target.value)} /></label>
               <label className="text-sm font-medium">{selectedPackageDuration ? "Departure date (calculated)" : "Departure date"}<Input className="mt-1" type={selectedPackageDuration ? "text" : "date"} value={invoice.periodEnd} readOnly={Boolean(selectedPackageDuration)} onChange={(event) => updateInvoice("periodEnd", event.target.value)} /></label>
@@ -1656,6 +1655,9 @@ export default function Invoices() {
                   {TOUR_PACKAGE_OCCUPANCIES.map((occupancy) => <option key={occupancy.id} value={occupancy.id}>{occupancy.id} · {occupancy.label}</option>)}
                 </select>
               </label>}
+              <label className="text-xs font-semibold">Pax
+                <Input aria-label="Pax" className="mt-1 h-8 w-full bg-white text-xs font-normal" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} />
+              </label>
               {selectedTourPackage?.activityAlternatives && <label className="text-xs font-semibold">Choose included activity
                 <select aria-label="Choose package activity" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageActivityChoice || ""} onChange={(event) => updatePackageActivityChoice(event.target.value)}>
                   {selectedTourPackage.activityAlternatives.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
