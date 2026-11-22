@@ -1,4 +1,4 @@
-export const WINTER_PACKAGE_ACCOMMODATIONS = [
+export const TOUR_PACKAGE_ACCOMMODATIONS = [
   "No Accommodation",
   "Discovery Inn",
   "Nova Inn",
@@ -7,32 +7,56 @@ export const WINTER_PACKAGE_ACCOMMODATIONS = [
   "Explorer Hotel",
 ] as const;
 
-export const WINTER_PACKAGE_OCCUPANCIES = [
+export const TOUR_PACKAGE_OCCUPANCIES = [
   { id: "SG", label: "Single room" },
   { id: "DB", label: "Double room" },
   { id: "TR", label: "Triple room" },
   { id: "QD", label: "Quad room" },
 ] as const;
 
-export type WinterPackageId = "C" | "D" | "E" | "F";
-type OccupancyId = (typeof WINTER_PACKAGE_OCCUPANCIES)[number]["id"];
+export type TourPackageId = "A" | "B" | "C" | "D" | "E" | "F";
+type OccupancyId = (typeof TOUR_PACKAGE_OCCUPANCIES)[number]["id"];
 type PackageDuration = {
   id: string;
   label: string;
   prices: Record<OccupancyId, number[]>;
 };
 
-export type WinterPackage = {
-  id: WinterPackageId;
+export type TourPackage = {
+  id: TourPackageId;
+  season: "Autumn" | "Winter";
   name: string;
   activities: string[];
   activityAlternatives?: [string, string];
   durations: PackageDuration[];
 };
 
-export const WINTER_PACKAGES: WinterPackage[] = [
+export const TOUR_PACKAGES: TourPackage[] = [
+  {
+    id: "A",
+    season: "Autumn",
+    name: "Aurora viewing",
+    activities: ["Aurora viewing"],
+    durations: [
+      { id: "3D2N", label: "3 days / 2 nights", prices: { SG: [225, 655, 745, 805, 865, 935], DB: [225, 440, 485, 515, 545, 580], TR: [225, 383, 418, 433, 455, 485], QD: [225, 353, 380, 390, 405, 433] } },
+      { id: "4D3N", label: "4 days / 3 nights", prices: { SG: [340, 985, 1120, 1210, 1300, 1405], DB: [340, 663, 730, 775, 820, 873], TR: [340, 575, 630, 650, 680, 730], QD: [340, 532, 576, 588, 610, 655] } },
+      { id: "5D4N", label: "5 days / 4 nights", prices: { SG: [450, 1310, 1490, 1610, 1730, 1870], DB: [450, 880, 970, 1030, 1090, 1160], TR: [450, 765, 837, 865, 903, 970], QD: [450, 705, 760, 780, 810, 865] } },
+    ],
+  },
+  {
+    id: "B",
+    season: "Autumn",
+    name: "Aurora viewing + city tour",
+    activities: ["Aurora viewing", "City tour"],
+    durations: [
+      { id: "3D2N", label: "3 days / 2 nights", prices: { SG: [300, 730, 820, 880, 940, 1010], DB: [300, 515, 560, 590, 620, 655], TR: [300, 458, 495, 506, 528, 560], QD: [300, 430, 455, 465, 480, 508] } },
+      { id: "4D3N", label: "4 days / 3 nights", prices: { SG: [415, 1060, 1240, 1255, 1375, 1480], DB: [415, 728, 783, 850, 895, 948], TR: [415, 650, 690, 725, 755, 805], QD: [415, 605, 640, 665, 685, 726] } },
+      { id: "5D4N", label: "5 days / 4 nights", prices: { SG: [525, 1385, 1565, 1685, 1805, 1945], DB: [525, 955, 1045, 1105, 1165, 1235], TR: [525, 838, 915, 938, 980, 1048], QD: [525, 780, 835, 855, 885, 940] } },
+    ],
+  },
   {
     id: "C",
+    season: "Winter",
     name: "Aurora viewing + dog sledding or ice fishing",
     activities: ["Aurora viewing"],
     activityAlternatives: ["Dog sledding", "Ice fishing"],
@@ -44,6 +68,7 @@ export const WINTER_PACKAGES: WinterPackage[] = [
   },
   {
     id: "D",
+    season: "Winter",
     name: "Aurora viewing + city tour + ice fishing or dog sledding",
     activities: ["Aurora viewing", "City tour"],
     activityAlternatives: ["Ice fishing", "Dog sledding"],
@@ -54,6 +79,7 @@ export const WINTER_PACKAGES: WinterPackage[] = [
   },
   {
     id: "E",
+    season: "Winter",
     name: "Aurora viewing + city tour + ice fishing + dog sledding",
     activities: ["Aurora viewing", "City tour", "Ice fishing", "Dog sledding"],
     durations: [
@@ -63,6 +89,7 @@ export const WINTER_PACKAGES: WinterPackage[] = [
   },
   {
     id: "F",
+    season: "Winter",
     name: "Aurora viewing + city tour + winter gears",
     activities: ["Aurora viewing", "City tour", "Winter gears"],
     durations: [
@@ -73,16 +100,16 @@ export const WINTER_PACKAGES: WinterPackage[] = [
   },
 ];
 
-export function getWinterPackagePrice(
+export function getTourPackagePrice(
   packageId: string,
   durationId: string,
   occupancyId: string,
   accommodation: string,
 ): number {
-  const packageDetails = WINTER_PACKAGES.find((entry) => entry.id === packageId);
+  const packageDetails = TOUR_PACKAGES.find((entry) => entry.id === packageId);
   const duration = packageDetails?.durations.find((entry) => entry.id === durationId);
-  const occupancyIndex = WINTER_PACKAGE_OCCUPANCIES.findIndex((entry) => entry.id === occupancyId);
-  const accommodationIndex = WINTER_PACKAGE_ACCOMMODATIONS.findIndex((entry) => entry === accommodation);
+  const occupancyIndex = TOUR_PACKAGE_OCCUPANCIES.findIndex((entry) => entry.id === occupancyId);
+  const accommodationIndex = TOUR_PACKAGE_ACCOMMODATIONS.findIndex((entry) => entry === accommodation);
   if (!duration || occupancyIndex < 0 || accommodationIndex < 0) return 0;
   return duration.prices[occupancyId as OccupancyId][accommodationIndex];
 }

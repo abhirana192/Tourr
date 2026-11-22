@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, Home, Loader2, Mail, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  getWinterPackagePrice,
-  WINTER_PACKAGE_ACCOMMODATIONS,
-  WINTER_PACKAGES,
-  WINTER_PACKAGE_OCCUPANCIES,
+  getTourPackagePrice,
+  TOUR_PACKAGE_ACCOMMODATIONS,
+  TOUR_PACKAGES,
+  TOUR_PACKAGE_OCCUPANCIES,
 } from "@/lib/winterPackages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -284,8 +284,8 @@ export default function Invoices() {
   const balanceDue = subtotal + taxAmount - (Number(invoice.paymentCredit) || 0);
   const isQuotation = invoice.documentType === "quotation";
   const documentLabel = isQuotation ? "Quotation" : "Invoice";
-  const selectedWinterPackage = WINTER_PACKAGES.find((entry) => entry.id === invoice.winterPackageId);
-  const selectedWinterDuration = selectedWinterPackage?.durations.find((entry) => entry.id === invoice.winterPackageDurationId);
+  const selectedTourPackage = TOUR_PACKAGES.find((entry) => entry.id === invoice.winterPackageId);
+  const selectedPackageDuration = selectedTourPackage?.durations.find((entry) => entry.id === invoice.winterPackageDurationId);
   const isEditingSavedDocument = Boolean(selectedSavedId && savedInvoices.some((entry) => entry.id === selectedSavedId));
   const documentReference = isQuotation ? invoice.quotationNumber : invoice.invoiceNumber;
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
@@ -327,17 +327,17 @@ export default function Invoices() {
     value: string,
   ) => {
     const nextInvoice = { ...invoice, [key]: value };
-    const unitPrice = getWinterPackagePrice(
+    const unitPrice = getTourPackagePrice(
       nextInvoice.winterPackageId || "",
       nextInvoice.winterPackageDurationId || "",
       nextInvoice.winterPackageOccupancyId || "",
       nextInvoice.winterPackageAccommodation || "",
     );
-    const packageDetails = WINTER_PACKAGES.find((entry) => entry.id === nextInvoice.winterPackageId);
+    const packageDetails = TOUR_PACKAGES.find((entry) => entry.id === nextInvoice.winterPackageId);
     const duration = packageDetails?.durations.find((entry) => entry.id === nextInvoice.winterPackageDurationId);
-    const occupancy = WINTER_PACKAGE_OCCUPANCIES.find((entry) => entry.id === nextInvoice.winterPackageOccupancyId);
+    const occupancy = TOUR_PACKAGE_OCCUPANCIES.find((entry) => entry.id === nextInvoice.winterPackageOccupancyId);
     const packageLine = [
-      packageDetails ? `Package #${packageDetails.id} · ${packageDetails.name}` : "",
+      packageDetails ? `${packageDetails.season} Package #${packageDetails.id} · ${packageDetails.name}` : "",
       duration?.label || "",
       nextInvoice.winterPackageAccommodation || "",
       occupancy?.label || "",
@@ -346,18 +346,18 @@ export default function Invoices() {
     updateInvoice("items", invoice.items.map((item) => item.kind === "package" ? { ...item, description: packageLine, unitPrice } : item));
     if (packageDetails && duration) {
       const activities = [...packageDetails.activities, ...(nextInvoice.winterPackageActivityChoice ? [nextInvoice.winterPackageActivityChoice] : [])];
-      updateInvoice("description", `Package #${packageDetails.id} · ${packageDetails.name} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`);
+      updateInvoice("description", `${packageDetails.season} Package #${packageDetails.id} · ${packageDetails.name} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`);
     }
   };
-  const selectWinterPackage = (packageId: string) => {
-    const winterPackage = WINTER_PACKAGES.find((entry) => entry.id === packageId);
-    if (!winterPackage) return;
-    const duration = winterPackage.durations[0];
-    const occupancyId = WINTER_PACKAGE_OCCUPANCIES[0].id;
-    const accommodation = WINTER_PACKAGE_ACCOMMODATIONS[0];
-    const activityChoice = winterPackage.activityAlternatives?.[0] || "";
-    const packageTitle = `Package #${winterPackage.id} · ${winterPackage.name}`;
-    const occupancy = WINTER_PACKAGE_OCCUPANCIES.find((entry) => entry.id === occupancyId);
+  const selectTourPackage = (packageId: string) => {
+    const tourPackage = TOUR_PACKAGES.find((entry) => entry.id === packageId);
+    if (!tourPackage) return;
+    const duration = tourPackage.durations[0];
+    const occupancyId = TOUR_PACKAGE_OCCUPANCIES[0].id;
+    const accommodation = TOUR_PACKAGE_ACCOMMODATIONS[0];
+    const activityChoice = tourPackage.activityAlternatives?.[0] || "";
+    const packageTitle = `${tourPackage.season} Package #${tourPackage.id} · ${tourPackage.name}`;
+    const occupancy = TOUR_PACKAGE_OCCUPANCIES.find((entry) => entry.id === occupancyId);
     const packageLine = [packageTitle, duration.label, accommodation, occupancy?.label || ""].join(" · ");
     const guestCount = Math.max(1, Number(invoice.guestCount) || 1);
     const packageItems: InvoiceItem[] = [
@@ -365,11 +365,11 @@ export default function Invoices() {
         id: newId(),
         description: packageLine,
         quantity: guestCount,
-        unitPrice: getWinterPackagePrice(winterPackage.id, duration.id, occupancyId, accommodation),
+        unitPrice: getTourPackagePrice(tourPackage.id, duration.id, occupancyId, accommodation),
         discount: 0,
         kind: "package",
       },
-      ...winterPackage.activities.map((activity) => ({
+      ...tourPackage.activities.map((activity) => ({
         id: newId(), description: activity, quantity: guestCount, unitPrice: 0, discount: 0, kind: "included-activity" as const,
       })),
       ...(activityChoice ? [{
@@ -379,21 +379,21 @@ export default function Invoices() {
     const customItems = invoice.items.filter((item) =>
       item.kind === "custom" || (!item.kind && item.description.trim()),
     );
-    updateInvoice("winterPackageId", winterPackage.id);
+    updateInvoice("winterPackageId", tourPackage.id);
     updateInvoice("winterPackageDurationId", duration.id);
     updateInvoice("winterPackageAccommodation", accommodation);
     updateInvoice("winterPackageOccupancyId", occupancyId);
     updateInvoice("winterPackageActivityChoice", activityChoice);
-    updateInvoice("description", `${packageTitle} · ${duration.label}\nIncluded activities: ${[...winterPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`);
+    updateInvoice("description", `${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`);
     updateInvoice("items", [...packageItems, ...customItems]);
   };
-  const updateWinterActivityChoice = (activityChoice: string) => {
+  const updatePackageActivityChoice = (activityChoice: string) => {
     updateInvoice("winterPackageActivityChoice", activityChoice);
     updateInvoice("items", invoice.items.map((item) =>
       item.activityKey === "alternative" ? { ...item, description: activityChoice } : item,
     ));
-    if (selectedWinterPackage && selectedWinterDuration) {
-      updateInvoice("description", `Package #${selectedWinterPackage.id} · ${selectedWinterPackage.name} · ${selectedWinterDuration.label}\nIncluded activities: ${[...selectedWinterPackage.activities, activityChoice].join(", ")}`);
+    if (selectedTourPackage && selectedPackageDuration) {
+      updateInvoice("description", `${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${selectedTourPackage.name} · ${selectedPackageDuration.label}\nIncluded activities: ${[...selectedTourPackage.activities, activityChoice].join(", ")}`);
     }
   };
   const updateCustomerNamePart = (part: "last" | "first", value: string) => {
@@ -1580,40 +1580,40 @@ export default function Invoices() {
           <section className="no-print mb-2 rounded-md border border-blue-200 bg-blue-50/70 p-2">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">Winter tour package</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">Tour package</h3>
                 <p className="text-[10px] text-slate-600">Selecting a package fills its included activities and per-person package price.</p>
               </div>
-              {selectedWinterPackage && <span className="text-xs font-semibold text-slate-700">{currency(getWinterPackagePrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", invoice.winterPackageOccupancyId || "", invoice.winterPackageAccommodation || ""))} per person</span>}
+              {selectedTourPackage && <span className="text-xs font-semibold text-slate-700">{currency(getTourPackagePrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", invoice.winterPackageOccupancyId || "", invoice.winterPackageAccommodation || ""))} per person</span>}
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="text-xs font-semibold">Package
-                <select aria-label="Choose winter tour package" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageId || ""} onChange={(event) => selectWinterPackage(event.target.value)}>
-                  <option value="">Choose a winter package</option>
-                  {WINTER_PACKAGES.map((winterPackage) => <option key={winterPackage.id} value={winterPackage.id}>Package #{winterPackage.id} · {winterPackage.name}</option>)}
+                <select aria-label="Choose tour package" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageId || ""} onChange={(event) => selectTourPackage(event.target.value)}>
+                  <option value="">Choose a tour package</option>
+                  {TOUR_PACKAGES.map((tourPackage) => <option key={`${tourPackage.season}-${tourPackage.id}`} value={tourPackage.id}>{tourPackage.season} Package #{tourPackage.id} · {tourPackage.name}</option>)}
                 </select>
               </label>
-              {selectedWinterPackage && <label className="text-xs font-semibold">Duration
+              {selectedTourPackage && <label className="text-xs font-semibold">Duration
                 <select aria-label="Package duration" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageDurationId || ""} onChange={(event) => updatePackageConfiguration("winterPackageDurationId", event.target.value)}>
-                  {selectedWinterPackage.durations.map((duration) => <option key={duration.id} value={duration.id}>{duration.label}</option>)}
+                  {selectedTourPackage.durations.map((duration) => <option key={duration.id} value={duration.id}>{duration.label}</option>)}
                 </select>
               </label>}
-              {selectedWinterPackage && <label className="text-xs font-semibold">Accommodation
+              {selectedTourPackage && <label className="text-xs font-semibold">Accommodation
                 <select aria-label="Package accommodation" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageAccommodation || ""} onChange={(event) => updatePackageConfiguration("winterPackageAccommodation", event.target.value)}>
-                  {WINTER_PACKAGE_ACCOMMODATIONS.map((accommodation) => <option key={accommodation} value={accommodation}>{accommodation}</option>)}
+                  {TOUR_PACKAGE_ACCOMMODATIONS.map((accommodation) => <option key={accommodation} value={accommodation}>{accommodation}</option>)}
                 </select>
               </label>}
-              {selectedWinterPackage && <label className="text-xs font-semibold">Room occupancy
+              {selectedTourPackage && <label className="text-xs font-semibold">Room occupancy
                 <select aria-label="Package room occupancy" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageOccupancyId || ""} onChange={(event) => updatePackageConfiguration("winterPackageOccupancyId", event.target.value)}>
-                  {WINTER_PACKAGE_OCCUPANCIES.map((occupancy) => <option key={occupancy.id} value={occupancy.id}>{occupancy.id} · {occupancy.label}</option>)}
+                  {TOUR_PACKAGE_OCCUPANCIES.map((occupancy) => <option key={occupancy.id} value={occupancy.id}>{occupancy.id} · {occupancy.label}</option>)}
                 </select>
               </label>}
-              {selectedWinterPackage?.activityAlternatives && <label className="text-xs font-semibold">Choose included activity
-                <select aria-label="Choose package activity" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageActivityChoice || ""} onChange={(event) => updateWinterActivityChoice(event.target.value)}>
-                  {selectedWinterPackage.activityAlternatives.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+              {selectedTourPackage?.activityAlternatives && <label className="text-xs font-semibold">Choose included activity
+                <select aria-label="Choose package activity" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageActivityChoice || ""} onChange={(event) => updatePackageActivityChoice(event.target.value)}>
+                  {selectedTourPackage.activityAlternatives.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
                 </select>
               </label>}
             </div>
-            {selectedWinterPackage && <p className="mt-2 text-[10px] text-slate-700">Included activities: {[...selectedWinterPackage.activities, ...(invoice.winterPackageActivityChoice ? [invoice.winterPackageActivityChoice] : [])].join(" · ")}</p>}
+            {selectedTourPackage && <p className="mt-2 text-[10px] text-slate-700">Included activities: {[...selectedTourPackage.activities, ...(invoice.winterPackageActivityChoice ? [invoice.winterPackageActivityChoice] : [])].join(" · ")}</p>}
           </section>
 
           <table className="invoice-table mt-2">
