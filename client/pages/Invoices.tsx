@@ -138,9 +138,24 @@ const currency = (amount: number) =>
   new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(Number.isFinite(amount) ? amount : 0);
 
 const invoiceSubtotal = (items: InvoiceItem[]) => items.reduce(
-  (sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0),
+  (sum, item) => item.kind === "included-activity"
+    ? sum
+    : sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0),
   0,
 );
+
+const INVOICE_ACTIVITY_OPTIONS = Array.from(new Set([
+  "City Tour",
+  "Ice Fishing",
+  "Dog Sledging",
+  "Snowmobile",
+  "Cameron Fall Hiking",
+  "Ice Lake Tour",
+  "Aurora Viewing",
+  "Aurora Village",
+  ...TOUR_PACKAGES.flatMap((tourPackage) => [...tourPackage.activities, ...(tourPackage.activityAlternatives || [])]),
+])).sort((a, b) => a.localeCompare(b));
+const CUSTOM_ACTIVITY_VALUE = "__custom_activity__";
 
 const invoiceTax = (items: InvoiceItem[]) => Math.round(Math.max(0, invoiceSubtotal(items)) * 0.05 * 100) / 100;
 
@@ -369,12 +384,6 @@ export default function Invoices() {
         discount: 0,
         kind: "package",
       },
-      ...tourPackage.activities.map((activity) => ({
-        id: newId(), description: activity, quantity: guestCount, unitPrice: 0, discount: 0, kind: "included-activity" as const,
-      })),
-      ...(activityChoice ? [{
-        id: newId(), description: activityChoice, quantity: guestCount, unitPrice: 0, discount: 0, kind: "included-activity" as const, activityKey: "alternative",
-      }] : []),
     ];
     const customItems = invoice.items.filter((item) =>
       item.kind === "custom" || (!item.kind && item.description.trim()),
@@ -883,9 +892,9 @@ export default function Invoices() {
       columnX += itemColumns[index];
     });
     y += 21;
-    const itemCount = Math.max(3, invoice.items.length);
+    const itemCount = Math.max(3, visibleInvoiceItems.length);
     for (let index = 0; index < itemCount; index += 1) {
-      const item = invoice.items[index];
+      const item = visibleInvoiceItems[index];
       const itemLines = pdf.splitTextToSize(item?.description || "", itemColumns[0] - 10);
       const rowHeight = Math.max(18, itemLines.length * 9 + 6);
       columnX = margin;
@@ -904,7 +913,7 @@ export default function Invoices() {
       y += rowHeight;
     }
     cell(margin, y, contentWidth, 18);
-    text("+ Add line item", margin + 5, y + 12, contentWidth - 10, 7.5);
+    text("+ Add activity", margin + 5, y + 12, contentWidth - 10, 7.5);
     y += 18;
 
     const summaryTop = y;
@@ -1176,9 +1185,24 @@ export default function Invoices() {
     setWorkflowStep("presets");
   };
 
+  const visibleInvoiceItems = invoice.items.filter((item) => item.kind !== "included-activity");
   const addItem = () => updateInvoice("items", [...invoice.items, { id: newId(), description: "", quantity: Math.max(1, Number(invoice.guestCount) || 1), unitPrice: 0, discount: 0, kind: "custom" }]);
   const updateItem = (id: string, key: keyof InvoiceItem, value: string | number) =>
     updateInvoice("items", invoice.items.map((item) => item.id === id ? { ...item, [key]: value } : item));
+  const updateActivityItem = (id: string, activityKey: string) =>
+    updateInvoice("items", invoice.items.map((item) => item.id === id ? {
+      ...item,
+      activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
+      description: activityKey === CUSTOM_ACTIVITY_VALUE ? "" : activityKey,
+    } : item));
+  const renderActivityInput = (item: InvoiceItem) => item.kind === "custom" ? <div className="flex min-w-0 gap-1">
+    <select aria-label="Choose or enter an activity" value={item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || ""} onChange={(event) => updateActivityItem(item.id, event.target.value)} className="invoice-field min-w-0 flex-1 rounded border border-slate-300 bg-white text-xs">
+      <option value="">Choose an activity</option>
+      {INVOICE_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+      <option value={CUSTOM_ACTIVITY_VALUE}>Custom activity…</option>
+    </select>
+    {item.activityKey === "custom" && <input aria-label="Custom activity name" value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field min-w-0 flex-1 text-xs" placeholder="Type activity" />}
+  </div> : <input aria-label="Item description" value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field text-xs" placeholder="Item description" />;
   const removeItem = (id: string) => updateInvoice("items", invoice.items.filter((item) => item.id !== id));
 
   return (
@@ -1430,7 +1454,7 @@ export default function Invoices() {
             </div>
             <div className="overflow-hidden rounded-md border">
               <div className="grid grid-cols-[1fr_64px_100px_100px] gap-2 bg-slate-50 px-3 py-2 text-xs font-semibold"><span>Item</span><span>Qty</span><span>Price</span><span>Discount</span></div>
-              {presetPreview.document.items.map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_100px_100px] gap-2 border-t px-3 py-2 text-sm"><span>{item.description || "Unnamed item"}</span><span>{item.quantity}</span><span>{currency(item.unitPrice)}</span><span>{currency(item.discount)}</span></div>)}
+              {presetPreview.document.items.filter((item) => item.kind !== "included-activity").map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_100px_100px] gap-2 border-t px-3 py-2 text-sm"><span>{item.description || "Unnamed item"}</span><span>{item.quantity}</span><span>{currency(item.unitPrice)}</span><span>{currency(item.discount)}</span></div>)}
               <div className="border-t bg-lime-50 px-3 py-2 text-right text-sm font-semibold">Estimated total: {currency(invoiceSubtotal(presetPreview.document.items) + invoiceTax(presetPreview.document.items))}</div>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
@@ -1472,14 +1496,14 @@ export default function Invoices() {
             {!editingPresetId && invoice.documentType === "invoice" && <label className="block text-sm font-medium">Invoice number<input className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={invoice.invoiceNumber} onChange={(event) => updateInvoice("invoiceNumber", event.target.value)} /></label>}
             <div className="space-y-2">
               <div className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2 text-xs font-semibold text-slate-600"><span>Item</span><span>Qty</span><span>Price</span><span>Discount</span><span /></div>
-              {invoice.items.map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2">
-                <Input aria-label="Quotation item" value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} />
+              {visibleInvoiceItems.map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2">
+                {renderActivityInput(item)}
                 <Input aria-label="Quantity" type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} />
                 <Input aria-label="Item price" type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} />
                 <Input aria-label="Item discount" type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.currentTarget))} />
                 <Button type="button" variant="ghost" size="icon" aria-label="Remove item" onClick={() => removeItem(item.id)}><Trash2 className="h-4 w-4" /></Button>
               </div>)}
-              <Button type="button" variant="outline" size="sm" onClick={addItem}><Plus className="h-4 w-4" /> Add item</Button>
+              <Button type="button" variant="outline" size="sm" onClick={addItem}><Plus className="h-4 w-4" /> Add activity</Button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="text-sm font-medium">GST (5%)<div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 font-normal">{currency(taxAmount)}</div></div>
@@ -1633,10 +1657,10 @@ export default function Invoices() {
           <table className="invoice-table mt-2">
             <thead><tr><th colSpan={2}>Items</th><th>Unit</th><th>Price</th><th>Discount</th><th>Net Amount (CAD)</th></tr></thead>
             <tbody>
-              {invoice.items.map((item) => {
-                const net = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
+              {visibleInvoiceItems.map((item) => {
+      const net = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
                 return <tr key={item.id}>
-                  <td colSpan={2} className="invoice-cell"><input value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field text-xs" placeholder="Item description" /></td>
+                  <td colSpan={2} className="invoice-cell">{renderActivityInput(item)}</td>
                   <td className="invoice-cell"><input type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} className="invoice-field text-center text-xs" /></td>
                   <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
                   <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
@@ -1645,7 +1669,7 @@ export default function Invoices() {
               })}
               {Array.from({ length: Math.max(0, 3 - invoice.items.length) }).map((_, index) => <tr key={`blank-${index}`} className="h-4"><td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /></tr>)}
               <tr>
-                <td colSpan={2} className="invoice-cell"><Button type="button" variant="ghost" size="sm" className="no-print h-7 px-2 text-xs" onClick={addItem}><Plus size={14} /> Add activity / item</Button></td>
+                <td colSpan={2} className="invoice-cell"><Button type="button" variant="ghost" size="sm" className="no-print h-7 px-2 text-xs" onClick={addItem}><Plus size={14} /> Add activity</Button></td>
                 <td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" />
               </tr>
             </tbody>

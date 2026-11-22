@@ -722,6 +722,7 @@ export async function deleteQuotationPreset(id: string) {
 
 function invoiceSubtotal(invoice: Record<string, any>) {
   return (Array.isArray(invoice.items) ? invoice.items : []).reduce((sum: number, item: Record<string, unknown>) => {
+    if (item.kind === "included-activity") return sum;
     const quantity = Math.max(0, Number(item.quantity) || 0);
     const unitPrice = Number(item.unitPrice) || 0;
     const discount = Number(item.discount) || 0;
