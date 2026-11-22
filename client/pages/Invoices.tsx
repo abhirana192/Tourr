@@ -51,6 +51,8 @@ type InvoiceDocument = {
   orderRep: string;
   orderRef: string;
   customerName: string;
+  customerLastName?: string;
+  customerFirstName?: string;
   customerEmail: string;
   guestCount: number;
   description: string;
@@ -165,6 +167,7 @@ const sessionHeaders = (): HeadersInit => {
 export default function Invoices() {
   const [invoice, setInvoice] = useState<InvoiceDocument>(createEmptyInvoice);
   const [documentStarted, setDocumentStarted] = useState(false);
+  const [splitCustomerNameFields, setSplitCustomerNameFields] = useState(false);
   const invoicePaperRef = useRef<HTMLElement | null>(null);
   const [editorHighlighted, setEditorHighlighted] = useState(false);
   const [savedInvoices, setSavedInvoices] = useState<InvoiceDocument[]>([]);
@@ -293,9 +296,17 @@ export default function Invoices() {
       ...(current.documentType === "quotation" && current.status !== "draft" ? { status: "draft" as const } : {}),
     }));
   };
+  const updateCustomerNamePart = (part: "last" | "first", value: string) => {
+    const lastName = part === "last" ? value : invoice.customerLastName || "";
+    const firstName = part === "first" ? value : invoice.customerFirstName || "";
+    updateInvoice("customerLastName", lastName);
+    updateInvoice("customerFirstName", firstName);
+    updateInvoice("customerName", [lastName.trim(), firstName.trim()].filter(Boolean).join(" "));
+  };
 
   const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "", documentType: "invoice" | "quotation" = "invoice", inDialog = false) => {
     setDocumentStarted(!inDialog);
+    setSplitCustomerNameFields(false);
 
     setSelectedSavedId("");
     setSelectedGuestId(tour.id);
@@ -352,6 +363,7 @@ export default function Invoices() {
 
   const openExistingGuestInvoice = (existingInvoice: InvoiceDocument) => {
     setDocumentStarted(true);
+    setSplitCustomerNameFields(false);
     setInvoice(existingInvoice);
     setStandalonePresetDraft(false);
 
@@ -726,7 +738,7 @@ export default function Invoices() {
     text("BILL TO:", margin, 122, contentWidth, 11, true);
     text(invoice.customerName, margin, 138, contentWidth, 10, true);
     text(invoice.customerEmail, margin, 150, contentWidth, 8);
-    text(`Guests: ${Math.max(1, Number(invoice.guestCount) || 1)}`, margin, 162, contentWidth, 8);
+    text(`Pax: ${Math.max(1, Number(invoice.guestCount) || 1)}`, margin, 162, contentWidth, 8);
 
     let y = 175;
     const descriptionWidth = contentWidth / 2;
@@ -835,6 +847,7 @@ export default function Invoices() {
   };
 
   const openSavedInvoiceEmail = (savedInvoice: InvoiceDocument) => {
+    setSplitCustomerNameFields(false);
     setInvoice(savedInvoice);
     setSelectedSavedId(savedInvoice.id);
     setInvoiceSaved(true);
@@ -918,6 +931,7 @@ export default function Invoices() {
   const beginBlankDocument = (documentType: "invoice" | "quotation") => {
     setDocumentStarted(true);
     setStandalonePresetDraft(false);
+    setSplitCustomerNameFields(documentType === "invoice");
     setEditingPresetId("");
     setInvoice(createEmptyInvoice(documentType));
     setPresetName("");
@@ -928,6 +942,7 @@ export default function Invoices() {
 
   const beginBlankPreset = () => {
     setDocumentStarted(true);
+    setSplitCustomerNameFields(false);
     setStandalonePresetDraft(true);
     setEditingPresetId("");
     setInvoice(createEmptyInvoice("quotation"));
@@ -951,6 +966,7 @@ export default function Invoices() {
     setWorkflowOpen(false);
     setSavePresetDialogOpen(false);
     setDocumentStarted(false);
+    setSplitCustomerNameFields(false);
     setStandalonePresetDraft(false);
     setEditingPresetId("");
     setWorkflowGuest(null);
@@ -1320,7 +1336,7 @@ export default function Invoices() {
             {!editingPresetId && <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Guest name<Input className="mt-1" value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} /></label>
               <label className="text-sm font-medium">Guest email<Input className="mt-1" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} /></label>
-              <label className="text-sm font-medium">Number of guests<Input className="mt-1" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} /></label>
+              <label className="text-sm font-medium">Pax<Input className="mt-1 w-20" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} /></label>
               <label className="text-sm font-medium">Document date<Input className="mt-1" type="date" value={invoice.invoiceDate} onChange={(event) => updateInvoice("invoiceDate", event.target.value)} /></label>
               <label className="text-sm font-medium">Tour start<Input className="mt-1" type="date" value={invoice.periodStart} onChange={(event) => updateInvoice("periodStart", event.target.value)} /></label>
               <label className="text-sm font-medium">Tour end<Input className="mt-1" type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} /></label>
@@ -1436,10 +1452,13 @@ export default function Invoices() {
           <section className="mt-2">
             {standalonePresetDraft ? <div className="rounded border border-dashed border-slate-400 px-3 py-2 text-xs font-semibold uppercase text-slate-600">Reusable quotation preset · guest details are added when assigned</div> : <>
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
-              <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />
+              {splitCustomerNameFields ? <div className="grid max-w-[240px] gap-1">
+                <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field !p-0 text-sm font-bold uppercase" />
+                <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field !p-0 text-sm font-bold uppercase" />
+              </div> : <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />}
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="invoice-field !p-0 text-xs text-slate-600" />
-              <label className="mt-1 flex items-center gap-2 text-xs font-semibold">Guests
-                <input type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} className="invoice-field w-16 !p-0 text-center" />
+              <label className="mt-1 flex items-center gap-2 text-xs font-semibold">Pax
+                <input aria-label="Pax" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} className="invoice-field w-12 !p-0 text-center" />
               </label>
             </>}
           </section>

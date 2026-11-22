@@ -751,6 +751,9 @@ function createTourFromInvoice(
 ) {
   const customerName = String(invoice.customerName || "").trim();
   const nameParts = customerName.split(/\s+/);
+  const customerLastName = String(invoice.customerLastName || "").trim();
+  const customerFirstName = String(invoice.customerFirstName || "").trim();
+  const hasSplitCustomerName = Boolean(customerLastName || customerFirstName);
   const items = Array.isArray(invoice.items) ? invoice.items as Array<Record<string, unknown>> : [];
   const tour = {
     id: tourId,
@@ -782,8 +785,8 @@ function createTourFromInvoice(
     remarks: String(invoice.remarks || ""),
     start_date: String(invoice.periodStart || ""),
     leader: customerName,
-    leader_first_name: nameParts[0] || "",
-    leader_last_name: nameParts.slice(1).join(" "),
+    leader_first_name: hasSplitCustomerName ? customerFirstName : nameParts[0] || "",
+    leader_last_name: hasSplitCustomerName ? customerLastName : nameParts.slice(1).join(" "),
     members: "",
     is_cancelled: false,
     created_at: createdAt,
