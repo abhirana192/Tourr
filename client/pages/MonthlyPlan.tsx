@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Calendar, AlertCircle, Printer, FileSpreadsheet } from "lucide-react";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { toast } from "sonner";
-import { getMealVoucherDates, getTourFlightGroups } from "@/lib/flightGroups";
+import { getTourFlightGroups, getTourMealVoucherDates } from "@/lib/flightGroups";
 
 const PREDEFINED_AGENTS = [
   { code: "OT", name: "Owen Travel" },
@@ -156,34 +156,21 @@ export default function MonthlyPlan() {
         if (!dateStr || !dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) return null;
         return dateStr;
       };
-      const extractTimeFromValue = (value: string) => {
-        const str = String(value || "").trim();
-        if (str.includes("|")) return str.split("|")[1]?.trim() || "";
-        return str.substring(10).trim().replace(/^T/, "").split(/\s+/).slice(0, 2).join(" ");
-      };
-
       const nextMealVoucherRecords: MealVoucherRecord[] = [];
       for (const tour of tours) {
         const flightGroups = getTourFlightGroups(tour);
-        flightGroups.forEach((group, index) => {
-          const arrivalDate = extractDateFromValue(group.arrival);
-          const departureDate = extractDateFromValue(group.departure);
-          if (!arrivalDate || !departureDate) return;
+        const eligibleDates = getTourMealVoucherDates(tour)
+          .filter((date) => date >= rangeStartStr && date <= rangeEndStr);
+        if (eligibleDates.length === 0) continue;
 
-          const departureTime = extractTimeFromValue(group.departure);
-          const voucherCount = getMealVoucherDates(arrivalDate, departureDate, departureTime)
-            .filter((date) => date >= rangeStartStr && date <= rangeEndStr).length;
-          if (voucherCount === 0) return;
-
-          nextMealVoucherRecords.push({
-            tourId: tour.id,
-            tourName: tour.name || "Unnamed tour",
-            reservationNumber: tour.reservation_number || "",
-            groupId: tour.group_id || "",
-            flightGroupName: flightGroups.length > 1 ? `Flight Group ${index + 1}` : "Main group",
-            breakfast: voucherCount,
-            supper: voucherCount,
-          });
+        nextMealVoucherRecords.push({
+          tourId: tour.id,
+          tourName: tour.name || "Unnamed tour",
+          reservationNumber: tour.reservation_number || "",
+          groupId: tour.group_id || "",
+          flightGroupName: flightGroups.length > 1 ? `${flightGroups.length} flight groups` : "Main group",
+          breakfast: eligibleDates.length,
+          supper: eligibleDates.length,
         });
       }
 

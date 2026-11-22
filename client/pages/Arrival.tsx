@@ -11,7 +11,7 @@ import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLang
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
 import {
   getTourFlightGroups,
-  getMealVoucherDates,
+  getTourMealVoucherDates,
   getTourFirstArrivalDate,
   getTourScheduleEndDate,
   getTourScheduleStartDate,
@@ -1116,22 +1116,16 @@ export default function Arrival() {
       "\"": "&quot;",
       "'": "&#39;",
     })[character] || character);
-    const guestName = escapeHtml(selectedTour.leader || selectedTour.name);
-    const groupId = escapeHtml(selectedTour.group_id || "");
-    const invoice = escapeHtml(selectedTour.invoice || selectedTour.group_id || "VOUCHER");
     const parentTour = tours.find((tour) => tour.id === selectedTour.id) || selectedTour;
-    const flightGroups = getTourFlightGroups(parentTour);
-    const flightGroupIndex = flightGroups.findIndex((group) => group.id === selectedTour.flightGroupId);
-    const previousVoucherCount = flightGroups.slice(0, Math.max(0, flightGroupIndex)).reduce((total, group) => {
-      const groupArrival = extractDateAndTime(group.arrival).date || parentTour.start_date || "";
-      const groupDepartureDetails = extractDateAndTime(group.departure);
-      const groupDayCount = getMealVoucherDates(groupArrival, groupDepartureDetails.date, groupDepartureDetails.time).length;
-      return total + groupDayCount * 2;
-    }, 0);
-    const arrivalDate = extractDateAndTime(selectedTour.arrival).date || selectedTour.start_date || "";
-    const departureDetails = extractDateAndTime(selectedTour.departure);
-    const voucherDates = getMealVoucherDates(arrivalDate, departureDetails.date, departureDetails.time);
-    const groupPax = Math.max(1, Math.floor(Number(selectedTour.pax) || 1));
+    const guestName = escapeHtml(parentTour.leader || parentTour.name);
+    const invoice = escapeHtml(parentTour.invoice || parentTour.group_id || "VOUCHER");
+    const parentTourIndex = tours.findIndex((tour) => tour.id === parentTour.id);
+    const previousVoucherCount = tours.slice(0, Math.max(0, parentTourIndex)).reduce(
+      (total, tour) => total + getTourMealVoucherDates(tour).length * 2,
+      0,
+    );
+    const voucherDates = getTourMealVoucherDates(parentTour);
+    const groupPax = Math.max(1, Math.floor(Number(parentTour.pax) || 1));
     const vouchers = voucherDates.map((date, dayIndex) => {
         const effectiveDate = escapeHtml(date);
         return [

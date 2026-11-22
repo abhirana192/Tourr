@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getMealVoucherDates, getTourFirstArrivalDate, getTourFlightDetails, getTourFlightGroups, getTourScheduleEndDate, getTourScheduleStartDate } from "./flightGroups";
+import { getMealVoucherDates, getTourFirstArrivalDate, getTourFlightDetails, getTourFlightGroups, getTourMealVoucherDates, getTourScheduleEndDate, getTourScheduleStartDate } from "./flightGroups";
 
 describe("tour flight groups", () => {
   const tour = {
@@ -50,6 +50,17 @@ describe("tour flight groups", () => {
       "2026-11-14",
       "2026-11-15",
       "2026-11-16",
+    ]);
+  });
+
+  it("counts overlapping meal voucher dates only once across flight groups", () => {
+    expect(getTourMealVoucherDates(tour)).toEqual([
+      "2026-11-13",
+      "2026-11-14",
+      "2026-11-15",
+      "2026-11-16",
+      "2026-11-17",
+      "2026-11-18",
     ]);
   });
 });

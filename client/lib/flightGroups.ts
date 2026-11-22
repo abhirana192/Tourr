@@ -117,3 +117,18 @@ export const getMealVoucherDates = (arrival: string, departure: string, departur
     : hour;
   return hourOfDay < 12 ? dates : [...dates, departure];
 };
+
+export const getTourMealVoucherDates = (tour: FlightGroupTour) => {
+  const dates = new Set<string>();
+  for (const group of getTourFlightGroups(tour)) {
+    const arrival = String(group.arrival || "").split("|")[0].trim();
+    const departure = String(group.departure || "").split("|")[0].trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(arrival) || !/^\d{4}-\d{2}-\d{2}$/.test(departure)) continue;
+    const departureValue = String(group.departure || "").trim();
+    const departureTime = departureValue.includes("|")
+      ? departureValue.split("|")[1]?.trim() || ""
+      : departureValue.substring(10).trim().replace(/^T/, "").split(/\s+/).slice(0, 2).join(" ");
+    getMealVoucherDates(arrival, departure, departureTime).forEach((date) => dates.add(date));
+  }
+  return [...dates].sort();
+};
