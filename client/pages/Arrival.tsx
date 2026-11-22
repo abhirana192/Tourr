@@ -1144,20 +1144,19 @@ export default function Arrival() {
       const groupArrival = extractDateAndTime(group.arrival).date || parentTour.start_date || "";
       const groupDepartureDetails = extractDateAndTime(group.departure);
       const groupDayCount = getMealVoucherDates(groupArrival, groupDepartureDetails.date, groupDepartureDetails.time).length;
-      return total + Math.max(1, Math.floor(Number(group.pax) || 1)) * groupDayCount * 2;
+      return total + groupDayCount * 2;
     }, 0);
     const arrivalDate = extractDateAndTime(selectedTour.arrival).date || selectedTour.start_date || "";
     const departureDetails = extractDateAndTime(selectedTour.departure);
     const voucherDates = getMealVoucherDates(arrivalDate, departureDetails.date, departureDetails.time);
-    const voucherCount = Math.max(1, Math.floor(Number(selectedTour.pax) || 1));
-    const vouchers = Array.from({ length: voucherCount }, (_, passengerIndex) => {
-      return voucherDates.map((date, dayIndex) => {
+    const groupPax = Math.max(1, Math.floor(Number(selectedTour.pax) || 1));
+    const vouchers = voucherDates.map((date, dayIndex) => {
         const effectiveDate = escapeHtml(date);
         return [
           { meal: "Breakfast", mealTime: "8:00 AM – 11:00 AM", chinese: "早餐" },
           { meal: "Supper", mealTime: "Supper service", chinese: "晚餐" },
         ].map(({ meal, mealTime, chinese }, mealIndex) => {
-          const code = String(previousVoucherCount + passengerIndex * voucherDates.length * 2 + dayIndex * 2 + mealIndex + 1);
+          const code = String(previousVoucherCount + dayIndex * 2 + mealIndex + 1);
           return `
             <article class="voucher ${meal.toLowerCase()}">
               <header class="voucher-header">
@@ -1172,11 +1171,10 @@ export default function Arrival() {
                 <div><small>VALID DATE</small><strong>${effectiveDate || "—"}</strong></div>
                 <div class="restaurant"><small>RESTAURANT</small><strong>Red Apple Restaurant</strong><span>Discovery Inn · 4701 Franklin Ave</span></div>
               </section>
-              <footer class="voucher-footer"><strong>${guestName}</strong><span>Group ${groupId} · Flight Group ${flightGroupNumber}</span></footer>
+              <footer class="voucher-footer"><strong>${guestName}</strong><span>Valid for ${groupPax} guests · Group ${groupId} · Flight Group ${flightGroupNumber}</span></footer>
             </article>
           `;
         }).join("");
-      }).join("");
     }).join("");
 
     printWindow.document.write(`
