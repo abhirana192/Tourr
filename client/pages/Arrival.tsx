@@ -1139,7 +1139,6 @@ export default function Arrival() {
     const parentTour = tours.find((tour) => tour.id === selectedTour.id) || selectedTour;
     const flightGroups = getTourFlightGroups(parentTour);
     const flightGroupIndex = flightGroups.findIndex((group) => group.id === selectedTour.flightGroupId);
-    const flightGroupNumber = Math.max(0, flightGroupIndex) + 1;
     const previousVoucherCount = flightGroups.slice(0, Math.max(0, flightGroupIndex)).reduce((total, group) => {
       const groupArrival = extractDateAndTime(group.arrival).date || parentTour.start_date || "";
       const groupDepartureDetails = extractDateAndTime(group.departure);
@@ -1171,7 +1170,7 @@ export default function Arrival() {
                 <div><small>VALID DATE</small><strong>${effectiveDate || "—"}</strong></div>
                 <div class="restaurant"><small>RESTAURANT</small><strong>Red Apple Restaurant</strong><span>Discovery Inn · 4701 Franklin Ave</span></div>
               </section>
-              <footer class="voucher-footer"><strong>${guestName}</strong><span>Valid for ${groupPax} guests · Group ${groupId} · Flight Group ${flightGroupNumber}</span></footer>
+              <footer class="voucher-footer"><strong>${guestName}</strong><span>Valid for ${groupPax} guests</span></footer>
             </article>
           `;
         }).join("");
