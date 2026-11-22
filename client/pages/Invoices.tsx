@@ -221,6 +221,8 @@ export default function Invoices() {
   const invoicePaperRef = useRef<HTMLElement | null>(null);
   const [editorHighlighted, setEditorHighlighted] = useState(false);
   const [savedInvoices, setSavedInvoices] = useState<InvoiceDocument[]>([]);
+  const [allSavedDocumentsOpen, setAllSavedDocumentsOpen] = useState(false);
+  const [allSavedSearch, setAllSavedSearch] = useState("");
   const [quotationPresets, setQuotationPresets] = useState<QuotationPreset[]>([]);
   const [workflowOpen, setWorkflowOpen] = useState(false);
   const [workflowStep, setWorkflowStep] = useState<"guest" | "action" | "presets" | "invoices" | "edit" | "preview">("guest");
@@ -332,6 +334,14 @@ export default function Invoices() {
     return `${entry.documentType === "quotation" ? `${entry.quotationName || ""} ${entry.quotationNumber}` : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
       .toLowerCase().includes(normalizedSearch);
   }) : [];
+  const normalizedAllSavedSearch = allSavedSearch.trim().toLowerCase();
+  const allSavedDocuments = normalizedAllSavedSearch ? savedInvoicesByDate.filter((entry) => {
+    const linkedTour = tours.find((tour) => tour.id === entry.tourId);
+    return `${entry.quotationName || ""} ${entry.quotationNumber} ${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
+      .toLowerCase().includes(normalizedAllSavedSearch);
+  }) : savedInvoicesByDate;
+  const savedQuotations = allSavedDocuments.filter((entry) => entry.documentType === "quotation");
+  const savedInvoicesOnly = allSavedDocuments.filter((entry) => entry.documentType === "invoice");
   const canPrintDocument = Boolean(invoiceSaved && !standalonePresetDraft && !editingPresetId && savedInvoices.some((entry) => entry.id === invoice.id));
   const canEmailDocument = Boolean(canPrintDocument && (isQuotation || tours.some((tour) => tour.id === invoice.tourId)));
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
@@ -498,6 +508,7 @@ export default function Invoices() {
   };
 
   const openExistingGuestInvoice = (existingInvoice: InvoiceDocument) => {
+    setAllSavedDocumentsOpen(false);
     setDocumentStarted(true);
     setSplitCustomerNameFields(false);
     setInvoice(existingInvoice);
@@ -725,6 +736,7 @@ export default function Invoices() {
   };
 
   const convertAcceptedQuotation = (quotation: InvoiceDocument, inDialog = false) => {
+    setAllSavedDocumentsOpen(false);
     setWorkflowOpen(inDialog);
     setDocumentStarted(!inDialog);
 
@@ -997,6 +1009,7 @@ export default function Invoices() {
   };
 
   const openSavedInvoiceEmail = (savedInvoice: InvoiceDocument) => {
+    setAllSavedDocumentsOpen(false);
     setSplitCustomerNameFields(false);
     setInvoice(savedInvoice);
     setSelectedSavedId(savedInvoice.id);
@@ -1289,6 +1302,7 @@ export default function Invoices() {
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={returnHome}><Home /> Home</Button>
               {!editingPresetId && !standalonePresetDraft && <>
+                <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDocumentsOpen(true); }}><Search /> All saved documents</Button>
                 <Button variant="outline" onClick={() => beginBlankDocument("quotation")}><FilePlus2 /> New quotation</Button>
                 <Button variant="outline" onClick={() => beginBlankDocument("invoice")}><FilePlus2 /> Start blank invoice</Button>
               </>}
@@ -1521,6 +1535,29 @@ export default function Invoices() {
             </Button>}
             {workflowStep !== "guest" && <Button variant="ghost" onClick={closeGuestWorkflow}>Close</Button>}
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={allSavedDocumentsOpen} onOpenChange={setAllSavedDocumentsOpen}>
+        <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>All saved invoices and quotations</DialogTitle>
+            <DialogDescription>Browse every saved document, ordered by most recently saved or edited.</DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Input autoFocus value={allSavedSearch} onChange={(event) => setAllSavedSearch(event.target.value)} className="pl-9" placeholder="Search name, group, email, invoice or quotation number" aria-label="Search all saved documents" />
+          </div>
+          <div className="max-h-[65vh] space-y-5 overflow-y-auto pr-1">
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold text-slate-900">Quotations ({savedQuotations.length})</h2>
+              {savedQuotations.length ? renderSavedInvoiceRows(savedQuotations) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved quotations match this search.</p>}
+            </section>
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold text-slate-900">Invoices ({savedInvoicesOnly.length})</h2>
+              {savedInvoicesOnly.length ? renderSavedInvoiceRows(savedInvoicesOnly) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved invoices match this search.</p>}
+            </section>
+          </div>
         </DialogContent>
       </Dialog>
 
