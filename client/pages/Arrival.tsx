@@ -1133,28 +1133,39 @@ export default function Arrival() {
     const parentTour = tours.find((tour) => tour.id === selectedTour.id) || selectedTour;
     const flightGroupIndex = getTourFlightGroups(parentTour).findIndex((group) => group.id === selectedTour.flightGroupId);
     const flightGroupCode = `FG${String(Math.max(0, flightGroupIndex) + 1).padStart(2, "0")}`;
-    const effectiveDate = escapeHtml(extractDateAndTime(selectedTour.arrival).date || selectedTour.start_date || "");
+    const arrivalDate = extractDateAndTime(selectedTour.arrival).date || selectedTour.start_date || "";
+    const departureDate = extractDateAndTime(selectedTour.departure).date;
+    const voucherDates = arrivalDate && departureDate >= arrivalDate
+      ? [...getOvernightDates(arrivalDate, departureDate), departureDate]
+      : [arrivalDate];
     const voucherCount = Math.max(1, Math.floor(Number(selectedTour.pax) || 1));
-    const vouchers = Array.from({ length: voucherCount }, (_, index) => {
-      const passengerNumber = String(index + 1).padStart(3, "0");
-      return [
-        { code: `${flightGroupCode}-B${passengerNumber}`, meal: "Breakfast", mealTime: "8:00 AM – 11:00 AM", chinese: "早餐" },
-        { code: `${flightGroupCode}-S${passengerNumber}`, meal: "Supper", mealTime: "Supper service", chinese: "晚餐" },
-      ].map(({ code, meal, mealTime, chinese }) => `
-        <article class="voucher">
-          <div class="serial">${invoice}-${code}</div>
-          <div class="voucher-content">
-            <div class="brand"><span class="brand-name">Jiguang Tour</span><span class="brand-cn">极光旅游</span></div>
-            <h1>Meal Voucher <span>餐券</span></h1>
-            <div class="details">
-              <div><span>Effective Date / 有效日期</span><strong>${effectiveDate || "—"}</strong></div>
-              <div><span>Meal / 餐别</span><strong>${meal} · ${chinese}</strong></div>
-            </div>
-            <div class="restaurant">Red Apple Restaurant · Discovery Inn · 4701 Franklin Ave</div>
-            <div class="footer"><span>${mealTime}</span><span>Group ${groupId} · Flight Group ${flightGroupCode} · ${guestName}</span></div>
-          </div>
-        </article>
-      `).join("");
+    const vouchers = Array.from({ length: voucherCount }, (_, passengerIndex) => {
+      const passengerNumber = String(passengerIndex + 1).padStart(3, "0");
+      return voucherDates.map((date, dayIndex) => {
+        const effectiveDate = escapeHtml(date);
+        return [
+          { mealCode: "B", meal: "Breakfast", mealTime: "8:00 AM – 11:00 AM", chinese: "早餐" },
+          { mealCode: "S", meal: "Supper", mealTime: "Supper service", chinese: "晚餐" },
+        ].map(({ mealCode, meal, mealTime, chinese }) => {
+          const dayCode = String(dayIndex + 1).padStart(2, "0");
+          const code = `${flightGroupCode}-D${dayCode}-${mealCode}${passengerNumber}`;
+          return `
+            <article class="voucher">
+              <div class="serial">${invoice}-${code}</div>
+              <div class="voucher-content">
+                <div class="brand"><span class="brand-name">Jiguang Tour</span><span class="brand-cn">极光旅游</span></div>
+                <h1>Meal Voucher <span>餐券</span></h1>
+                <div class="details">
+                  <div><span>Effective Date / 有效日期</span><strong>${effectiveDate || "—"}</strong></div>
+                  <div><span>Meal / 餐别</span><strong>${meal} · ${chinese}</strong></div>
+                </div>
+                <div class="restaurant">Red Apple Restaurant · Discovery Inn · 4701 Franklin Ave</div>
+                <div class="footer"><span>${mealTime}</span><span>Group ${groupId} · Flight Group ${flightGroupCode} · ${guestName}</span></div>
+              </div>
+            </article>
+          `;
+        }).join("");
+      }).join("");
     }).join("");
 
     printWindow.document.write(`
