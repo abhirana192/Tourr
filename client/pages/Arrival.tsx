@@ -1959,6 +1959,7 @@ export default function Arrival() {
                     <tr key={`${day.day}-${idx}`} className={`border-b border-gray-400 ${idx % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
                       <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-400 font-bold align-top">
                         <div className="whitespace-normal">{day.arrivalPeriod ? "Arrival Day" : day.day}</div>
+                        {day.date && <div className="mt-1 text-xs font-semibold text-gray-600">{day.date}</div>}
                       </td>
                       {PERIODS.map((period) => (
                         <ActivityPeriodCell
