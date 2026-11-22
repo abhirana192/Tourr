@@ -735,7 +735,7 @@ export default function Summary() {
     <div className="min-h-screen bg-gray-50 p-4 pt-6">
       <div className="max-w-full mx-auto">
         <div className="mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Summary</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Daily Sheet</h1>
           <p className="text-gray-600 mt-1">Complete guest and activity overview</p>
         </div>
 

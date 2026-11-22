@@ -47,7 +47,7 @@ export default function Navigation() {
     { label: "Schedule", path: "/schedule" },
     { label: "Monthly Plan", path: "/monthly-plan" },
     { label: "Welcome Sheet", path: "/arrival" },
-    { label: "Summary", path: "/summary" },
+    { label: "Daily Sheet", path: "/summary" },
     { label: "Invoices", path: "/invoices" },
     ...(user?.role === "admin" ? [
       { label: "Staff Management", path: "/staff" },
