@@ -137,9 +137,15 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
 const currency = (amount: number) =>
   new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(Number.isFinite(amount) ? amount : 0);
 
+const invoiceSubtotal = (items: InvoiceItem[]) => items.reduce(
+  (sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0),
+  0,
+);
+
+const invoiceTax = (items: InvoiceItem[]) => Math.round(Math.max(0, invoiceSubtotal(items)) * 0.05 * 100) / 100;
+
 const invoiceBalanceDueValue = (document: InvoiceDocument) => Math.max(0,
-  document.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0), 0) +
-  (Number(document.gst) || 0) - (Number(document.paymentCredit) || 0),
+  invoiceSubtotal(document.items) + invoiceTax(document.items) - (Number(document.paymentCredit) || 0),
 );
 
 const invoiceNumberValue = (input: HTMLInputElement) => {
@@ -273,11 +279,9 @@ export default function Invoices() {
     return () => { active = false; window.clearTimeout(timer); };
   }, [workflowOpen, workflowStep, workflowPresetSearch, workflowPresetPage]);
 
-  const subtotal = useMemo(
-    () => invoice.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0), 0),
-    [invoice.items],
-  );
-  const balanceDue = subtotal + (Number(invoice.gst) || 0) - (Number(invoice.paymentCredit) || 0);
+  const subtotal = useMemo(() => invoiceSubtotal(invoice.items), [invoice.items]);
+  const taxAmount = useMemo(() => invoiceTax(invoice.items), [invoice.items]);
+  const balanceDue = subtotal + taxAmount - (Number(invoice.paymentCredit) || 0);
   const isQuotation = invoice.documentType === "quotation";
   const documentLabel = isQuotation ? "Quotation" : "Invoice";
   const selectedWinterPackage = WINTER_PACKAGES.find((entry) => entry.id === invoice.winterPackageId);
@@ -481,10 +485,11 @@ export default function Invoices() {
     }
     setSaving(true);
     try {
+      const documentToSave = { ...invoice, gst: taxAmount };
       const response = await fetch("/api/invoices", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify(invoice),
+        body: JSON.stringify(documentToSave),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save invoice");
@@ -555,7 +560,7 @@ export default function Invoices() {
       const response = await fetch("/api/quotation-presets", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify({ id: editingPresetId || newId(), name, document: invoice }),
+        body: JSON.stringify({ id: editingPresetId || newId(), name, document: { ...invoice, gst: taxAmount } }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save quotation preset");
@@ -911,11 +916,11 @@ export default function Invoices() {
     text(invoice.remarks, margin + 4, summaryTop + 22, remarkWidth - 8, 7);
     const totalRows = isQuotation ? [
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
-      ["GST (CAD)", currency(invoice.gst), [255, 255, 255] as [number, number, number]],
-      ["Estimated Total", currency(subtotal + (Number(invoice.gst) || 0)), [132, 204, 22] as [number, number, number]],
+      ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
+      ["Estimated Total", currency(subtotal + taxAmount), [132, 204, 22] as [number, number, number]],
     ] as const : [
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
-      ["GST (CAD)", currency(invoice.gst), [255, 255, 255] as [number, number, number]],
+      ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
       ["Payment / Credit (CAD)", currency(invoice.paymentCredit), [254, 240, 138] as [number, number, number]],
       ["Balance Due", currency(balanceDue), [132, 204, 22] as [number, number, number]],
     ] as const;
@@ -1426,7 +1431,7 @@ export default function Invoices() {
             <div className="overflow-hidden rounded-md border">
               <div className="grid grid-cols-[1fr_64px_100px_100px] gap-2 bg-slate-50 px-3 py-2 text-xs font-semibold"><span>Item</span><span>Qty</span><span>Price</span><span>Discount</span></div>
               {presetPreview.document.items.map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_100px_100px] gap-2 border-t px-3 py-2 text-sm"><span>{item.description || "Unnamed item"}</span><span>{item.quantity}</span><span>{currency(item.unitPrice)}</span><span>{currency(item.discount)}</span></div>)}
-              <div className="border-t bg-lime-50 px-3 py-2 text-right text-sm font-semibold">Estimated total: {currency(presetPreview.document.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0), 0) + (Number(presetPreview.document.gst) || 0))}</div>
+              <div className="border-t bg-lime-50 px-3 py-2 text-right text-sm font-semibold">Estimated total: {currency(invoiceSubtotal(presetPreview.document.items) + invoiceTax(presetPreview.document.items))}</div>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="outline" onClick={() => editQuotationPreset(presetPreview)}>Edit preset</Button>
@@ -1477,8 +1482,8 @@ export default function Invoices() {
               <Button type="button" variant="outline" size="sm" onClick={addItem}><Plus className="h-4 w-4" /> Add item</Button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm font-medium">GST<Input className="mt-1" type="number" min="0" step="0.01" value={invoice.gst} onChange={(event) => updateInvoice("gst", invoiceNumberValue(event.currentTarget))} /></label>
-              <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(subtotal + (Number(invoice.gst) || 0))}</div>
+              <div className="text-sm font-medium">GST (5%)<div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 font-normal">{currency(taxAmount)}</div></div>
+              <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(subtotal + taxAmount)}</div>
             </div>
             <label className="block text-sm font-medium">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} /></label>
             {invoice.documentType === "invoice" && <label className="block text-sm font-medium">Payment / credit<Input className="mt-1" type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} /></label>}
@@ -1653,9 +1658,9 @@ export default function Invoices() {
             <table className="invoice-table">
               <tbody>
                 <tr className="invoice-total-row"><td>Sub Total</td><td className="w-[38%] text-right">{currency(subtotal)}</td></tr>
-                <tr className="invoice-total-row"><td>GST (CAD)</td><td className="text-right"><input type="number" min="0" step="0.01" value={invoice.gst} onChange={(event) => updateInvoice("gst", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right" /></td></tr>
+                <tr className="invoice-total-row"><td>GST (5%)</td><td className="text-right">{currency(taxAmount)}</td></tr>
                 {isQuotation ? (
-                  <tr className="invoice-total-row"><td>Estimated Total</td><td className="bg-lime-500 text-right">{currency(subtotal + (Number(invoice.gst) || 0))}</td></tr>
+                  <tr className="invoice-total-row"><td>Estimated Total</td><td className="bg-lime-500 text-right">{currency(subtotal + taxAmount)}</td></tr>
                 ) : (
                   <>
                     <tr className="invoice-total-row"><td>Payment / Credit (CAD)</td><td className="bg-yellow-200 text-right"><input type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right" /></td></tr>

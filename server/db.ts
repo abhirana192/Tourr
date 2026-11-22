@@ -720,14 +720,21 @@ export async function deleteQuotationPreset(id: string) {
   return true;
 }
 
-function invoiceBalanceDue(invoice: Record<string, any>) {
-  const subtotal = (Array.isArray(invoice.items) ? invoice.items : []).reduce((sum: number, item: Record<string, unknown>) => {
+function invoiceSubtotal(invoice: Record<string, any>) {
+  return (Array.isArray(invoice.items) ? invoice.items : []).reduce((sum: number, item: Record<string, unknown>) => {
     const quantity = Math.max(0, Number(item.quantity) || 0);
     const unitPrice = Number(item.unitPrice) || 0;
     const discount = Number(item.discount) || 0;
     return sum + quantity * unitPrice - discount;
   }, 0);
-  return Math.max(0, subtotal + (Number(invoice.gst) || 0) - (Number(invoice.paymentCredit) || 0));
+}
+
+function invoiceTax(invoice: Record<string, any>) {
+  return Math.round(Math.max(0, invoiceSubtotal(invoice)) * 0.05 * 100) / 100;
+}
+
+function invoiceBalanceDue(invoice: Record<string, any>) {
+  return Math.max(0, invoiceSubtotal(invoice) + invoiceTax(invoice) - (Number(invoice.paymentCredit) || 0));
 }
 
 function syncTourPaymentFromInvoices(database: SqlJsDatabase, tourId: string, updatedAt: string) {
@@ -814,7 +821,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   const quotationNumber = documentType === "quotation"
     ? ensureUniqueQuotationNumber(database, invoice.quotationNumber, String(invoice.id))
     : "";
-  const savedInvoice = { ...invoice, tourId, documentType, invoiceNumber, quotationNumber, createdAt: existing?.created_at || now, updatedAt: now };
+  const savedInvoice = { ...invoice, gst: invoiceTax(invoice), tourId, documentType, invoiceNumber, quotationNumber, createdAt: existing?.created_at || now, updatedAt: now };
   const convertedFromQuotationId = documentType === "invoice" && typeof invoice.convertedFromQuotationId === "string"
     ? invoice.convertedFromQuotationId
     : "";
