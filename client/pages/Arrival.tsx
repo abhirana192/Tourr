@@ -1160,7 +1160,7 @@ export default function Arrival() {
           return `
             <article class="voucher ${meal.toLowerCase()}">
               <header class="voucher-header">
-                <div class="brand-lockup"><span class="brand-mark">JT</span><span><strong>JIGUANG TOUR</strong><small>DINING PASS</small></span></div>
+                <div class="brand-lockup"><img class="brand-logo" src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="Jiguang Tour Logo" /><span class="brand-divider"></span><small>DINING PASS</small></div>
                 <div class="voucher-number"><small>VOUCHER</small><strong>${code}</strong></div>
               </header>
               <section class="meal-banner">
@@ -1189,14 +1189,14 @@ export default function Arrival() {
             body { margin: 0; color: #182b3c; font-family: Arial, sans-serif; }
             .voucher-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5mm; }
             .voucher { height: 56mm; overflow: hidden; border: 1px solid #d3dde5; border-radius: 3mm; background: #fff; break-inside: avoid; page-break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .voucher-header { display: flex; height: 12mm; align-items: center; justify-content: space-between; padding: 2mm 3mm; background: #17324a; color: #fff; }
+            .voucher-header { display: flex; height: 12mm; align-items: center; justify-content: space-between; padding: 2mm 3mm; background: #fff; color: #17324a; border-bottom: 1px solid #d3dde5; }
             .brand-lockup { display: flex; align-items: center; gap: 2mm; }
-            .brand-mark { display: grid; width: 8mm; height: 8mm; place-items: center; border: 1px solid #83c8c2; border-radius: 50%; color: #b6e3dc; font-size: 7pt; font-weight: 800; }
-            .brand-lockup strong, .brand-lockup small, .voucher-number small, .voucher-number strong { display: block; }
-            .brand-lockup strong { font-size: 8pt; letter-spacing: .7px; }
-            .brand-lockup small, .voucher-number small { margin-top: .5mm; color: #c4d1dc; font-size: 5.5pt; letter-spacing: 1px; }
+            .brand-logo { display: block; width: 29mm; height: 8mm; object-fit: contain; object-position: left center; }
+            .brand-divider { width: 1px; height: 7mm; background: #d3dde5; }
+            .brand-lockup small { color: #58717e; font-size: 5.5pt; font-weight: 700; letter-spacing: .8px; }
             .voucher-number { text-align: right; }
-            .voucher-number strong { margin-top: .5mm; color: #fff; font-size: 9pt; }
+            .voucher-number small { display: block; color: #58717e; font-size: 5.5pt; letter-spacing: 1px; }
+            .voucher-number strong { display: block; margin-top: .5mm; color: #17324a; font-size: 9pt; }
             .meal-banner { display: flex; min-height: 20mm; align-items: center; justify-content: space-between; padding: 2.5mm 3mm; background: #e8f3f2; border-bottom: 1px solid #d5e6e4; }
             .supper .meal-banner { background: #f8f0df; border-bottom-color: #eadcbc; }
             .meal-banner small, .voucher-details small { color: #58717e; font-size: 5.5pt; font-weight: 700; letter-spacing: .8px; }
