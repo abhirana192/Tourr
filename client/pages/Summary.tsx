@@ -224,14 +224,7 @@ export default function Summary() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activitiesData, setActivitiesData] = useState<ActivityData[]>([]);
-  const [filterFromDate, setFilterFromDate] = useState(() => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, "0");
-    const date = String(today.getDate()).padStart(2, "0");
-    return `${year}-${month}-${date}`;
-  });
-  const [filterToDate, setFilterToDate] = useState(() => {
+  const [selectedDate, setSelectedDate] = useState(() => {
     const today = new Date();
     const year = today.getFullYear();
     const month = String(today.getMonth() + 1).padStart(2, "0");
@@ -702,7 +695,7 @@ export default function Summary() {
   }
 
 
-  // Filter guests based on date range
+  // Filter guests by selected date
   const uniqueGuestsByTour = Array.from(new Map(allTourGuests.map((guest) => [
     guest.flightGroupId ? `${guest.tourId}-${guest.flightGroupId}` : `${guest.tourName}-${guest.invoiceNumber}`,
     guest,
@@ -710,15 +703,15 @@ export default function Summary() {
 
   const arrivals = uniqueGuestsByTour.filter((guest) => {
     if (!guest.arrival) return false;
-    return guest.arrival >= filterFromDate && guest.arrival <= filterToDate;
+    return guest.arrival === selectedDate;
   }).sort((a, b) => a.arrival.localeCompare(b.arrival) || getTimeInMinutes(a.arrivalTime) - getTimeInMinutes(b.arrivalTime));
 
   const departures = uniqueGuestsByTour.filter((guest) => {
     if (!guest.departure) return false;
-    return guest.departure >= filterFromDate && guest.departure <= filterToDate;
+    return guest.departure === selectedDate;
   }).sort((a, b) => a.departure.localeCompare(b.departure) || getTimeInMinutes(a.departureTime) - getTimeInMinutes(b.departureTime));
 
-  console.log("Date filter:", { filterFromDate, filterToDate });
+  console.log("Date filter:", selectedDate);
   console.log("Arrivals:", arrivals.length);
   console.log("Departures:", departures.length);
 
@@ -728,11 +721,11 @@ export default function Summary() {
       // Use activityDate if available (for scheduled activities), otherwise use arrival date
       const dateToCheck = guest.activityDate || guest.arrival;
       if (!dateToCheck) return false;
-      return dateToCheck >= filterFromDate && dateToCheck <= filterToDate;
+      return dateToCheck === selectedDate;
     }),
   }));
-  const arrivalAssignmentKey = `arrival-arrival-${filterFromDate}`;
-  const departureAssignmentKey = `departure-departure-${filterToDate}`;
+  const arrivalAssignmentKey = `arrival-arrival-${selectedDate}`;
+  const departureAssignmentKey = `departure-departure-${selectedDate}`;
   const arrivalAssignment = tableAssignments.get(arrivalAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
   const departureAssignment = tableAssignments.get(departureAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
   const arrivalVehicles = getActivityVehicleAssignments(arrivalAssignment);
@@ -750,20 +743,11 @@ export default function Summary() {
         <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6 shadow-sm">
           <div className="flex flex-wrap gap-4 items-end">
             <div className="flex-1 min-w-[200px]">
-              <label className="block text-sm font-medium text-gray-700 mb-2">From Date</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Date</label>
               <input
                 type="date"
-                value={filterFromDate}
-                onChange={(e) => setFilterFromDate(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div className="flex-1 min-w-[200px]">
-              <label className="block text-sm font-medium text-gray-700 mb-2">To Date</label>
-              <input
-                type="date"
-                value={filterToDate}
-                onChange={(e) => setFilterToDate(e.target.value)}
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -774,8 +758,7 @@ export default function Summary() {
                 const month = String(today.getMonth() + 1).padStart(2, "0");
                 const date = String(today.getDate()).padStart(2, "0");
                 const todayStr = `${year}-${month}-${date}`;
-                setFilterFromDate(todayStr);
-                setFilterToDate(todayStr);
+                setSelectedDate(todayStr);
               }}
               className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 text-sm font-medium"
             >
@@ -787,8 +770,7 @@ export default function Summary() {
                 const workbook = XLSX.utils.book_new();
                 const overviewSheet = XLSX.utils.aoa_to_sheet([
                   ["Summary Report"],
-                  ["From Date", filterFromDate],
-                  ["To Date", filterToDate],
+                  ["Date", selectedDate],
                   ["Arrivals", arrivals.length],
                   ["Arrival Pax", arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0)],
                   ["Departures", departures.length],
@@ -805,7 +787,7 @@ export default function Summary() {
                 ]);
                 const activitySheetRows: (string | number)[][] = [
                   ["ACTIVITY PARTICIPANT REPORT"],
-                  ["Date Range", `${filterFromDate} to ${filterToDate}`],
+                  ["Date", selectedDate],
                   ["Activity Types", filteredActivities.filter((activity) => activity.guests.length > 0).length],
                   ["Activity Guest Entries", filteredActivities.reduce((sum, activity) => sum + activity.guests.length, 0)],
                   [],
@@ -947,7 +929,7 @@ export default function Summary() {
                   ...Array.from(tableAssignments)
                     .filter(([key]) => {
                       const assignmentDate = key.match(/\d{4}-\d{2}-\d{2}$/)?.[0];
-                      return assignmentDate && assignmentDate >= filterFromDate && assignmentDate <= filterToDate;
+                      return assignmentDate === selectedDate;
                     })
                     .map(([key, assignment]) => {
                       const vehicles = getActivityVehicleAssignments(assignment);
@@ -969,7 +951,7 @@ export default function Summary() {
                 XLSX.utils.book_append_sheet(workbook, departuresSheet, "Departures");
                 XLSX.utils.book_append_sheet(workbook, activitiesSheet, "Activities");
                 XLSX.utils.book_append_sheet(workbook, assignmentsSheet, "Assignments");
-                XLSX.writeFile(workbook, `summary-hotel-sections-${filterFromDate}-to-${filterToDate}.xlsx`);
+                XLSX.writeFile(workbook, `summary-hotel-sections-${selectedDate}.xlsx`);
               }}
               className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm font-medium flex items-center gap-2"
             >
@@ -1102,7 +1084,7 @@ export default function Summary() {
                       return `${accommodationHeader}${guestRows}`;
                     }).join("");
                   }
-                  const activityAssignment = tableAssignments.get(`activity-${activity.activityKey}-${filterFromDate}`) || { van: "", employees: [], notes: "", vehicles: [] };
+                  const activityAssignment = tableAssignments.get(`activity-${activity.activityKey}-${selectedDate}`) || { van: "", employees: [], notes: "", vehicles: [] };
                   const activityVehicleSummary = getActivityVehicleAssignments(activityAssignment)
                     .map((vehicle, index) => `${escapeHtml(vehicle.van || `Van ${index + 1}`)}: ${escapeHtml(vehicle.employees.join(", ") || "-")}`)
                     .join("<br/>") || "-";
@@ -1166,7 +1148,7 @@ export default function Summary() {
                       <header class="report-header">
                         <p class="eyebrow">Tour operations</p>
                         <h1>Summary Report</h1>
-                        <p class="date-range">Reporting period: ${escapeHtml(filterFromDate)} – ${escapeHtml(filterToDate)}</p>
+                        <p class="date-range">Date: ${escapeHtml(selectedDate)}</p>
                       </header>
                       <div class="summary-grid">
                         <div class="metric"><span class="metric-label">Arrival passengers</span><span class="metric-value">${arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0)}</span></div>
@@ -1176,7 +1158,7 @@ export default function Summary() {
                       ${(() => { const arrivalPaxCount = arrivals.reduce((sum, guest) => sum + (guest.pax || 0), 0); return `<h2 class="arrival-heading">Arrivals · ${arrivalPaxCount} passengers</h2>`; })()}
                       ${(() => {
                         const arrivalAssignment = tableAssignments.get(arrivalAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
-                        return arrivals.length === 0 ? '<p class="empty-state">No arrivals in this period</p>' : `
+                        return arrivals.length === 0 ? '<p class="empty-state">No arrivals on this date</p>' : `
                           <div class="assignment-strip"><strong>Vans and staff</strong><br/>${getVehicleAssignmentHtml(arrivalAssignment)}</div>
                           <table class="report-table arrival-table"><thead><tr><th>Name</th><th>Language</th><th>Pax</th><th>T/D</th><th>Hotel</th><th>Agent</th><th>Arrival Time</th><th>Arrival Flight</th><th>Notes</th></tr></thead><tbody>${arrivalsTableRows}</tbody></table>
                         `;
@@ -1184,12 +1166,12 @@ export default function Summary() {
                       ${(() => { const departurePaxCount = departures.reduce((sum, guest) => sum + (guest.pax || 0), 0); return `<h2 class="departure-heading">Departures · ${departurePaxCount} passengers</h2>`; })()}
                       ${(() => {
                         const departureAssignment = tableAssignments.get(departureAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
-                        return departures.length === 0 ? '<p class="empty-state">No departures in this period</p>' : `
+                        return departures.length === 0 ? '<p class="empty-state">No departures on this date</p>' : `
                           <div class="assignment-strip"><strong>Vans and staff</strong><br/>${getVehicleAssignmentHtml(departureAssignment)}</div>
                           <table class="report-table departure-table"><thead><tr><th>Name</th><th>Language</th><th>Pax</th><th>T/D</th><th>Hotel</th><th>Agent</th><th>Departure Time</th><th>Departure Flight</th><th>Notes</th></tr></thead><tbody>${departuresTableRows}</tbody></table>
                         `;
                       })()}
-                      <div><h2 class="activity-heading">Activities by Type</h2>${filteredActivities.every((a) => a.guests.length === 0) ? '<p class="empty-state">No activities scheduled in this period</p>' : activitiesSections}</div>
+                      <div><h2 class="activity-heading">Activities by Type</h2>${filteredActivities.every((a) => a.guests.length === 0) ? '<p class="empty-state">No activities scheduled on this date</p>' : activitiesSections}</div>
                     </body>
                   </html>
                 `;
@@ -1203,7 +1185,7 @@ export default function Summary() {
               <Printer size={16} /> Print
             </button>
           </div>
-          <p className="text-xs text-gray-500 mt-2">Showing data from {filterFromDate} to {filterToDate}</p>
+          <p className="text-xs text-gray-500 mt-2">Showing data for {selectedDate}</p>
         </div>
 
         {/* Arrivals Table */}
@@ -1228,7 +1210,7 @@ export default function Summary() {
                         onClick={async () => {
                           const assignment = tableAssignments.get(arrivalAssignmentKey) || arrivalAssignment;
                           const vehicles = getActivityVehicleAssignments(assignment);
-                          await saveTableAssignment("arrival", "arrival", filterFromDate, assignment.van, assignment.employees, vehicles);
+                          await saveTableAssignment("arrival", "arrival", selectedDate, assignment.van, assignment.employees, vehicles);
                           setEditingTableKey(null);
                         }}
                         disabled={isSaving}
@@ -1282,7 +1264,7 @@ export default function Summary() {
                 {arrivals.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
-                      No arrivals scheduled for this date range
+                      No arrivals scheduled for this date
                     </td>
                   </tr>
                 ) : (
@@ -1377,7 +1359,7 @@ export default function Summary() {
                         onClick={async () => {
                           const assignment = tableAssignments.get(departureAssignmentKey) || departureAssignment;
                           const vehicles = getActivityVehicleAssignments(assignment);
-                          await saveTableAssignment("departure", "departure", filterToDate, assignment.van, assignment.employees, vehicles);
+                          await saveTableAssignment("departure", "departure", selectedDate, assignment.van, assignment.employees, vehicles);
                           setEditingTableKey(null);
                         }}
                         disabled={isSaving}
@@ -1431,7 +1413,7 @@ export default function Summary() {
                 {departures.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
-                      No departures scheduled for this date range
+                      No departures scheduled for this date
                     </td>
                   </tr>
                 ) : (
@@ -1512,7 +1494,7 @@ export default function Summary() {
 
         <div className="space-y-8">
           {filteredActivities.map((activityData) => {
-            const activityAssignmentKey = `activity-${activityData.activityKey}-${filterFromDate}`;
+            const activityAssignmentKey = `activity-${activityData.activityKey}-${selectedDate}`;
             const activityAssignment = tableAssignments.get(activityAssignmentKey) || { van: "", employees: [], notes: "", vehicles: [] };
             const activityVehicles = getActivityVehicleAssignments(activityAssignment);
             return (
@@ -1554,7 +1536,7 @@ export default function Summary() {
                               await saveTableAssignment(
                                 "activity",
                                 activityData.activityKey,
-                                filterFromDate,
+                                selectedDate,
                                 assignment.van,
                                 assignment.employees,
                                 vehicles,
