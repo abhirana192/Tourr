@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, Home, Loader2, Mail, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  getWinterPackagePrice,
+  WINTER_PACKAGE_ACCOMMODATIONS,
+  WINTER_PACKAGES,
+  WINTER_PACKAGE_OCCUPANCIES,
+} from "@/lib/winterPackages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,6 +34,8 @@ type InvoiceItem = {
   quantity: number;
   unitPrice: number;
   discount: number;
+  kind?: "package" | "included-activity" | "custom";
+  activityKey?: string;
 };
 
 type InvoiceDocument = {
@@ -55,6 +63,11 @@ type InvoiceDocument = {
   customerFirstName?: string;
   customerEmail: string;
   guestCount: number;
+  winterPackageId?: string;
+  winterPackageDurationId?: string;
+  winterPackageAccommodation?: string;
+  winterPackageOccupancyId?: string;
+  winterPackageActivityChoice?: string;
   description: string;
   periodStart: string;
   periodEnd: string;
@@ -267,6 +280,9 @@ export default function Invoices() {
   const balanceDue = subtotal + (Number(invoice.gst) || 0) - (Number(invoice.paymentCredit) || 0);
   const isQuotation = invoice.documentType === "quotation";
   const documentLabel = isQuotation ? "Quotation" : "Invoice";
+  const selectedWinterPackage = WINTER_PACKAGES.find((entry) => entry.id === invoice.winterPackageId);
+  const selectedWinterDuration = selectedWinterPackage?.durations.find((entry) => entry.id === invoice.winterPackageDurationId);
+  const isEditingSavedDocument = Boolean(selectedSavedId && savedInvoices.some((entry) => entry.id === selectedSavedId));
   const documentReference = isQuotation ? invoice.quotationNumber : invoice.invoiceNumber;
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
     (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
@@ -295,6 +311,86 @@ export default function Invoices() {
       [key]: value,
       ...(current.documentType === "quotation" && current.status !== "draft" ? { status: "draft" as const } : {}),
     }));
+  };
+  const updateGuestCount = (guestCount: number) => {
+    updateInvoice("guestCount", guestCount);
+    updateInvoice("items", invoice.items.map((item) =>
+      item.kind === "package" || item.kind === "included-activity" ? { ...item, quantity: guestCount } : item,
+    ));
+  };
+  const updatePackageConfiguration = (
+    key: "winterPackageDurationId" | "winterPackageAccommodation" | "winterPackageOccupancyId",
+    value: string,
+  ) => {
+    const nextInvoice = { ...invoice, [key]: value };
+    const unitPrice = getWinterPackagePrice(
+      nextInvoice.winterPackageId || "",
+      nextInvoice.winterPackageDurationId || "",
+      nextInvoice.winterPackageOccupancyId || "",
+      nextInvoice.winterPackageAccommodation || "",
+    );
+    const packageDetails = WINTER_PACKAGES.find((entry) => entry.id === nextInvoice.winterPackageId);
+    const duration = packageDetails?.durations.find((entry) => entry.id === nextInvoice.winterPackageDurationId);
+    const occupancy = WINTER_PACKAGE_OCCUPANCIES.find((entry) => entry.id === nextInvoice.winterPackageOccupancyId);
+    const packageLine = [
+      packageDetails ? `Package #${packageDetails.id} · ${packageDetails.name}` : "",
+      duration?.label || "",
+      nextInvoice.winterPackageAccommodation || "",
+      occupancy?.label || "",
+    ].filter(Boolean).join(" · ");
+    updateInvoice(key, value);
+    updateInvoice("items", invoice.items.map((item) => item.kind === "package" ? { ...item, description: packageLine, unitPrice } : item));
+    if (packageDetails && duration) {
+      const activities = [...packageDetails.activities, ...(nextInvoice.winterPackageActivityChoice ? [nextInvoice.winterPackageActivityChoice] : [])];
+      updateInvoice("description", `Package #${packageDetails.id} · ${packageDetails.name} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`);
+    }
+  };
+  const selectWinterPackage = (packageId: string) => {
+    const winterPackage = WINTER_PACKAGES.find((entry) => entry.id === packageId);
+    if (!winterPackage) return;
+    const duration = winterPackage.durations[0];
+    const occupancyId = WINTER_PACKAGE_OCCUPANCIES[0].id;
+    const accommodation = WINTER_PACKAGE_ACCOMMODATIONS[0];
+    const activityChoice = winterPackage.activityAlternatives?.[0] || "";
+    const packageTitle = `Package #${winterPackage.id} · ${winterPackage.name}`;
+    const occupancy = WINTER_PACKAGE_OCCUPANCIES.find((entry) => entry.id === occupancyId);
+    const packageLine = [packageTitle, duration.label, accommodation, occupancy?.label || ""].join(" · ");
+    const guestCount = Math.max(1, Number(invoice.guestCount) || 1);
+    const packageItems: InvoiceItem[] = [
+      {
+        id: newId(),
+        description: packageLine,
+        quantity: guestCount,
+        unitPrice: getWinterPackagePrice(winterPackage.id, duration.id, occupancyId, accommodation),
+        discount: 0,
+        kind: "package",
+      },
+      ...winterPackage.activities.map((activity) => ({
+        id: newId(), description: activity, quantity: guestCount, unitPrice: 0, discount: 0, kind: "included-activity" as const,
+      })),
+      ...(activityChoice ? [{
+        id: newId(), description: activityChoice, quantity: guestCount, unitPrice: 0, discount: 0, kind: "included-activity" as const, activityKey: "alternative",
+      }] : []),
+    ];
+    const customItems = invoice.items.filter((item) =>
+      item.kind === "custom" || (!item.kind && item.description.trim()),
+    );
+    updateInvoice("winterPackageId", winterPackage.id);
+    updateInvoice("winterPackageDurationId", duration.id);
+    updateInvoice("winterPackageAccommodation", accommodation);
+    updateInvoice("winterPackageOccupancyId", occupancyId);
+    updateInvoice("winterPackageActivityChoice", activityChoice);
+    updateInvoice("description", `${packageTitle} · ${duration.label}\nIncluded activities: ${[...winterPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`);
+    updateInvoice("items", [...packageItems, ...customItems]);
+  };
+  const updateWinterActivityChoice = (activityChoice: string) => {
+    updateInvoice("winterPackageActivityChoice", activityChoice);
+    updateInvoice("items", invoice.items.map((item) =>
+      item.activityKey === "alternative" ? { ...item, description: activityChoice } : item,
+    ));
+    if (selectedWinterPackage && selectedWinterDuration) {
+      updateInvoice("description", `Package #${selectedWinterPackage.id} · ${selectedWinterPackage.name} · ${selectedWinterDuration.label}\nIncluded activities: ${[...selectedWinterPackage.activities, activityChoice].join(", ")}`);
+    }
   };
   const updateCustomerNamePart = (part: "last" | "first", value: string) => {
     const lastName = part === "last" ? value : invoice.customerLastName || "";
@@ -510,7 +606,11 @@ export default function Invoices() {
       description: preset.document.description || `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`,
       periodStart: tour.start_date || "",
       periodEnd: datePart(tour.departure),
-      items: preset.document.items.map((item) => ({ ...item, id: newId() })),
+      items: preset.document.items.map((item) => ({
+        ...item,
+        id: newId(),
+        ...(item.kind === "package" || item.kind === "included-activity" ? { quantity: Math.max(1, Number(tour.pax) || 1) } : {}),
+      })),
     });
     setEditingPresetId("");
 
@@ -1071,7 +1171,7 @@ export default function Invoices() {
     setWorkflowStep("presets");
   };
 
-  const addItem = () => updateInvoice("items", [...invoice.items, { id: newId(), description: "", quantity: 1, unitPrice: 0, discount: 0 }]);
+  const addItem = () => updateInvoice("items", [...invoice.items, { id: newId(), description: "", quantity: Math.max(1, Number(invoice.guestCount) || 1), unitPrice: 0, discount: 0, kind: "custom" }]);
   const updateItem = (id: string, key: keyof InvoiceItem, value: string | number) =>
     updateInvoice("items", invoice.items.map((item) => item.id === id ? { ...item, [key]: value } : item));
   const removeItem = (id: string) => updateInvoice("items", invoice.items.filter((item) => item.id !== id));
@@ -1189,11 +1289,16 @@ export default function Invoices() {
         </div>
       </div>
 
-      {!loading && documentStarted && (invoice.tourId || editingPresetId) && <section className="invoice-toolbar mx-auto mb-3 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+      {!loading && documentStarted && <section className={`invoice-toolbar mx-auto mb-3 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${invoiceSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">{editingPresetId ? `Editing preset · ${quotationPresets.find((preset) => preset.id === editingPresetId)?.name || presetName}` : `${documentLabel} · ${invoice.customerName || "Selected guest"}`}</p>
-          <p className="mt-1 text-sm text-slate-700">{editingPresetId ? "Preset changes do not alter quotations already sent to guests." : `${invoice.quotationNumber || invoice.invoiceNumber || (invoiceSaved ? "Saved" : "Number assigned on save")} · ${invoiceSaved ? (invoice.status || "Saved") : "Unsaved draft"}`}</p>
+          <p className={`text-xs font-semibold uppercase tracking-wide ${invoiceSaved ? "text-emerald-800" : "text-amber-900"}`}>
+            {editingPresetId ? `Editing preset · ${quotationPresets.find((preset) => preset.id === editingPresetId)?.name || presetName}` : standalonePresetDraft ? "Creating reusable quotation preset" : isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
+          </p>
+          <p className="mt-1 text-sm text-slate-700">
+            {editingPresetId ? "Preset changes do not alter quotations already sent to guests. Save your changes to update this preset." : standalonePresetDraft ? "Unsaved preset draft. Save it as a preset to keep these package details." : invoiceSaved ? "Saved. Any changes you make now must be saved again." : isEditingSavedDocument ? "You have unsaved changes. Select Save to keep them." : `Unsaved draft. Select Save ${documentLabel.toLowerCase()} to keep your changes.`}
+          </p>
         </div>
+        {!invoiceSaved && <span className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950">UNSAVED</span>}
       </section>}
 
 
@@ -1330,13 +1435,17 @@ export default function Invoices() {
           </div>}
 
           {workflowStep === "edit" && <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              <p className="font-semibold">Editing {editingPresetId ? "quotation preset" : documentLabel.toLowerCase()} · Save before closing.</p>
+              <p className="mt-1 text-xs">{invoiceSaved ? "Your document is currently saved; further edits will need saving again." : "This draft has unsaved changes."}</p>
+            </div>
             {editingPresetId && <label className="block text-sm font-medium">Preset name
               <Input className="mt-1" value={presetName} onChange={(event) => setPresetName(event.target.value)} />
             </label>}
             {!editingPresetId && <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Guest name<Input className="mt-1" value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} /></label>
               <label className="text-sm font-medium">Guest email<Input className="mt-1" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} /></label>
-              <label className="text-sm font-medium">Pax<Input className="mt-1 w-20" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} /></label>
+              <label className="text-sm font-medium">Pax<Input className="mt-1 w-20" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} /></label>
               <label className="text-sm font-medium">Document date<Input className="mt-1" type="date" value={invoice.invoiceDate} onChange={(event) => updateInvoice("invoiceDate", event.target.value)} /></label>
               <label className="text-sm font-medium">Tour start<Input className="mt-1" type="date" value={invoice.periodStart} onChange={(event) => updateInvoice("periodStart", event.target.value)} /></label>
               <label className="text-sm font-medium">Tour end<Input className="mt-1" type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} /></label>
@@ -1458,9 +1567,48 @@ export default function Invoices() {
               </div> : <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />}
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="invoice-field !p-0 text-xs text-slate-600" />
               <label className="mt-1 inline-flex w-fit items-center gap-2 whitespace-nowrap text-sm font-semibold leading-none">Pax:
-                <input aria-label="Pax" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} className="invoice-field !w-12 !p-0 text-center" />
+                <input aria-label="Pax" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} className="invoice-field !w-12 !p-0 text-center" />
               </label>
             </>}
+          </section>
+
+          <section className="no-print mb-2 rounded-md border border-blue-200 bg-blue-50/70 p-2">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">Winter tour package</h3>
+                <p className="text-[10px] text-slate-600">Selecting a package fills its included activities and per-person package price.</p>
+              </div>
+              {selectedWinterPackage && <span className="text-xs font-semibold text-slate-700">{currency(getWinterPackagePrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", invoice.winterPackageOccupancyId || "", invoice.winterPackageAccommodation || ""))} per person</span>}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="text-xs font-semibold">Package
+                <select aria-label="Choose winter tour package" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageId || ""} onChange={(event) => selectWinterPackage(event.target.value)}>
+                  <option value="">Choose a winter package</option>
+                  {WINTER_PACKAGES.map((winterPackage) => <option key={winterPackage.id} value={winterPackage.id}>Package #{winterPackage.id} · {winterPackage.name}</option>)}
+                </select>
+              </label>
+              {selectedWinterPackage && <label className="text-xs font-semibold">Duration
+                <select aria-label="Package duration" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageDurationId || ""} onChange={(event) => updatePackageConfiguration("winterPackageDurationId", event.target.value)}>
+                  {selectedWinterPackage.durations.map((duration) => <option key={duration.id} value={duration.id}>{duration.label}</option>)}
+                </select>
+              </label>}
+              {selectedWinterPackage && <label className="text-xs font-semibold">Accommodation
+                <select aria-label="Package accommodation" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageAccommodation || ""} onChange={(event) => updatePackageConfiguration("winterPackageAccommodation", event.target.value)}>
+                  {WINTER_PACKAGE_ACCOMMODATIONS.map((accommodation) => <option key={accommodation} value={accommodation}>{accommodation}</option>)}
+                </select>
+              </label>}
+              {selectedWinterPackage && <label className="text-xs font-semibold">Room occupancy
+                <select aria-label="Package room occupancy" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageOccupancyId || ""} onChange={(event) => updatePackageConfiguration("winterPackageOccupancyId", event.target.value)}>
+                  {WINTER_PACKAGE_OCCUPANCIES.map((occupancy) => <option key={occupancy.id} value={occupancy.id}>{occupancy.id} · {occupancy.label}</option>)}
+                </select>
+              </label>}
+              {selectedWinterPackage?.activityAlternatives && <label className="text-xs font-semibold">Choose included activity
+                <select aria-label="Choose package activity" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageActivityChoice || ""} onChange={(event) => updateWinterActivityChoice(event.target.value)}>
+                  {selectedWinterPackage.activityAlternatives.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+                </select>
+              </label>}
+            </div>
+            {selectedWinterPackage && <p className="mt-2 text-[10px] text-slate-700">Included activities: {[...selectedWinterPackage.activities, ...(invoice.winterPackageActivityChoice ? [invoice.winterPackageActivityChoice] : [])].join(" · ")}</p>}
           </section>
 
           <table className="invoice-table mt-2">
@@ -1492,7 +1640,7 @@ export default function Invoices() {
               })}
               {Array.from({ length: Math.max(0, 3 - invoice.items.length) }).map((_, index) => <tr key={`blank-${index}`} className="h-4"><td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /></tr>)}
               <tr>
-                <td colSpan={2} className="invoice-cell"><Button type="button" variant="ghost" size="sm" className="no-print h-7 px-2 text-xs" onClick={addItem}><Plus size={14} /> Add line item</Button></td>
+                <td colSpan={2} className="invoice-cell"><Button type="button" variant="ghost" size="sm" className="no-print h-7 px-2 text-xs" onClick={addItem}><Plus size={14} /> Add activity / item</Button></td>
                 <td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" />
               </tr>
             </tbody>
