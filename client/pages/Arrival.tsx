@@ -1854,7 +1854,7 @@ export default function Arrival() {
       <div className="flex-1 flex flex-col">
         {/* Header */}
         <div className="mb-4">
-          <h1 className="text-2xl font-bold text-gray-900">Guest Arrival Information</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Welcome Sheet</h1>
         </div>
 
         {/* Search Filter */}

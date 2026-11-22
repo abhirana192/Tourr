@@ -46,7 +46,7 @@ export default function Navigation() {
   const navItems = [
     { label: "Schedule", path: "/schedule" },
     { label: "Monthly Plan", path: "/monthly-plan" },
-    { label: "Arrival", path: "/arrival" },
+    { label: "Welcome Sheet", path: "/arrival" },
     { label: "Summary", path: "/summary" },
     { label: "Invoices", path: "/invoices" },
     ...(user?.role === "admin" ? [
