@@ -125,6 +125,12 @@ const getPeriodFromTime = (value: string): DayPeriod | null => {
   return "Night";
 };
 
+const getMealVoucherDates = (arrival: string, departure: string, departureTime: string) => {
+  if (!arrival || !departure || departure < arrival) return [arrival];
+  const dates = getOvernightDates(arrival, departure);
+  return getPeriodFromTime(departureTime) === "Morning" ? dates : [...dates, departure];
+};
+
 const getActivityPeriod = (activity: Activity, column: ActivityColumn): DayPeriod =>
   getPeriodFromTime(activity.timings.filter(Boolean).join(" ")) ||
   (column === "arrival" ? "Morning" : column === "planned" ? "Afternoon" : "Night");
@@ -1135,18 +1141,14 @@ export default function Arrival() {
     const flightGroupIndex = flightGroups.findIndex((group) => group.id === selectedTour.flightGroupId);
     const flightGroupNumber = Math.max(0, flightGroupIndex) + 1;
     const previousVoucherCount = flightGroups.slice(0, Math.max(0, flightGroupIndex)).reduce((total, group) => {
-      const groupArrival = extractDateAndTime(group.arrival).date;
-      const groupDeparture = extractDateAndTime(group.departure).date;
-      const groupDayCount = groupArrival && groupDeparture >= groupArrival
-        ? getOvernightDates(groupArrival, groupDeparture).length + 1
-        : 1;
+      const groupArrival = extractDateAndTime(group.arrival).date || parentTour.start_date || "";
+      const groupDepartureDetails = extractDateAndTime(group.departure);
+      const groupDayCount = getMealVoucherDates(groupArrival, groupDepartureDetails.date, groupDepartureDetails.time).length;
       return total + Math.max(1, Math.floor(Number(group.pax) || 1)) * groupDayCount * 2;
     }, 0);
     const arrivalDate = extractDateAndTime(selectedTour.arrival).date || selectedTour.start_date || "";
-    const departureDate = extractDateAndTime(selectedTour.departure).date;
-    const voucherDates = arrivalDate && departureDate >= arrivalDate
-      ? [...getOvernightDates(arrivalDate, departureDate), departureDate]
-      : [arrivalDate];
+    const departureDetails = extractDateAndTime(selectedTour.departure);
+    const voucherDates = getMealVoucherDates(arrivalDate, departureDetails.date, departureDetails.time);
     const voucherCount = Math.max(1, Math.floor(Number(selectedTour.pax) || 1));
     const vouchers = Array.from({ length: voucherCount }, (_, passengerIndex) => {
       return voucherDates.map((date, dayIndex) => {
