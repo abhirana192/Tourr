@@ -406,7 +406,7 @@ function formatTour(row: Record<string, any>): Record<string, any> {
 function generateReservationNumber(database: SqlJsDatabase) {
   let reservationNumber = "";
   do {
-    reservationNumber = `RES-${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+    reservationNumber = `RES-${crypto.randomInt(36 ** 4).toString(36).toUpperCase().padStart(4, "0")}`;
   } while (queryOne(database, "SELECT id FROM tours WHERE reservation_number = ? COLLATE NOCASE", [reservationNumber]));
   return reservationNumber;
 }

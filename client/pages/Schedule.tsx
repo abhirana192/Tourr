@@ -1118,7 +1118,7 @@ export default function Schedule() {
                         );
                       })()}
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{paymentStatus(tour.payment)}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.reservation_number}</td>
+                      <td className="px-1 py-1 text-[9px] font-mono tracking-tight text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap" title={tour.reservation_number}>{tour.reservation_number}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.remarks}</td>
                       <td className="px-1 py-1 text-[10px] border-r border-gray-300 min-w-20 whitespace-nowrap">{tour.is_cancelled ? <span className="rounded bg-red-200 px-1 font-bold text-red-800">CANCELLED</span> : "Active"}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 flex gap-1 min-w-12">
