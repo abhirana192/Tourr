@@ -1689,7 +1689,7 @@ export default function Invoices() {
                 ) : (
                   <>
                     <tr className="invoice-total-row"><td>Total after tax</td><td className="text-right">{currency(subtotal + taxAmount)}</td></tr>
-                    <tr className="invoice-total-row"><td>Payment / Credit (CAD)</td><td className="bg-yellow-200 text-right"><div className="flex items-center justify-end gap-1"><span>$</span><input type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} className="invoice-field !w-20 text-right" /></div></td></tr>
+                    <tr className="invoice-total-row"><td>Payment / Credit (CAD)</td><td className="bg-yellow-200 text-right"><div className="flex items-center justify-end"><span>$</span><input type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} className="invoice-field flex-none text-right" style={{ width: `${Math.max(String(invoice.paymentCredit || 0).length + 1, 3)}ch` }} /></div></td></tr>
                     <tr className="invoice-total-row"><td>Balance Due</td><td className="bg-lime-500 text-right">{currency(balanceDue)}</td></tr>
                   </>
                 )}
