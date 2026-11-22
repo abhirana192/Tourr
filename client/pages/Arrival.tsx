@@ -1158,9 +1158,7 @@ export default function Arrival() {
         ].map(({ meal, mealTime, chinese }, mealIndex) => {
           const code = String(previousVoucherCount + dayIndex * 2 + mealIndex + 1);
           return `
-            <div class="voucher-cut">
-              <span class="cut-label">CUT HERE</span>
-              <article class="voucher ${meal.toLowerCase()}">
+            <article class="voucher ${meal.toLowerCase()}">
               <header class="voucher-header">
                 <div class="brand-lockup"><img class="brand-logo" src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="Jiguang Tour Logo" /><span class="brand-divider"></span><small>DINING PASS</small></div>
                 <div class="voucher-number"><small>VOUCHER</small><strong>${code}</strong></div>
@@ -1174,8 +1172,7 @@ export default function Arrival() {
                 <div class="restaurant"><small>RESTAURANT</small><strong>Red Apple Restaurant</strong><span>Discovery Inn · 4701 Franklin Ave</span></div>
               </section>
               <footer class="voucher-footer"><strong>${guestName}</strong><span>Valid for ${groupPax} guests · Group ${groupId} · Flight Group ${flightGroupNumber}</span></footer>
-              </article>
-            </div>
+            </article>
           `;
         }).join("");
     }).join("");
@@ -1187,13 +1184,11 @@ export default function Arrival() {
           <meta charset="UTF-8" />
           <title>Meal Vouchers - ${invoice}</title>
           <style>
-            @page { size: A4 portrait; margin: 12mm; }
+            @page { size: A4 portrait; margin: 10mm; }
             * { box-sizing: border-box; }
             body { width: 100%; margin: 0; color: #182b3c; font-family: Arial, sans-serif; }
             .voucher-grid { display: grid; width: 100%; max-width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5mm 4mm; }
-            .voucher-cut { position: relative; min-width: 0; padding: 2mm; border: .3mm dashed #82919c; break-inside: avoid; page-break-inside: avoid; }
-            .cut-label { position: absolute; top: -1.8mm; left: 50%; z-index: 1; padding: 0 1.5mm; transform: translateX(-50%); background: #fff; color: #61727f; font-size: 5pt; font-weight: 700; letter-spacing: .7px; white-space: nowrap; }
-            .voucher { width: 100%; height: 53mm; overflow: hidden; border: 1px solid #d3dde5; border-radius: 2mm; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .voucher { width: 100%; height: 53mm; overflow: hidden; border: .4mm dashed #82919c; background: #fff; break-inside: avoid; page-break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .voucher-header { display: flex; height: 12mm; align-items: center; justify-content: space-between; padding: 2mm 3mm; background: #fff; color: #17324a; border-bottom: 1px solid #d3dde5; }
             .brand-lockup { display: flex; align-items: center; gap: 2mm; }
             .brand-logo { display: block; width: 29mm; height: 8mm; object-fit: contain; object-position: left center; }
@@ -1216,7 +1211,7 @@ export default function Arrival() {
             .restaurant span { color: #647987; font-size: 6pt; }
             .voucher-footer { display: flex; justify-content: space-between; gap: 2mm; margin: 0 3mm; padding-top: 1.5mm; border-top: 1px solid #e0e7eb; font-size: 6pt; }
             .voucher-footer span { color: #607480; text-align: right; }
-            @media screen { body { padding: 12px; background: #eef2f5; } .voucher-cut { background: #fff; } .voucher { box-shadow: 0 2px 6px #17324a1c; } }
+            @media screen { body { padding: 12px; background: #eef2f5; } .voucher { box-shadow: 0 2px 6px #17324a1c; } }
           </style>
         </head>
         <body><main class="voucher-grid">${vouchers}</main></body>
