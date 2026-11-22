@@ -332,7 +332,8 @@ export default function Invoices() {
     return `${entry.documentType === "quotation" ? entry.quotationNumber : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
       .toLowerCase().includes(normalizedSearch);
   }) : [];
-  const canEmailDocument = Boolean(invoiceSaved && savedInvoices.some((entry) => entry.id === invoice.id) && (isQuotation || tours.some((tour) => tour.id === invoice.tourId)));
+  const canPrintDocument = Boolean(invoiceSaved && !standalonePresetDraft && !editingPresetId && savedInvoices.some((entry) => entry.id === invoice.id));
+  const canEmailDocument = Boolean(canPrintDocument && (isQuotation || tours.some((tour) => tour.id === invoice.tourId)));
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
     if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
       toast.error("A converted quotation cannot be changed");
@@ -797,6 +798,10 @@ export default function Invoices() {
   };
 
   const handlePrint = () => {
+    if (!canPrintDocument) {
+      toast.error(`Save the ${documentLabel.toLowerCase()} before printing or saving as PDF`);
+      return;
+    }
     const originalTitle = document.title;
     const safeName = invoice.customerName.trim().replace(/[^a-z0-9-_ ]/gi, "").replace(/\s+/g, "-") || "Guest";
     const safeNumber = documentReference.trim().replace(/[^a-z0-9-_]/gi, "") || documentLabel;
@@ -890,7 +895,7 @@ export default function Invoices() {
       headerX += width;
     });
     y += 18;
-    const descriptionHeaders = [["Details", descriptionWidth], ["Date of Begin", dateWidth], ["Date of End", dateWidth]] as const;
+    const descriptionHeaders = [["Details", descriptionWidth], ["Arrival Date", dateWidth], ["Departure Date", dateWidth]] as const;
     headerX = margin;
     descriptionHeaders.forEach(([label, width]) => {
       cell(headerX, y, width, 17);
@@ -898,7 +903,7 @@ export default function Invoices() {
       headerX += width;
     });
     y += 17;
-    const descriptionLines = pdf.splitTextToSize(invoice.description || "", descriptionWidth - 10);
+    const descriptionLines = pdf.splitTextToSize(withGuestCount(invoice.description, Number(invoice.guestCount) || 1), descriptionWidth - 10);
     const detailsHeight = Math.max(45, descriptionLines.length * 9 + 8);
     cell(margin, y, descriptionWidth, detailsHeight);
     cell(margin + descriptionWidth, y, dateWidth, detailsHeight);
@@ -937,10 +942,6 @@ export default function Invoices() {
       }
       y += rowHeight;
     }
-    cell(margin, y, contentWidth, 18);
-    text("+ Add activity", margin + 5, y + 12, contentWidth - 10, 7.5);
-    y += 18;
-
     const summaryTop = y;
     const remarkWidth = contentWidth * 0.54;
     const totalsWidth = contentWidth - remarkWidth;
@@ -981,6 +982,10 @@ export default function Invoices() {
   };
 
   const openEmailDialog = () => {
+    if (!canEmailDocument) {
+      toast.error(`Save the ${documentLabel.toLowerCase()} before sending`);
+      return;
+    }
     setRecipientInput(invoice.customerEmail);
     setSelectedStaff([]);
     setEmailOpen(true);
@@ -1248,22 +1253,24 @@ export default function Invoices() {
         .invoice-page input[type=number]::-webkit-inner-spin-button, .invoice-page input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
         @media (max-width: 700px) { .invoice-paper { padding: 14px 10px; } .invoice-head { grid-template-columns: 1fr !important; } }
         @media print {
-          @page { size: letter portrait; margin: .2in; }
-          body { background: white !important; }
+          @page { size: letter portrait; margin: .3in; }
+          html, body { width: 100%; margin: 0 !important; background: white !important; }
           body * { visibility: hidden !important; }
           #invoice-paper, #invoice-paper * { visibility: visible !important; }
-          #invoice-paper { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; box-shadow: none; font-size: 9px; }
+          #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; font-size: 10px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
+          .invoice-page input[type=date]::-webkit-calendar-picker-indicator { display: none !important; }
           .invoice-item-remove { display: none !important; }
           .invoice-screen-textarea { display: none !important; }
           .invoice-print-text { display: block !important; }
-          .invoice-description-print { font-size: 8px; line-height: 1.2; }
-          .invoice-terms-print { font-size: 7.5px; line-height: 1.1; }
-          .invoice-remarks-print { font-size: 8px; line-height: 1.2; }
+          .invoice-description-print { font-size: 9px; line-height: 1.25; }
+          .invoice-terms-print { font-size: 8px; line-height: 1.15; }
+          .invoice-remarks-print { font-size: 9px; line-height: 1.25; }
           .invoice-table tr { break-inside: avoid; }
-          .invoice-table th { padding: 3px; font-size: 8px; }
-          .invoice-cell { padding: 1px 3px; }
+          .invoice-table th { padding: 4px; border-color: #334155; background: #f1f5f9 !important; font-size: 9px; }
+          .invoice-cell, .invoice-table td { border-color: #334155; padding: 2px 4px; }
+          .invoice-total-row td { padding: 4px 6px; }
         }
       `}</style>
 
@@ -1336,7 +1343,7 @@ export default function Invoices() {
             {!editingPresetId && standalonePresetDraft && <Button variant="outline" onClick={() => { setPresetName(""); setSavePresetDialogOpen(true); }}>
               <Save /> Save quotation as preset
             </Button>}
-            <Button variant="outline" onClick={handlePrint}>
+            <Button variant="outline" onClick={handlePrint} disabled={!canPrintDocument} title={!canPrintDocument ? `Save the ${documentLabel.toLowerCase()} before printing or saving as PDF` : undefined}>
               <Printer /> Print / Save PDF
             </Button>
             {!editingPresetId && !standalonePresetDraft && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!invoiceSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
@@ -1780,7 +1787,7 @@ export default function Invoices() {
           <DialogFooter>
             <Button variant="ghost" onClick={returnHome} disabled={sending}><Home /> Home</Button>
             <Button variant="outline" onClick={() => setEmailOpen(false)} disabled={sending}>Cancel</Button>
-            <Button onClick={sendInvoice} disabled={sending}>{sending ? <Loader2 className="animate-spin" /> : <Mail />} Send {documentLabel.toLowerCase()}</Button>
+            <Button onClick={sendInvoice} disabled={!canEmailDocument || sending}>{sending ? <Loader2 className="animate-spin" /> : <Mail />} Send {documentLabel.toLowerCase()}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
