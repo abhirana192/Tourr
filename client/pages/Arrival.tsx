@@ -1154,7 +1154,7 @@ export default function Arrival() {
         const effectiveDate = escapeHtml(date);
         return [
           { meal: "Breakfast", mealTime: "8:00 AM – 11:00 AM", chinese: "早餐" },
-          { meal: "Supper", mealTime: "Supper service", chinese: "晚餐" },
+          { meal: "Supper", mealTime: "5:00 PM – 8:00 PM", chinese: "晚餐" },
         ].map(({ meal, mealTime, chinese }, mealIndex) => {
           const code = String(previousVoucherCount + dayIndex * 2 + mealIndex + 1);
           return `
