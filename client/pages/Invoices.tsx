@@ -1457,8 +1457,8 @@ export default function Invoices() {
                 <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field !p-0 text-sm font-bold uppercase" />
               </div> : <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />}
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="invoice-field !p-0 text-xs text-slate-600" />
-              <label className="mt-1 flex items-center gap-2 text-xs font-semibold">Pax
-                <input aria-label="Pax" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} className="invoice-field w-12 !p-0 text-center" />
+              <label className="mt-1 inline-flex w-fit items-center gap-2 whitespace-nowrap text-sm font-semibold leading-none">Pax:
+                <input aria-label="Pax" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateInvoice("guestCount", invoiceNumberValue(event.currentTarget))} className="invoice-field !w-12 !p-0 text-center" />
               </label>
             </>}
           </section>
