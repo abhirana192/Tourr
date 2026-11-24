@@ -164,6 +164,7 @@ const INVOICE_ACTIVITY_OPTIONS = Array.from(new Map([
   "Cameron Fall Hiking",
   "Ice Lake Tour",
   "Aurora Village",
+  "Meal Voucher",
 ].map((activity) => [activity.trim().toLowerCase(), activity])).values()).sort((a, b) => a.localeCompare(b));
 const CUSTOM_ACTIVITY_VALUE = "__custom_activity__";
 

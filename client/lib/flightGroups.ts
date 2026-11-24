@@ -32,6 +32,7 @@ export interface FlightGroupTour {
   departure_notes?: string;
   flight_groups?: string | TourFlightGroup[];
   schedule_start_date?: string;
+  meal_voucher?: string;
 }
 
 export const getTourFlightGroups = (tour: FlightGroupTour): TourFlightGroup[] => {
@@ -119,6 +120,8 @@ export const getMealVoucherDates = (arrival: string, departure: string, departur
 };
 
 export const getTourMealVoucherDates = (tour: FlightGroupTour) => {
+  if (String(tour.meal_voucher || "").trim().toLowerCase() !== "yes") return [];
+
   const dates = new Set<string>();
   for (const group of getTourFlightGroups(tour)) {
     const arrival = String(group.arrival || "").split("|")[0].trim();

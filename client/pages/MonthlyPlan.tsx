@@ -27,6 +27,7 @@ interface Tour {
   agent: string;
   arrival: string;
   departure: string;
+  meal_voucher?: string;
   accommodation: string;
   gears: string;
   snowshoe: string;
@@ -767,7 +768,7 @@ export default function MonthlyPlan() {
           <div className="mt-8 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm" data-print="meal-vouchers">
             <div className="border-b border-gray-200 px-6 py-4">
               <h2 className="text-lg font-semibold text-gray-900">Meal Vouchers</h2>
-              <p className="mt-1 text-sm text-gray-600">Vouchers included with each tour package for the selected period.</p>
+              <p className="mt-1 text-sm text-gray-600">Only guests with a paid meal-voucher invoice item are included for this period.</p>
             </div>
             <div className="grid grid-cols-1 gap-3 border-b border-gray-200 p-4 sm:grid-cols-3">
               <div className="rounded-lg bg-blue-50 p-3 text-center"><p className="text-xs font-medium uppercase text-blue-700">Breakfast</p><p className="text-xl font-bold text-blue-900">{mealVoucherRecords.reduce((sum, record) => sum + record.breakfast, 0)}</p></div>

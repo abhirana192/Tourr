@@ -34,6 +34,7 @@ const tourColumns = [
   "hotel_stays",
   "gears",
   "snowshoe",
+  "meal_voucher",
   "nlt",
   "city_tour",
   "hiking",
@@ -181,6 +182,7 @@ function initializeSchema(database: SqlJsDatabase) {
       hotel_stays TEXT,
       gears TEXT,
       snowshoe TEXT,
+      meal_voucher TEXT,
       nlt TEXT,
       city_tour TEXT,
       hiking TEXT,
@@ -210,6 +212,7 @@ function initializeSchema(database: SqlJsDatabase) {
   const tourSchemaMigrations = [
     ["email", "TEXT"],
     ["hotel_stays", "TEXT"],
+    ["meal_voucher", "TEXT"],
     ["flight_groups", "TEXT"],
     ["schedule_start_date", "TEXT"],
     ["activity_schedule", "TEXT"],
@@ -790,6 +793,27 @@ function syncTourPaymentFromInvoices(database: SqlJsDatabase, tourId: string, up
   }
 }
 
+function invoiceIncludesPaidMealVoucher(invoice: Record<string, unknown>) {
+  const items = Array.isArray(invoice.items) ? invoice.items as Array<Record<string, unknown>> : [];
+  return items.some((item) => {
+    const quantity = Math.max(0, Number(item.quantity) || 0);
+    const unitPrice = Math.max(0, Number(item.unitPrice) || 0);
+    const discount = Math.max(0, Number(item.discount) || 0);
+    return String(item.description || "").trim().toLowerCase() === "meal voucher"
+      && quantity > 0
+      && quantity * unitPrice - discount > 0;
+  });
+}
+
+function syncTourMealVoucherFromInvoices(database: SqlJsDatabase, tourId: string, updatedAt: string) {
+  const documents = queryRows<{ document_json: string }>(database,
+    "SELECT document_json FROM invoices WHERE tour_id = ? AND document_type = 'invoice'",
+    [tourId],
+  );
+  const mealVoucher = documents.some((row) => invoiceIncludesPaidMealVoucher(JSON.parse(row.document_json))) ? "Yes" : "";
+  database.run("UPDATE tours SET meal_voucher = ?, updated_at = ? WHERE id = ?", [mealVoucher, updatedAt, tourId]);
+}
+
 function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
   const details = invoice.tourDetails && typeof invoice.tourDetails === "object"
     ? invoice.tourDetails as Record<string, any>
@@ -833,6 +857,7 @@ function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
     language: text("language"),
     gears: text("gears"),
     snowshoe: text("snowshoe"),
+    meal_voucher: invoiceIncludesPaidMealVoucher(invoice) ? "Yes" : "",
     remarks: text("remarks") || String(invoice.remarks || ""),
     start_date: String(invoice.periodStart || ""),
     leader: customerName,
@@ -947,6 +972,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
         registration.leader_first_name, registration.leader_last_name, registration.members, now, tourId],
     );
     syncTourActivitiesFromInvoice(database, tourId, savedInvoice, now);
+    syncTourMealVoucherFromInvoices(database, tourId, now);
     syncTourPaymentFromInvoices(database, tourId, now);
   }
   if (sourceQuotation) {

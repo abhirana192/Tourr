@@ -9,6 +9,7 @@ describe("tour flight groups", () => {
     arrival: "2026-11-13 | 09:00 | FL100",
     departure: "2026-11-17 | 10:00 | FL200",
     schedule_start_date: "2026-11-13",
+    meal_voucher: "Yes",
     flight_groups: JSON.stringify([
       { id: "group-1", leader: "Alex One", pax: 2, arrival: "2026-11-13 | 09:00 | FL100", departure: "2026-11-17 | 10:00 | FL200", members: '["Taylor One"]' },
       { id: "group-2", leader: "Jordan Two", pax: 3, arrival: "2026-11-14 | 11:00 | FL300", departure: "2026-11-18 | 12:00 | FL400", members: "Casey Two, Riley Two" },
@@ -53,7 +54,7 @@ describe("tour flight groups", () => {
     ]);
   });
 
-  it("counts overlapping meal voucher dates only once across flight groups", () => {
+  it("counts overlapping meal voucher dates only once across flight groups when purchased", () => {
     expect(getTourMealVoucherDates(tour)).toEqual([
       "2026-11-13",
       "2026-11-14",
@@ -62,5 +63,10 @@ describe("tour flight groups", () => {
       "2026-11-17",
       "2026-11-18",
     ]);
+  });
+
+  it("does not assign meal voucher dates when they were not purchased", () => {
+    expect(getTourMealVoucherDates({ ...tour, meal_voucher: "" })).toEqual([]);
+    expect(getTourMealVoucherDates({ ...tour, meal_voucher: undefined })).toEqual([]);
   });
 });

@@ -31,6 +31,7 @@ interface Tour {
   agent: string;
   arrival: string;
   departure: string;
+  meal_voucher?: string;
   flight_groups?: string;
   schedule_start_date?: string;
   flightGroupId?: string;
@@ -2016,12 +2017,12 @@ export default function Arrival() {
                   >
                     <Printer size={14} /> Print
                   </Button>
-                  <Button
+                  {String(selectedTour.meal_voucher || "").trim().toLowerCase() === "yes" && <Button
                     onClick={handlePrintMealVouchers}
                     className="bg-rose-700 hover:bg-rose-800 text-white text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5"
                   >
                     <Printer size={14} /> Meal Vouchers
-                  </Button>
+                  </Button>}
                   <Button
                     onClick={handleExportExcel}
                     disabled={loading || isSaving}
