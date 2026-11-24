@@ -1388,6 +1388,7 @@ export default function Invoices() {
           #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; font-size: 10px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
+          .invoice-meta-input { border: 1px solid #000 !important; }
           .invoice-page input[type=date]::-webkit-calendar-picker-indicator { display: none !important; }
           .invoice-item-remove { display: none !important; }
           .invoice-item-description { resize: none !important; }
@@ -1688,7 +1689,7 @@ export default function Invoices() {
                 <div className="mt-1 flex items-center gap-1 text-[9px] font-semibold">GST No.: <input aria-label="GST number" value={invoice.gstNumber} onChange={(event) => updateInvoice("gstNumber", event.target.value)} className="invoice-field !p-0" /></div>
               </div>
             </div>
-            <div className="invoice-meta-box grid grid-cols-[105px_1fr] gap-px self-start border border-slate-600 bg-slate-600 text-xs">
+            <div className="invoice-meta-box grid grid-cols-[105px_1fr] self-start border border-black text-xs">
               {([
                 [`${documentLabel} Date`, "invoiceDate", "date"],
                 [`${documentLabel} #`, isQuotation ? "quotationNumber" : "invoiceNumber", "text"],
@@ -1697,8 +1698,8 @@ export default function Invoices() {
                 ["O/Ref", "orderRef", "text"],
               ] as const).map(([label, key, type]) => (
                 <div key={key} className="contents">
-                  <strong className="bg-white px-2 py-1">{label}:</strong>
-                  <input type={type} value={invoice[key]} readOnly={isQuotation && key === "quotationNumber"} placeholder={isQuotation && key === "quotationNumber" ? "Assigned when saved" : undefined} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field invoice-meta-input border-0 bg-white px-2 py-1 read-only:cursor-default" />
+                  <strong className="border border-black bg-white px-2 py-1">{label}:</strong>
+                  <input type={type} value={invoice[key]} readOnly={isQuotation && key === "quotationNumber"} placeholder={isQuotation && key === "quotationNumber" ? "Assigned when saved" : undefined} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field invoice-meta-input border border-black bg-white px-2 py-1 read-only:cursor-default" />
                 </div>
               ))}
             </div>
