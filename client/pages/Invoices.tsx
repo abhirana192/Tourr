@@ -1708,7 +1708,7 @@ export default function Invoices() {
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
               {splitCustomerNameFields ? <div className="inline-flex max-w-full items-center gap-0">
                 <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field !p-0 text-base font-bold uppercase" style={{ width: invoice.customerLastName ? `${invoice.customerLastName.length * 1.15 + 0.25}ch` : "9ch" }} />
-                <span className="text-base font-bold">,</span>
+                <span className="text-sm font-bold">,</span>
                 <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field !p-0 text-base font-bold uppercase" style={{ width: invoice.customerFirstName ? `${invoice.customerFirstName.length * 1.15 + 0.25}ch` : "10ch" }} />
               </div> : <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />}
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className={`invoice-field !p-0 text-xs text-slate-600${invoice.customerEmail.trim() ? "" : " no-print"}`} />
