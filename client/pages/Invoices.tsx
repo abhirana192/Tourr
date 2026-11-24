@@ -1374,6 +1374,10 @@ export default function Invoices() {
         .invoice-item-description { display: block; box-sizing: border-box; height: auto; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; resize: vertical; }
         .invoice-print-text { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
         .invoice-cell { border: 1px solid #555; padding: 2px 4px; vertical-align: middle; }
+        .invoice-meta-box { border: 1px solid #555; }
+        .invoice-meta-label { border-right: 1px solid #555; border-bottom: 1px solid #555; background: white; padding: 4px 8px; }
+        .invoice-meta-input { border: 0 !important; border-bottom: 1px solid #555 !important; background: white !important; padding: 4px 8px !important; }
+        .invoice-meta-row:last-child .invoice-meta-label, .invoice-meta-row:last-child .invoice-meta-input { border-bottom: 0 !important; }
         .invoice-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .invoice-table th { background: #f3f4f6; border: 1px solid #555; padding: 4px; font-size: 10px; text-align: center; }
         .invoice-table td { border: 1px solid #555; padding: 1px 3px; }
@@ -1388,7 +1392,10 @@ export default function Invoices() {
           #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; font-size: 10px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
-          .invoice-meta-input { border: 1px solid #000 !important; }
+          .invoice-meta-box { border-color: #334155; }
+          .invoice-meta-label { border-color: #334155; }
+          .invoice-meta-input { border-bottom: 1px solid #334155 !important; }
+          .invoice-meta-row:last-child .invoice-meta-label, .invoice-meta-row:last-child .invoice-meta-input { border-bottom: 0 !important; }
           .invoice-page input[type=date]::-webkit-calendar-picker-indicator { display: none !important; }
           .invoice-item-remove { display: none !important; }
           .invoice-item-description { resize: none !important; }
@@ -1689,7 +1696,7 @@ export default function Invoices() {
                 <div className="mt-1 flex items-center gap-1 text-[9px] font-semibold">GST No.: <input aria-label="GST number" value={invoice.gstNumber} onChange={(event) => updateInvoice("gstNumber", event.target.value)} className="invoice-field !p-0" /></div>
               </div>
             </div>
-            <div className="invoice-meta-box grid grid-cols-[105px_1fr] self-start border border-black text-xs">
+            <div className="invoice-meta-box grid grid-cols-[105px_1fr] self-start text-xs">
               {([
                 [`${documentLabel} Date`, "invoiceDate", "date"],
                 [`${documentLabel} #`, isQuotation ? "quotationNumber" : "invoiceNumber", "text"],
@@ -1697,9 +1704,9 @@ export default function Invoices() {
                 ["O/Rep", "orderRep", "text"],
                 ["O/Ref", "orderRef", "text"],
               ] as const).map(([label, key, type]) => (
-                <div key={key} className="contents">
-                  <strong className="border border-black bg-white px-2 py-1">{label}:</strong>
-                  <input type={type} value={invoice[key]} readOnly={isQuotation && key === "quotationNumber"} placeholder={isQuotation && key === "quotationNumber" ? "Assigned when saved" : undefined} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field invoice-meta-input border border-black bg-white px-2 py-1 read-only:cursor-default" />
+                <div key={key} className="invoice-meta-row contents">
+                  <strong className="invoice-meta-label">{label}:</strong>
+                  <input type={type} value={invoice[key]} readOnly={isQuotation && key === "quotationNumber"} placeholder={isQuotation && key === "quotationNumber" ? "Assigned when saved" : undefined} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field invoice-meta-input read-only:cursor-default" />
                 </div>
               ))}
             </div>
