@@ -302,6 +302,7 @@ export default function Invoices() {
   const [savedInvoices, setSavedInvoices] = useState<InvoiceDocument[]>([]);
   const [savedDocumentsDialog, setSavedDocumentsDialog] = useState<"quotations" | "invoices" | null>(null);
   const [allSavedSearch, setAllSavedSearch] = useState("");
+  const [allSavedDate, setAllSavedDate] = useState("");
   const [quotationPresets, setQuotationPresets] = useState<QuotationPreset[]>([]);
   const [workflowOpen, setWorkflowOpen] = useState(false);
   const [workflowStep, setWorkflowStep] = useState<"guest" | "action" | "presets" | "invoices" | "edit" | "preview">("guest");
@@ -415,11 +416,13 @@ export default function Invoices() {
       .toLowerCase().includes(normalizedSearch);
   }) : [];
   const normalizedAllSavedSearch = allSavedSearch.trim().toLowerCase();
-  const allSavedDocuments = normalizedAllSavedSearch ? savedInvoicesByDate.filter((entry) => {
+  const allSavedDocuments = savedInvoicesByDate.filter((entry) => {
+    if (allSavedDate && entry.invoiceDate !== allSavedDate) return false;
+    if (!normalizedAllSavedSearch) return true;
     const linkedTour = tours.find((tour) => tour.id === entry.tourId);
-    return `${entry.quotationName || ""} ${entry.quotationNumber} ${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""} ${searchableDocumentDates(entry)}`
+    return `${entry.quotationName || ""} ${entry.quotationNumber} ${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
       .toLowerCase().includes(normalizedAllSavedSearch);
-  }) : savedInvoicesByDate;
+  });
   const savedQuotations = allSavedDocuments.filter((entry) => entry.documentType === "quotation");
   const savedInvoicesOnly = allSavedDocuments.filter((entry) => entry.documentType === "invoice");
   const canPrintDocument = Boolean(invoiceSaved && !standalonePresetDraft && !editingPresetId && savedInvoices.some((entry) => entry.id === invoice.id));
@@ -1437,8 +1440,8 @@ export default function Invoices() {
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={returnHome}><Home /> Home</Button>
               {!editingPresetId && !standalonePresetDraft && <>
-                <Button variant="outline" onClick={() => { setAllSavedSearch(""); setSavedDocumentsDialog("quotations"); }}><Search /> All quotations</Button>
-                <Button variant="outline" onClick={() => { setAllSavedSearch(""); setSavedDocumentsDialog("invoices"); }}><Search /> All invoices</Button>
+                <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("quotations"); }}><Search /> All quotations</Button>
+                <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("invoices"); }}><Search /> All invoices</Button>
                 <Button variant="outline" onClick={() => beginBlankDocument("quotation")}><FilePlus2 /> New quotation</Button>
                 <Button variant="outline" onClick={() => beginBlankDocument("invoice")}><FilePlus2 /> Start blank invoice</Button>
               </>}
@@ -1680,9 +1683,14 @@ export default function Invoices() {
             <DialogTitle>{savedDocumentsDialog === "quotations" ? "All saved quotations" : "All saved invoices"}</DialogTitle>
             <DialogDescription>Browse {savedDocumentsDialog === "quotations" ? "saved quotations" : "saved invoices"}, ordered by most recently saved or edited.</DialogDescription>
           </DialogHeader>
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <Input autoFocus value={allSavedSearch} onChange={(event) => setAllSavedSearch(event.target.value)} className="pl-9" placeholder="Search name, date, group, email, invoice or quotation number" aria-label="Search all saved documents" />
+          <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Input autoFocus value={allSavedSearch} onChange={(event) => setAllSavedSearch(event.target.value)} className="pl-9" placeholder="Search name, group, email, invoice or quotation number" aria-label="Search all saved documents" />
+            </div>
+            <label className="text-sm font-medium">Document date
+              <Input type="date" value={allSavedDate} onChange={(event) => setAllSavedDate(event.target.value)} className="mt-1" aria-label="Filter saved documents by document date" />
+            </label>
           </div>
           <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
             {(savedDocumentsDialog === "quotations" ? savedQuotations : savedInvoicesOnly).length
