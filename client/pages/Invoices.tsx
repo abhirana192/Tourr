@@ -1706,9 +1706,9 @@ export default function Invoices() {
           <section className="mt-2">
             {standalonePresetDraft ? <div className="rounded border border-dashed border-slate-400 px-3 py-2 text-xs font-semibold uppercase text-slate-600">Reusable quotation preset · guest details are added when assigned</div> : <>
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
-              {splitCustomerNameFields ? <div className="flex max-w-[360px] gap-2">
-                <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field min-w-0 flex-1 !p-0 text-sm font-bold uppercase" />
-                <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field min-w-0 flex-1 !p-0 text-sm font-bold uppercase" />
+              {splitCustomerNameFields ? <div className="inline-flex max-w-full items-center gap-1">
+                <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field !p-0 text-sm font-bold uppercase" style={{ width: `${Math.max(10, Math.min(30, (invoice.customerLastName || "").length + 1))}ch` }} />
+                <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field !p-0 text-sm font-bold uppercase" style={{ width: `${Math.max(11, Math.min(30, (invoice.customerFirstName || "").length + 1))}ch` }} />
               </div> : <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />}
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className={`invoice-field !p-0 text-xs text-slate-600${invoice.customerEmail.trim() ? "" : " no-print"}`} />
             </>}
