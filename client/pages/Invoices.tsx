@@ -1688,7 +1688,7 @@ export default function Invoices() {
                 <div className="mt-1 flex items-center gap-1 text-[9px] font-semibold">GST No.: <input aria-label="GST number" value={invoice.gstNumber} onChange={(event) => updateInvoice("gstNumber", event.target.value)} className="invoice-field !p-0" /></div>
               </div>
             </div>
-            <div className="grid grid-cols-[105px_1fr] self-start border border-slate-600 text-xs">
+            <div className="invoice-meta-box grid grid-cols-[105px_1fr] gap-px self-start border border-slate-600 bg-slate-600 text-xs">
               {([
                 [`${documentLabel} Date`, "invoiceDate", "date"],
                 [`${documentLabel} #`, isQuotation ? "quotationNumber" : "invoiceNumber", "text"],
@@ -1697,8 +1697,8 @@ export default function Invoices() {
                 ["O/Ref", "orderRef", "text"],
               ] as const).map(([label, key, type]) => (
                 <div key={key} className="contents">
-                  <strong className="border-b border-r border-slate-600 px-2 py-1">{label}:</strong>
-                  <input type={type} value={invoice[key]} readOnly={isQuotation && key === "quotationNumber"} placeholder={isQuotation && key === "quotationNumber" ? "Assigned when saved" : undefined} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field border-b border-slate-600 px-2 py-1 read-only:cursor-default" />
+                  <strong className="bg-white px-2 py-1">{label}:</strong>
+                  <input type={type} value={invoice[key]} readOnly={isQuotation && key === "quotationNumber"} placeholder={isQuotation && key === "quotationNumber" ? "Assigned when saved" : undefined} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field invoice-meta-input border-0 bg-white px-2 py-1 read-only:cursor-default" />
                 </div>
               ))}
             </div>
