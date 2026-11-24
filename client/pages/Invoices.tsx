@@ -250,6 +250,19 @@ const withGuestCount = (description: string, guestCount: number) => {
   return `${details}${details ? "\n" : ""}Guests: ${guestCount}`;
 };
 
+const searchableDocumentDates = (document: InvoiceDocument) => [
+  document.invoiceDate,
+  document.createdAt,
+  document.updatedAt,
+  document.periodStart,
+  document.periodEnd,
+].filter((value): value is string => Boolean(value)).map((value) => {
+  const match = value.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return value;
+  const [, year, month, day] = match;
+  return `${year}-${month}-${day} ${Number(month)}/${Number(day)}/${year} ${month}/${day}/${year} ${Number(day)}/${Number(month)}/${year} ${day}/${month}/${year}`;
+}).join(" ");
+
 const packageEndDate = (arrivalDate: string, durationId: string) => {
   const days = Number(durationId.match(/^(\d+)D/)?.[1]);
   if (!arrivalDate || !days) return "";
@@ -322,6 +335,7 @@ export default function Invoices() {
   const [saving, setSaving] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [recipientInput, setRecipientInput] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
   const [selectedStaff, setSelectedStaff] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
 
@@ -392,18 +406,18 @@ export default function Invoices() {
   const normalizedSearch = tourSearch.trim().toLowerCase();
   const matchingTours = normalizedSearch ? tours.filter((tour) => {
     const guestDocuments = savedInvoices.filter((entry) => entry.tourId === tour.id);
-    return `${tourCustomerName(tour)} ${tour.email || ""} ${tour.invoice || ""} ${tour.group_id || ""} ${tour.start_date || ""} ${tour.name || ""} ${guestDocuments.map((entry) => `${entry.invoiceNumber} ${entry.quotationNumber}`).join(" ")}`
+    return `${tourCustomerName(tour)} ${tour.email || ""} ${tour.invoice || ""} ${tour.group_id || ""} ${tour.start_date || ""} ${tour.name || ""} ${guestDocuments.map((entry) => `${entry.invoiceNumber} ${entry.quotationNumber} ${searchableDocumentDates(entry)}`).join(" ")}`
       .toLowerCase().includes(normalizedSearch);
   }).slice(0, 6) : [];
   const matchingInvoices = normalizedSearch ? savedInvoicesByDate.filter((entry) => {
     const linkedTour = tours.find((tour) => tour.id === entry.tourId);
-    return `${entry.documentType === "quotation" ? `${entry.quotationName || ""} ${entry.quotationNumber}` : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
+    return `${entry.documentType === "quotation" ? `${entry.quotationName || ""} ${entry.quotationNumber}` : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""} ${searchableDocumentDates(entry)}`
       .toLowerCase().includes(normalizedSearch);
   }) : [];
   const normalizedAllSavedSearch = allSavedSearch.trim().toLowerCase();
   const allSavedDocuments = normalizedAllSavedSearch ? savedInvoicesByDate.filter((entry) => {
     const linkedTour = tours.find((tour) => tour.id === entry.tourId);
-    return `${entry.quotationName || ""} ${entry.quotationNumber} ${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
+    return `${entry.quotationName || ""} ${entry.quotationNumber} ${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""} ${searchableDocumentDates(entry)}`
       .toLowerCase().includes(normalizedAllSavedSearch);
   }) : savedInvoicesByDate;
   const savedQuotations = allSavedDocuments.filter((entry) => entry.documentType === "quotation");
@@ -1109,6 +1123,7 @@ export default function Invoices() {
       return;
     }
     setRecipientInput(invoice.customerEmail);
+    setEmailMessage("");
     setSelectedStaff([]);
     setEmailOpen(true);
   };
@@ -1120,6 +1135,7 @@ export default function Invoices() {
     setSelectedSavedId(savedInvoice.id);
     setInvoiceSaved(true);
     setRecipientInput(savedInvoice.customerEmail);
+    setEmailMessage("");
     setSelectedStaff([]);
     setEmailOpen(true);
   };
@@ -1157,7 +1173,7 @@ export default function Invoices() {
       const response = await fetch("/api/invoices/send", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify({ invoiceId: saved.id, recipients, pdfBase64: pdfDataUrl, filename: `${safeNumber}-${safeName}.pdf` }),
+        body: JSON.stringify({ invoiceId: saved.id, recipients, pdfBase64: pdfDataUrl, filename: `${safeNumber}-${safeName}.pdf`, message: emailMessage }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || `Could not send ${isSavedQuotation ? "quotation" : "invoice"}`);
@@ -1432,7 +1448,7 @@ export default function Invoices() {
           {!standalonePresetDraft && !editingPresetId && <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-label="Search guests and saved documents">
             <div className="mb-3">
               <h2 className="font-semibold text-slate-900">Search guests and saved documents</h2>
-              <p className="text-xs text-slate-500">Search by guest name, group number, email, tour, invoice number, quotation name, or quotation number.</p>
+              <p className="text-xs text-slate-500">Search by guest name, date, group number, email, tour, invoice number, quotation name, or quotation number.</p>
             </div>
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -1462,7 +1478,7 @@ export default function Invoices() {
                 <div className="max-h-56 space-y-2 overflow-y-auto">{renderSavedInvoiceRows(matchingInvoices)}</div>
               </div>}
               {!matchingTours.length && !matchingInvoices.length && <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No guests or saved documents match “{tourSearch.trim()}”.</p>}
-            </div> : <p className="mt-2 rounded-md bg-slate-50 p-3 text-sm text-slate-500">Enter a guest name, group number, invoice number, or quotation name or number to search.</p>}
+            </div> : <p className="mt-2 rounded-md bg-slate-50 p-3 text-sm text-slate-500">Enter a guest name, date, group number, invoice number, or quotation name or number to search.</p>}
           </section>}
 
           {documentStarted && <div className="flex flex-wrap items-center gap-2">
@@ -1666,7 +1682,7 @@ export default function Invoices() {
           </DialogHeader>
           <div className="relative">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <Input autoFocus value={allSavedSearch} onChange={(event) => setAllSavedSearch(event.target.value)} className="pl-9" placeholder="Search name, group, email, invoice or quotation number" aria-label="Search all saved documents" />
+            <Input autoFocus value={allSavedSearch} onChange={(event) => setAllSavedSearch(event.target.value)} className="pl-9" placeholder="Search name, date, group, email, invoice or quotation number" aria-label="Search all saved documents" />
           </div>
           <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
             {(savedDocumentsDialog === "quotations" ? savedQuotations : savedInvoicesOnly).length
@@ -1878,6 +1894,10 @@ export default function Invoices() {
           <div className="space-y-4">
             <label className="block text-sm font-medium">Customer or other email addresses
               <Input className="mt-1" type="text" value={recipientInput} onChange={(event) => setRecipientInput(event.target.value)} placeholder="customer@example.com; another@example.com" />
+            </label>
+            <label className="block text-sm font-medium">Email message (optional)
+              <textarea className="mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm" value={emailMessage} onChange={(event) => setEmailMessage(event.target.value)} placeholder={invoice.documentType === "quotation" ? "Please find the attached quotation for your review." : "Please find your invoice attached as a PDF."} />
+              <span className="mt-1 block text-xs font-normal text-slate-500">Leave blank to use the default {invoice.documentType} message.</span>
             </label>
             <div>
               <p className="mb-2 text-sm font-medium">Staff recipients</p>

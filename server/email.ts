@@ -321,6 +321,8 @@ export async function sendInvoiceEmail(
   filename: string,
   replyToEmail: string,
   senderName: string,
+  message: string,
+  isQuotation: boolean,
 ): Promise<void> {
   const gmailUser = process.env.GMAIL_USER;
   const gmailPassword = process.env.GMAIL_PASSWORD;
@@ -341,7 +343,7 @@ export async function sendInvoiceEmail(
     bcc: recipients,
     replyTo: replyToEmail,
     subject,
-    text: "Please find your invoice attached as a PDF.",
+    text: message.trim() || (isQuotation ? "Please find the attached quotation for your review." : "Please find your invoice attached as a PDF."),
     attachments: [{ filename, content: pdf, contentType: "application/pdf" }],
   });
 }

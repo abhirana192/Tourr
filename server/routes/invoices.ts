@@ -170,13 +170,14 @@ export const emailInvoice: RequestHandler = async (req, res) => {
     return;
   }
 
-  const { invoiceId, recipients, pdfBase64, filename } = req.body;
+  const { invoiceId, recipients, pdfBase64, filename, message } = req.body;
   if (typeof invoiceId !== "string" || !invoiceId || !Array.isArray(recipients) || recipients.length === 0 || recipients.length > 20 ||
+    (message !== undefined && (typeof message !== "string" || message.length > 10000)) ||
     recipients.some((email: unknown) => typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
     typeof pdfBase64 !== "string" || pdfBase64.length > 8 * 1024 * 1024 ||
     !/^[A-Za-z0-9+/]+={0,2}$/.test(pdfBase64) || pdfBase64.length % 4 !== 0 ||
     typeof filename !== "string" || !/^[a-zA-Z0-9._ -]{1,120}\.pdf$/i.test(filename)) {
-    res.status(400).json({ error: "Provide an invoice, valid recipients, and a PDF attachment" });
+    res.status(400).json({ error: "Provide a saved document, valid recipients, and a PDF attachment" });
     return;
   }
 
@@ -206,7 +207,7 @@ export const emailInvoice: RequestHandler = async (req, res) => {
     const reference = (isQuotation ? savedInvoice.quotationNumber : savedInvoice.invoiceNumber) || "from JiGuang Tour";
     const subject = `${isQuotation ? "Quotation" : "Invoice"} ${String(reference).replace(/[\r\n]/g, " ").slice(0, 80)}`;
 
-    await sendInvoiceEmail(recipients, subject, pdf, filename, sender.email, sender.name);
+    await sendInvoiceEmail(recipients, subject, pdf, filename, sender.email, sender.name, typeof message === "string" ? message : "", isQuotation);
     const quotation = isQuotation && savedInvoice.status !== "accepted"
       ? await updateQuotationStatusInSqlite(savedInvoice.id, "sent")
       : savedInvoice;
