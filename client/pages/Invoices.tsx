@@ -146,17 +146,13 @@ const invoiceSubtotal = (items: InvoiceItem[]) => items.reduce(
   0,
 );
 
-const INVOICE_ACTIVITY_OPTIONS = Array.from(new Set([
-  "City Tour",
-  "Ice Fishing",
-  "Dog Sledging",
+const INVOICE_ACTIVITY_OPTIONS = Array.from(new Map([
+  ...TOUR_PACKAGES.flatMap((tourPackage) => [...tourPackage.activities, ...(tourPackage.activityAlternatives || [])]),
   "Snowmobile",
   "Cameron Fall Hiking",
   "Ice Lake Tour",
-  "Aurora Viewing",
   "Aurora Village",
-  ...TOUR_PACKAGES.flatMap((tourPackage) => [...tourPackage.activities, ...(tourPackage.activityAlternatives || [])]),
-])).sort((a, b) => a.localeCompare(b));
+].map((activity) => [activity.trim().toLowerCase(), activity])).values()).sort((a, b) => a.localeCompare(b));
 const CUSTOM_ACTIVITY_VALUE = "__custom_activity__";
 
 const invoiceTax = (items: InvoiceItem[]) => Math.round(Math.max(0, invoiceSubtotal(items)) * 0.05 * 100) / 100;
