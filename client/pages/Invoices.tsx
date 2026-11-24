@@ -9,6 +9,7 @@ import {
 } from "@/lib/winterPackages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
 import {
   Dialog,
   DialogContent,
@@ -77,6 +78,7 @@ type InvoiceDocument = {
   paymentCredit: number;
   remarks: string;
   terms: string;
+  tourDetails: InvoiceTourDetails;
 };
 
 type Tour = {
@@ -94,6 +96,15 @@ type Tour = {
   td?: string;
   accommodation?: string;
   is_cancelled?: boolean;
+  language?: string;
+  dnr?: string;
+  agent?: string;
+  arrival?: string;
+  hotel_stays?: string;
+  gears?: string;
+  snowshoe?: string;
+  members?: string;
+  remarks?: string;
 };
 
 type Staff = { id: string; name: string; email: string; role: string };
@@ -133,6 +144,7 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
   gst: 0,
   paymentCredit: 0,
   remarks: "",
+  tourDetails: emptyInvoiceTourDetails(),
   terms: "Booking Payment Policy:\nA full payment or a 50% deposit is required to confirm your booking in advance. If you choose to pay a 50% deposit, the balance is due on your arrival date.\n\nCancellations made within 14 days before the tour start date are non-refundable. Cancellations made 15–29 days before the tour start date receive a 50% refund of the tour package. Cancellations made 30 or more days before the tour start date are subject to a $35 charge per guest. Hotel cancellation policies may also apply where specified.\n\nVisa, MasterCard, American Express, direct deposit, e-transfer, and cash are accepted. Credit card payments may incur bank processing fees under the applicable bank policies. Bank information for remittance will be provided; payment must be arranged in advance.\n\nGratuity is not included. Tips are optional; the customary amount is approximately $15 per person per day.\n\nTerms & Conditions:\nAll prices are in Canadian dollars.\nMajor debit cards, credit cards, e-transfer, and cash are accepted.\nAurora tours include an experienced Chinese- and English-speaking tour guide.\nComplimentary aurora photography is available.\nAdditional 1.5-hour aurora viewing is $35 per person and must be booked in advance.\nRound-trip transportation between the hotel and viewing site is included.",
 });
 
@@ -171,8 +183,66 @@ const tourCustomerName = (tour: Tour) => {
   const leader = `${tour.leader_first_name || ""} ${tour.leader_last_name || ""}`.trim();
   return leader || tour.leader || tour.name || "";
 };
+const personNameParts = (value: string) => {
+  const parts = value.trim().split(/\s+/).filter(Boolean);
+  return { firstName: parts[0] || "", lastName: parts.slice(1).join(" ") };
+};
 
 const datePart = (value?: string) => value?.split(" | ")[0] || "";
+const splitScheduleDetails = (value?: string) => {
+  const [date = "", time = "", flight = ""] = (value || "").split(" | ");
+  return { date, time, flight };
+};
+const overnightDates = (arrival: string, departure: string) => {
+  if (!arrival || !departure || departure <= arrival) return [];
+  const dates: string[] = [];
+  const current = new Date(`${arrival}T00:00:00Z`);
+  const last = new Date(`${departure}T00:00:00Z`);
+  while (current < last) {
+    dates.push(current.toISOString().slice(0, 10));
+    current.setUTCDate(current.getUTCDate() + 1);
+  }
+  return dates;
+};
+const tourDetailsFromTour = (tour?: Tour | null): InvoiceTourDetails => {
+  const details = emptyInvoiceTourDetails();
+  if (!tour) return details;
+  const arrival = splitScheduleDetails(tour.arrival);
+  const departure = splitScheduleDetails(tour.departure);
+  let hotelStays: HotelStay[] = [];
+  let members: string[] = [];
+  try {
+    const parsed = JSON.parse(tour.hotel_stays || "[]");
+    if (Array.isArray(parsed)) hotelStays = parsed.filter((stay): stay is HotelStay => Boolean(stay && typeof stay.date === "string" && typeof stay.hotel === "string"));
+  } catch {}
+  try {
+    const parsed = JSON.parse(tour.members || "[]");
+    if (Array.isArray(parsed)) members = parsed.filter((member): member is string => typeof member === "string");
+  } catch {}
+  const accommodation = tour.accommodation || "";
+  if (!hotelStays.length && accommodation) {
+    hotelStays = overnightDates(arrival.date || tour.start_date || "", departure.date || datePart(tour.departure)).map((date) => ({ date, hotel: accommodation }));
+  }
+  return {
+    ...details,
+    language: tour.language || "",
+    groupId: tour.group_id || "",
+    dnr: tour.dnr || "",
+    agent: tour.agent || "",
+    arrivalDate: arrival.date || tour.start_date || "",
+    arrivalTime: arrival.time,
+    arrivalFlight: arrival.flight,
+    departureDate: departure.date || datePart(tour.departure),
+    departureTime: departure.time,
+    departureFlight: departure.flight,
+    accommodation: tour.accommodation || "",
+    hotelStays,
+    gears: tour.gears || "",
+    snowshoe: tour.snowshoe || "",
+    members,
+    remarks: tour.remarks || "",
+  };
+};
 
 const withGuestCount = (description: string, guestCount: number) => {
   const lines = description.split(/\r?\n/).filter((line) => !/^Guests:\s*/i.test(line));
@@ -352,11 +422,37 @@ export default function Invoices() {
       ...(current.documentType === "quotation" && current.status !== "draft" ? { status: "draft" as const } : {}),
     }));
   };
-  const updateArrivalDate = (arrivalDate: string) => {
-    updateInvoice("periodStart", arrivalDate);
-    if (selectedPackageDuration) {
-      updateInvoice("periodEnd", packageEndDate(arrivalDate, selectedPackageDuration.id));
+  const updateTourDetails = (changes: Partial<InvoiceTourDetails>) => {
+    if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
+      toast.error("A converted quotation cannot be changed");
+      return;
     }
+    setInvoiceSaved(false);
+    setInvoice((current) => ({
+      ...current,
+      tourDetails: { ...emptyInvoiceTourDetails(), ...current.tourDetails, ...changes },
+      ...(current.documentType === "quotation" && current.status !== "draft" ? { status: "draft" as const } : {}),
+    }));
+  };
+  const updateTourNights = (arrivalDate: string, departureDate: string) => {
+    const currentDetails = invoice.tourDetails || emptyInvoiceTourDetails();
+    const existingStays = new Map(currentDetails.hotelStays.map((stay) => [stay.date, stay.hotel]));
+    updateTourDetails({ hotelStays: overnightDates(arrivalDate, departureDate).map((date) => ({
+      date,
+      hotel: existingStays.get(date) || currentDetails.accommodation,
+    })) });
+  };
+  const updateArrivalDate = (arrivalDate: string) => {
+    const departureDate = selectedPackageDuration ? packageEndDate(arrivalDate, selectedPackageDuration.id) : invoice.periodEnd;
+    updateInvoice("periodStart", arrivalDate);
+    if (selectedPackageDuration) updateInvoice("periodEnd", departureDate);
+    updateTourDetails({ arrivalDate, ...(selectedPackageDuration ? { departureDate } : {}) });
+    updateTourNights(arrivalDate, selectedPackageDuration ? departureDate : invoice.tourDetails?.departureDate || departureDate);
+  };
+  const updateDepartureDate = (departureDate: string) => {
+    updateInvoice("periodEnd", departureDate);
+    updateTourDetails({ departureDate });
+    updateTourNights(invoice.tourDetails?.arrivalDate || invoice.periodStart, departureDate);
   };
   const updateGuestCount = (guestCount: number) => {
     updateInvoice("guestCount", guestCount);
@@ -364,6 +460,7 @@ export default function Invoices() {
     updateInvoice("items", invoice.items.map((item) =>
       item.kind === "package" || item.kind === "included-activity" ? { ...item, quantity: guestCount } : item,
     ));
+    updateTourDetails({ members: Array.from({ length: Math.max(0, guestCount - 1) }, (_, index) => invoice.tourDetails?.members?.[index] || "") });
   };
   const updatePackageConfiguration = (
     key: "winterPackageDurationId" | "winterPackageAccommodation" | "winterPackageOccupancyId",
@@ -388,7 +485,10 @@ export default function Invoices() {
     updateInvoice(key, value);
     updateInvoice("items", invoice.items.map((item) => item.kind === "package" ? { ...item, description: packageLine, unitPrice } : item));
     if (key === "winterPackageDurationId") {
-      updateInvoice("periodEnd", packageEndDate(nextInvoice.periodStart, value));
+      const departureDate = packageEndDate(nextInvoice.periodStart, value);
+      updateInvoice("periodEnd", departureDate);
+      updateTourDetails({ departureDate });
+      updateTourNights(invoice.tourDetails?.arrivalDate || nextInvoice.periodStart, departureDate);
     }
     if (packageDetails && duration) {
       const activities = [...packageDetails.activities, ...(nextInvoice.winterPackageActivityChoice ? [nextInvoice.winterPackageActivityChoice] : [])];
@@ -424,7 +524,10 @@ export default function Invoices() {
     updateInvoice("winterPackageAccommodation", accommodation);
     updateInvoice("winterPackageOccupancyId", occupancyId);
     updateInvoice("winterPackageActivityChoice", activityChoice);
-    updateInvoice("periodEnd", packageEndDate(invoice.periodStart, duration.id));
+    const departureDate = packageEndDate(invoice.periodStart, duration.id);
+    updateInvoice("periodEnd", departureDate);
+    updateTourDetails({ departureDate });
+    updateTourNights(invoice.tourDetails?.arrivalDate || invoice.periodStart, departureDate);
     updateInvoice("description", withGuestCount(`${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`, guestCount));
     updateInvoice("items", [...packageItems, ...customItems]);
   };
@@ -447,7 +550,7 @@ export default function Invoices() {
 
   const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "", documentType: "invoice" | "quotation" = "invoice", inDialog = false) => {
     setDocumentStarted(!inDialog);
-    setSplitCustomerNameFields(false);
+    setSplitCustomerNameFields(true);
 
     setSelectedSavedId("");
     setSelectedGuestId(tour.id);
@@ -464,11 +567,14 @@ export default function Invoices() {
       tourId: tour.id,
       invoiceNumber: documentType === "invoice" ? invoiceNumber : "",
       customerName: tourCustomerName(tour),
+      customerFirstName: tour.leader_first_name || personNameParts(tourCustomerName(tour)).firstName,
+      customerLastName: tour.leader_last_name || personNameParts(tourCustomerName(tour)).lastName,
       customerEmail: tour.email || "",
       guestCount: Math.max(1, Number(tour.pax) || 1),
       description: withGuestCount(`${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`, Math.max(1, Number(tour.pax) || 1)),
       periodStart: tour.start_date || "",
       periodEnd: datePart(tour.departure),
+      tourDetails: tourDetailsFromTour(tour),
       items: [{
         id: newId(),
         description: tour.name || "Tour package",
@@ -504,10 +610,17 @@ export default function Invoices() {
   };
 
   const openExistingGuestInvoice = (existingInvoice: InvoiceDocument) => {
+    const linkedTour = tours.find((tour) => tour.id === existingInvoice.tourId);
+    const hasSplitName = Boolean(existingInvoice.customerFirstName || existingInvoice.customerLastName || linkedTour?.leader_first_name || linkedTour?.leader_last_name);
     setSavedDocumentsDialog(null);
     setDocumentStarted(true);
-    setSplitCustomerNameFields(false);
-    setInvoice(existingInvoice);
+    setSplitCustomerNameFields(hasSplitName);
+    setInvoice({
+      ...existingInvoice,
+      customerFirstName: existingInvoice.customerFirstName || linkedTour?.leader_first_name || "",
+      customerLastName: existingInvoice.customerLastName || linkedTour?.leader_last_name || "",
+      tourDetails: existingInvoice.tourDetails || tourDetailsFromTour(linkedTour),
+    });
     setStandalonePresetDraft(false);
 
     setSelectedGuestId(existingInvoice.tourId);
@@ -546,26 +659,14 @@ export default function Invoices() {
       setSelectedGuestId(result.tourId || "");
       setSelectedSavedId(result.id);
       setInvoiceSaved(true);
-      const previousDocument = savedInvoices.find((entry) => entry.id === result.id);
-      const updatedInvoices = [result, ...savedInvoices.filter((entry) => entry.id !== result.id)];
       if (result.documentType === "invoice") {
-        const affectedTourIds = new Set([previousDocument?.tourId, result.tourId].filter(Boolean));
-        setTours((current) => current.map((tour) => {
-          if (!affectedTourIds.has(tour.id)) return tour;
-          const tourInvoices = updatedInvoices.filter((entry) => entry.documentType === "invoice" && entry.tourId === tour.id);
-          const latestInvoice = [...tourInvoices].sort((a, b) => Date.parse(b.updatedAt || b.createdAt || "") - Date.parse(a.updatedAt || a.createdAt || ""))[0];
-          const balanceDue = tourInvoices.reduce((sum, entry) => sum + invoiceBalanceDueValue(entry), 0);
-          return { ...tour, invoice: latestInvoice?.invoiceNumber || "", payment: balanceDue.toFixed(2), ...(tour.id === result.tourId ? { pax: Math.max(1, Number(result.guestCount) || 1) } : {}) };
-        }));
-        if (result.tourId && !tours.some((tour) => tour.id === result.tourId)) {
-          try {
-            const toursResponse = await fetch("/api/tours");
-            if (!toursResponse.ok) throw new Error("Could not refresh Schedule tours");
-            const latestTours = await toursResponse.json();
-            setTours(Array.isArray(latestTours) ? latestTours.filter((tour: Tour) => !tour.is_cancelled) : []);
-          } catch {
-            toast.info("Invoice saved; refresh Schedule to load its new tour.");
-          }
+        try {
+          const toursResponse = await fetch("/api/tours");
+          if (!toursResponse.ok) throw new Error("Could not refresh Schedule tours");
+          const latestTours = await toursResponse.json();
+          setTours(Array.isArray(latestTours) ? latestTours.filter((tour: Tour) => !tour.is_cancelled) : []);
+        } catch {
+          toast.info("Invoice saved; refresh Schedule to load the updated tour details.");
         }
       }
       setSavedInvoices((current) => [
@@ -654,8 +755,11 @@ export default function Invoices() {
       invoiceNumber: "",
       invoiceDate: localDate(),
       customerName: tourCustomerName(tour),
+      customerFirstName: tour.leader_first_name || personNameParts(tourCustomerName(tour)).firstName,
+      customerLastName: tour.leader_last_name || personNameParts(tourCustomerName(tour)).lastName,
       customerEmail: tour.email || "",
       guestCount,
+      tourDetails: tourDetailsFromTour(tour),
       description: withGuestCount(preset.document.description || `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`, guestCount),
       periodStart: tour.start_date || "",
       periodEnd: datePart(tour.departure),
@@ -732,12 +836,17 @@ export default function Invoices() {
   };
 
   const convertAcceptedQuotation = (quotation: InvoiceDocument, inDialog = false) => {
+    const nameParts = personNameParts(quotation.customerName);
     setSavedDocumentsDialog(null);
+    setSplitCustomerNameFields(true);
     setWorkflowOpen(inDialog);
     setDocumentStarted(!inDialog);
 
     setInvoice({
       ...quotation,
+      tourDetails: quotation.tourDetails || tourDetailsFromTour(tours.find((tour) => tour.id === quotation.tourId)),
+      customerFirstName: quotation.customerFirstName || nameParts.firstName,
+      customerLastName: quotation.customerLastName || nameParts.lastName,
       id: newId(),
       documentType: "invoice",
       invoiceNumber: "",
@@ -1007,7 +1116,7 @@ export default function Invoices() {
   const openSavedInvoiceEmail = (savedInvoice: InvoiceDocument) => {
     setSavedDocumentsDialog(null);
     setSplitCustomerNameFields(false);
-    setInvoice(savedInvoice);
+    setInvoice({ ...savedInvoice, tourDetails: savedInvoice.tourDetails || tourDetailsFromTour(tours.find((tour) => tour.id === savedInvoice.tourId)) });
     setSelectedSavedId(savedInvoice.id);
     setInvoiceSaved(true);
     setRecipientInput(savedInvoice.customerEmail);
@@ -1090,7 +1199,7 @@ export default function Invoices() {
   const beginBlankDocument = (documentType: "invoice" | "quotation") => {
     setDocumentStarted(true);
     setStandalonePresetDraft(false);
-    setSplitCustomerNameFields(documentType === "invoice");
+    setSplitCustomerNameFields(true);
     setEditingPresetId("");
     const blankInvoice = createEmptyInvoice(documentType);
     blankInvoice.description = withGuestCount(blankInvoice.description, blankInvoice.guestCount);
@@ -1647,6 +1756,20 @@ export default function Invoices() {
             {selectedTourPackage && <p className="mt-2 text-[10px] text-slate-700">Included activities: {[...selectedTourPackage.activities, ...(invoice.winterPackageActivityChoice ? [invoice.winterPackageActivityChoice] : [])].join(" · ")}</p>}
           </section>
 
+          <InvoiceScheduleDetailsFields
+            details={invoice.tourDetails || emptyInvoiceTourDetails()}
+            guestCount={Math.max(1, Number(invoice.guestCount) || 1)}
+            onChange={updateTourDetails}
+            onArrivalDateChange={(arrivalDate) => {
+              updateTourDetails({ arrivalDate });
+              updateTourNights(arrivalDate, invoice.tourDetails?.departureDate || invoice.periodEnd);
+            }}
+            onDepartureDateChange={(departureDate) => {
+              updateTourDetails({ departureDate });
+              updateTourNights(invoice.tourDetails?.arrivalDate || invoice.periodStart, departureDate);
+            }}
+          />
+
           <table className="invoice-table mt-2">
             <thead>
               <tr><th colSpan={2}>Description</th><th colSpan={2}>Period of Tour</th></tr>
@@ -1656,7 +1779,7 @@ export default function Invoices() {
               <tr>
                 <td colSpan={2} className="invoice-cell h-[56px] align-top"><textarea value={withGuestCount(invoice.description, Number(invoice.guestCount) || 1)} onChange={(event) => updateInvoice("description", withGuestCount(event.target.value, Number(invoice.guestCount) || 1))} className="invoice-field invoice-screen-textarea h-full resize-y align-top" placeholder="Tour description, package, guest count, and inclusions" /><div className="invoice-print-text invoice-description-print">{withGuestCount(invoice.description, Number(invoice.guestCount) || 1)}</div></td>
                 <td className="invoice-cell text-center"><input type="date" value={invoice.periodStart} onChange={(event) => updateArrivalDate(event.target.value)} className="invoice-field text-center text-[11px]" /></td>
-                <td className="invoice-cell text-center">{selectedPackageDuration ? <input type="text" value={invoice.periodEnd} readOnly className="invoice-field text-center text-[11px]" /> : <input type="date" value={invoice.periodEnd} onChange={(event) => updateInvoice("periodEnd", event.target.value)} className="invoice-field text-center text-[11px]" />}</td>
+                <td className="invoice-cell text-center">{selectedPackageDuration ? <input type="text" value={invoice.periodEnd} readOnly className="invoice-field text-center text-[11px]" /> : <input type="date" value={invoice.periodEnd} onChange={(event) => updateDepartureDate(event.target.value)} className="invoice-field text-center text-[11px]" />}</td>
               </tr>
             </tbody>
           </table>

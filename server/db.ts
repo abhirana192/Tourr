@@ -790,6 +790,58 @@ function syncTourPaymentFromInvoices(database: SqlJsDatabase, tourId: string, up
   }
 }
 
+function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
+  const details = invoice.tourDetails && typeof invoice.tourDetails === "object"
+    ? invoice.tourDetails as Record<string, any>
+    : {};
+  const customerName = String(invoice.customerName || "").trim();
+  const nameParts = customerName.split(/\s+/);
+  const customerLastName = String(invoice.customerLastName || "").trim();
+  const customerFirstName = String(invoice.customerFirstName || "").trim();
+  const hasSplitCustomerName = Boolean(customerLastName || customerFirstName);
+  const items = Array.isArray(invoice.items) ? invoice.items as Array<Record<string, unknown>> : [];
+  const arrivalDate = String(details.arrivalDate || invoice.periodStart || "");
+  const departureDate = String(details.departureDate || invoice.periodEnd || "");
+  const hotelStays = Array.isArray(details.hotelStays)
+    ? details.hotelStays.filter((stay: any) => stay && typeof stay.date === "string" && typeof stay.hotel === "string")
+    : [];
+  let accommodation = String(details.accommodation || (invoice.winterPackageAccommodation === "No Accommodation" ? "" : invoice.winterPackageAccommodation) || "");
+  if (!hotelStays.length && accommodation && arrivalDate && departureDate && departureDate > arrivalDate) {
+    const current = new Date(`${arrivalDate}T00:00:00Z`);
+    const last = new Date(`${departureDate}T00:00:00Z`);
+    while (current < last) {
+      hotelStays.push({ date: current.toISOString().slice(0, 10), hotel: accommodation });
+      current.setUTCDate(current.getUTCDate() + 1);
+    }
+  }
+  accommodation ||= String(hotelStays.find((stay: any) => stay.hotel.trim())?.hotel || "");
+  const members = Array.isArray(details.members)
+    ? details.members.filter((member: unknown): member is string => typeof member === "string" && Boolean(member.trim())).slice(0, Math.max(0, Math.floor(Number(invoice.guestCount) || 1) - 1))
+    : [];
+  const text = (key: string) => String(details[key] || "").trim();
+  return {
+    name: customerName,
+    email: String(invoice.customerEmail || "").trim(),
+    pax: Math.max(1, Math.floor(Number(invoice.guestCount) || Number(items[0]?.quantity) || 1)),
+    group_id: text("groupId"),
+    dnr: text("dnr"),
+    agent: text("agent"),
+    arrival: [arrivalDate, text("arrivalTime"), text("arrivalFlight")].filter(Boolean).join(" | "),
+    departure: [departureDate, text("departureTime"), text("departureFlight")].filter(Boolean).join(" | "),
+    accommodation,
+    hotel_stays: JSON.stringify(hotelStays),
+    language: text("language"),
+    gears: text("gears"),
+    snowshoe: text("snowshoe"),
+    remarks: text("remarks") || String(invoice.remarks || ""),
+    start_date: String(invoice.periodStart || ""),
+    leader: customerName,
+    leader_first_name: hasSplitCustomerName ? customerFirstName : nameParts[0] || "",
+    leader_last_name: hasSplitCustomerName ? customerLastName : nameParts.slice(1).join(" "),
+    members: members.length ? JSON.stringify(members) : "",
+  };
+}
+
 function createTourFromInvoice(
   database: SqlJsDatabase,
   invoice: Record<string, unknown>,
@@ -797,29 +849,11 @@ function createTourFromInvoice(
   invoiceNumber: string,
   createdAt: string,
 ) {
-  const customerName = String(invoice.customerName || "").trim();
-  const nameParts = customerName.split(/\s+/);
-  const customerLastName = String(invoice.customerLastName || "").trim();
-  const customerFirstName = String(invoice.customerFirstName || "").trim();
-  const hasSplitCustomerName = Boolean(customerLastName || customerFirstName);
-  const items = Array.isArray(invoice.items) ? invoice.items as Array<Record<string, unknown>> : [];
   const tour = {
     id: tourId,
     invoice: invoiceNumber,
-    language: "",
-    name: String(items[0]?.description || invoice.description || "Tour package").trim(),
-    email: String(invoice.customerEmail || "").trim(),
-    pax: Math.max(1, Math.floor(Number(invoice.guestCount) || Number(items[0]?.quantity) || 1)),
-    group_id: "",
-    dnr: "",
+    ...tourRegistrationFromInvoice(invoice),
     td: "",
-    agent: "",
-    arrival: String(invoice.periodStart || ""),
-    departure: String(invoice.periodEnd || ""),
-    accommodation: "",
-    hotel_stays: "[]",
-    gears: "",
-    snowshoe: "",
     nlt: "",
     city_tour: "",
     hiking: "",
@@ -830,12 +864,6 @@ function createTourFromInvoice(
     aurora_village_activity: "",
     payment: invoiceBalanceDue(invoice).toFixed(2),
     reservation_number: generateReservationNumber(database),
-    remarks: String(invoice.remarks || ""),
-    start_date: String(invoice.periodStart || ""),
-    leader: customerName,
-    leader_first_name: hasSplitCustomerName ? customerFirstName : nameParts[0] || "",
-    leader_last_name: hasSplitCustomerName ? customerLastName : nameParts.slice(1).join(" "),
-    members: "",
     is_cancelled: false,
     created_at: createdAt,
   };
@@ -908,8 +936,16 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
     syncTourPaymentFromInvoices(database, existing.tour_id, now);
   }
   if (documentType === "invoice" && tourId) {
-    const guestCount = Math.max(1, Math.floor(Number(invoice.guestCount) || 1));
-    database.run("UPDATE tours SET invoice = ?, pax = ?, updated_at = ? WHERE id = ?", [invoiceNumber, guestCount, now, tourId]);
+    const registration = tourRegistrationFromInvoice(savedInvoice);
+    database.run(
+      `UPDATE tours SET invoice = ?, name = ?, email = ?, pax = ?, group_id = ?, dnr = ?, agent = ?, arrival = ?, departure = ?,
+       accommodation = ?, hotel_stays = ?, language = ?, gears = ?, snowshoe = ?, remarks = ?, start_date = ?, leader = ?,
+       leader_first_name = ?, leader_last_name = ?, members = ?, updated_at = ? WHERE id = ?`,
+      [invoiceNumber, registration.name, registration.email, registration.pax, registration.group_id, registration.dnr, registration.agent,
+        registration.arrival, registration.departure, registration.accommodation, registration.hotel_stays, registration.language,
+        registration.gears, registration.snowshoe, registration.remarks, registration.start_date, registration.leader,
+        registration.leader_first_name, registration.leader_last_name, registration.members, now, tourId],
+    );
     syncTourActivitiesFromInvoice(database, tourId, savedInvoice, now);
     syncTourPaymentFromInvoices(database, tourId, now);
   }

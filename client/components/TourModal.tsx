@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { X } from "lucide-react";
+import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS } from "@/lib/tourOptions";
 
 interface Tour {
   id: string;
@@ -57,26 +58,6 @@ interface TourModalProps {
   onClose: () => void;
   onSubmit: (tour: Omit<Tour, "id" | "invoice">) => void;
 }
-
-const PREDEFINED_AGENTS = [
-  { code: "OT", name: "Owen Travel" },
-  { code: "DP", name: "Dragon Palace" },
-  { code: "KK", name: "KKDay" },
-  { code: "Trip", name: "Tripadvisor" },
-  { code: "T4F", name: "Tour 4 Fun" },
-  { code: "FE", name: "First Express Travel" },
-  { code: "JG", name: "JiGuang Tour" },
-];
-
-const PREDEFINED_ACCOMMODATIONS = [
-  "Explorer Hotel",
-  "Chateau Nova Yellowknife",
-  "Nova Inn Yellowknife",
-  "Quality Inn & Suites Yellowknife",
-  "Capital Suites Yellowknife",
-  "Super 8 by Wyndham Yellowknife",
-  "Discovery Inn",
-];
 
 export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [], onClose, onSubmit }: TourModalProps) {
   const [formData, setFormData] = useState<Omit<Tour, "id" | "invoice">>({
