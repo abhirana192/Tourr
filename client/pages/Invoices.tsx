@@ -1242,14 +1242,18 @@ export default function Invoices() {
       activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
       description: activityKey === CUSTOM_ACTIVITY_VALUE ? "" : activityKey,
     } : item));
+  const descriptionRows = (description: string) => description.split(/\r?\n/).reduce(
+    (rows, line) => rows + Math.max(1, Math.ceil(line.length / 36)),
+    0,
+  );
   const renderActivityInput = (item: InvoiceItem) => item.kind === "custom" ? <div className="flex min-w-0 gap-1">
     <select aria-label="Choose or enter an activity" value={item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || ""} onChange={(event) => updateActivityItem(item.id, event.target.value)} className="invoice-field min-w-0 flex-1 rounded border border-slate-300 bg-white text-xs">
       <option value="">Choose an activity</option>
       {INVOICE_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
       <option value={CUSTOM_ACTIVITY_VALUE}>Custom activity…</option>
     </select>
-    {item.activityKey === "custom" && <input aria-label="Custom activity name" value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field min-w-0 flex-1 text-xs" placeholder="Type activity" />}
-  </div> : <input aria-label="Item description" value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field text-xs" placeholder="Item description" />;
+    {item.activityKey === "custom" && <textarea aria-label="Custom activity name" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description min-w-0 flex-1 text-xs" placeholder="Type activity" />}
+  </div> : <textarea aria-label="Item description" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description text-xs" placeholder="Item description" />;
   const removeItem = (id: string) => updateInvoice("items", invoice.items.filter((item) => item.id !== id));
 
   return (
@@ -1258,6 +1262,7 @@ export default function Invoices() {
         .invoice-paper { width: min(100%, 960px); margin: 0 auto; padding: 12px 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
         .invoice-field { min-width: 0; width: 100%; border: 1px solid transparent; background: transparent; padding: 1px 3px; color: inherit; font: inherit; outline: none; }
         .invoice-field:hover, .invoice-field:focus { border-color: #aab7c6; background: #f8fafc; }
+        .invoice-item-description { display: block; box-sizing: border-box; height: auto; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; resize: vertical; }
         .invoice-print-text { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
         .invoice-cell { border: 1px solid #555; padding: 2px 4px; vertical-align: middle; }
         .invoice-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
