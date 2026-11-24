@@ -979,45 +979,75 @@ export async function deleteInvoice(id: string) {
   const existing = queryOne<{ tour_id: string; document_type: string; document_json: string }>(database, "SELECT tour_id, document_type, document_json FROM invoices WHERE id = ?", [id]);
   if (!existing) return null;
   const document = JSON.parse(existing.document_json);
-  if (existing.document_type === "quotation" && typeof document.convertedToInvoiceId === "string") {
-    const invoiceRow = queryOne<{ id: string; document_json: string }>(database, "SELECT id, document_json FROM invoices WHERE id = ? AND document_type = 'invoice'", [document.convertedToInvoiceId]);
-    if (invoiceRow) {
-      const invoiceDocument = JSON.parse(invoiceRow.document_json);
-      if (invoiceDocument.convertedFromQuotationId === id) {
-        delete invoiceDocument.convertedFromQuotationId;
-        invoiceDocument.updatedAt = new Date().toISOString();
-        database.run("UPDATE invoices SET document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(invoiceDocument), invoiceDocument.updatedAt, invoiceRow.id]);
+  const now = new Date().toISOString();
+  const deletedQuotationIds = new Set<string>();
+  const detachedInvoiceIds: string[] = [];
+
+  database.run("BEGIN TRANSACTION");
+  try {
+    if (existing.document_type === "quotation" && typeof document.convertedToInvoiceId === "string") {
+      const invoiceRow = queryOne<{ id: string; document_json: string }>(database, "SELECT id, document_json FROM invoices WHERE id = ? AND document_type = 'invoice'", [document.convertedToInvoiceId]);
+      if (invoiceRow) {
+        const invoiceDocument = JSON.parse(invoiceRow.document_json);
+        if (invoiceDocument.convertedFromQuotationId === id) {
+          delete invoiceDocument.convertedFromQuotationId;
+          invoiceDocument.updatedAt = now;
+          database.run("UPDATE invoices SET document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(invoiceDocument), now, invoiceRow.id]);
+        }
       }
     }
-  }
-  database.run("DELETE FROM invoices WHERE id = ?", [id]);
 
-  let reopenedQuotationId = "";
-  if (existing.document_type === "invoice" && typeof document.convertedFromQuotationId === "string") {
-    const quotationRow = queryOne<{ id: string; document_json: string }>(database, "SELECT id, document_json FROM invoices WHERE id = ? AND document_type = 'quotation'", [document.convertedFromQuotationId]);
-    if (quotationRow) {
-      const quotation = JSON.parse(quotationRow.document_json);
-      if (quotation.convertedToInvoiceId === id) {
-        delete quotation.convertedToInvoiceId;
-        quotation.updatedAt = new Date().toISOString();
-        database.run("UPDATE invoices SET document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(quotation), quotation.updatedAt, quotationRow.id]);
-        reopenedQuotationId = quotationRow.id;
+    if (existing.document_type === "invoice") {
+      const linkedQuotations = existing.tour_id
+        ? queryRows<{ id: string; document_json: string }>(database, "SELECT id, document_json FROM invoices WHERE tour_id = ? AND document_type = 'quotation'", [existing.tour_id])
+        : [];
+      if (typeof document.convertedFromQuotationId === "string" && !linkedQuotations.some((quotation) => quotation.id === document.convertedFromQuotationId)) {
+        const sourceQuotation = queryOne<{ id: string; document_json: string }>(database, "SELECT id, document_json FROM invoices WHERE id = ? AND document_type = 'quotation'", [document.convertedFromQuotationId]);
+        if (sourceQuotation) linkedQuotations.push(sourceQuotation);
+      }
+      for (const quotationRow of linkedQuotations) {
+        const quotation = JSON.parse(quotationRow.document_json);
+        if (typeof quotation.convertedToInvoiceId === "string" && quotation.convertedToInvoiceId !== id) {
+          const convertedInvoice = queryOne<{ id: string; document_json: string }>(database, "SELECT id, document_json FROM invoices WHERE id = ? AND document_type = 'invoice'", [quotation.convertedToInvoiceId]);
+          if (convertedInvoice) {
+            const invoiceDocument = JSON.parse(convertedInvoice.document_json);
+            if (invoiceDocument.convertedFromQuotationId === quotationRow.id) {
+              delete invoiceDocument.convertedFromQuotationId;
+              invoiceDocument.updatedAt = now;
+              database.run("UPDATE invoices SET document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(invoiceDocument), now, convertedInvoice.id]);
+            }
+          }
+        }
+        database.run("DELETE FROM invoices WHERE id = ?", [quotationRow.id]);
+        deletedQuotationIds.add(quotationRow.id);
+      }
+
+      if (existing.tour_id) {
+        const remainingInvoices = queryRows<{ id: string; document_json: string }>(database, "SELECT id, document_json FROM invoices WHERE tour_id = ? AND document_type = 'invoice'", [existing.tour_id]);
+        for (const invoiceRow of remainingInvoices) {
+          const invoiceDocument = JSON.parse(invoiceRow.document_json);
+          invoiceDocument.tourId = "";
+          invoiceDocument.updatedAt = now;
+          database.run("UPDATE invoices SET tour_id = '', document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(invoiceDocument), now, invoiceRow.id]);
+          detachedInvoiceIds.push(invoiceRow.id);
+        }
       }
     }
-  }
 
-  const nextInvoice = existing.document_type === "invoice" && existing.tour_id ? queryOne<{ invoice_number: string }>(
-    database,
-    "SELECT invoice_number FROM invoices WHERE tour_id = ? AND document_type = 'invoice' ORDER BY updated_at DESC LIMIT 1",
-    [existing.tour_id],
-  ) : null;
-  const invoiceNumber = nextInvoice?.invoice_number || "";
-  if (existing.document_type === "invoice" && existing.tour_id) {
-    const updatedAt = new Date().toISOString();
-    database.run("UPDATE tours SET invoice = ?, updated_at = ? WHERE id = ?", [invoiceNumber, updatedAt, existing.tour_id]);
-    syncTourPaymentFromInvoices(database, existing.tour_id, updatedAt);
+    database.run("DELETE FROM invoices WHERE id = ?", [id]);
+    if (existing.document_type === "invoice" && existing.tour_id) {
+      database.run("DELETE FROM tours WHERE id = ?", [existing.tour_id]);
+    }
+    database.run("COMMIT");
+  } catch (error) {
+    database.run("ROLLBACK");
+    throw error;
   }
 
   saveDatabase();
-  return { tourId: existing.tour_id, invoiceNumber, reopenedQuotationId };
+  return {
+    deletedTourId: existing.document_type === "invoice" ? existing.tour_id : "",
+    deletedQuotationIds: Array.from(deletedQuotationIds),
+    detachedInvoiceIds,
+  };
 }

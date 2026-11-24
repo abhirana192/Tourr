@@ -912,22 +912,26 @@ export default function Invoices() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not delete invoice");
       const deletedDocument = savedInvoices.find((entry) => entry.id === deleteInvoiceId);
-      const remainingDocuments = savedInvoices.filter((entry) => entry.id !== deleteInvoiceId);
-      setSavedInvoices(remainingDocuments.map((entry) => entry.id === result.reopenedQuotationId
-        ? { ...entry, convertedToInvoiceId: undefined }
-        : entry));
-      if (result.tourId && deletedDocument?.documentType === "invoice") {
-        const remainingInvoices = remainingDocuments.filter((entry) => entry.documentType === "invoice" && entry.tourId === result.tourId);
-        const balanceDue = remainingInvoices.reduce((sum, entry) => sum + invoiceBalanceDueValue(entry), 0);
-        setTours((current) => current.map((tour) => tour.id === result.tourId ? { ...tour, invoice: result.invoiceNumber, payment: balanceDue.toFixed(2) } : tour));
-      }
-      if (selectedSavedId === deleteInvoiceId) {
+      const deletedQuotationIds = new Set<string>(result.deletedQuotationIds || []);
+      const detachedInvoiceIds = new Set<string>(result.detachedInvoiceIds || []);
+      const removedDocumentIds = new Set([deleteInvoiceId, ...deletedQuotationIds]);
+      setSavedInvoices((current) => current
+        .filter((entry) => !removedDocumentIds.has(entry.id))
+        .map((entry) => detachedInvoiceIds.has(entry.id) ? { ...entry, tourId: "" } : entry));
+      if (result.deletedTourId) setTours((current) => current.filter((tour) => tour.id !== result.deletedTourId));
+      if (selectedSavedId && removedDocumentIds.has(selectedSavedId)) {
         setInvoice(createEmptyInvoice());
         setSelectedGuestId("");
         setSelectedSavedId("");
         setInvoiceSaved(false);
+      } else if (selectedSavedId && detachedInvoiceIds.has(selectedSavedId)) {
+        setInvoice((current) => ({ ...current, tourId: "" }));
+        setSelectedGuestId("");
       }
-      toast.success(`${savedInvoices.find((entry) => entry.id === deleteInvoiceId)?.documentType === "quotation" ? "Quotation" : "Invoice"} deleted`);
+      if (result.deletedTourId && selectedGuestId === result.deletedTourId) setSelectedGuestId("");
+      toast.success(deletedDocument?.documentType === "invoice"
+        ? `Invoice deleted${result.deletedTourId ? " with its Schedule tour and linked quotations" : ""}`
+        : "Quotation deleted");
       setDeleteInvoiceId("");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete invoice");
@@ -1683,13 +1687,15 @@ export default function Invoices() {
             <DialogTitle>{savedDocumentsDialog === "quotations" ? "All saved quotations" : "All saved invoices"}</DialogTitle>
             <DialogDescription>Browse {savedDocumentsDialog === "quotations" ? "saved quotations" : "saved invoices"}, ordered by most recently saved or edited.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
-            <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input autoFocus value={allSavedSearch} onChange={(event) => setAllSavedSearch(event.target.value)} className="pl-9" placeholder="Search name, group, email, invoice or quotation number" aria-label="Search all saved documents" />
-            </div>
-            <label className="text-sm font-medium">Document date
-              <Input type="date" value={allSavedDate} onChange={(event) => setAllSavedDate(event.target.value)} className="mt-1" aria-label="Filter saved documents by document date" />
+          <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_240px]">
+            <label className="block min-w-0 text-sm font-medium">Search documents
+              <div className="relative mt-1">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <Input autoFocus value={allSavedSearch} onChange={(event) => setAllSavedSearch(event.target.value)} className="h-10 pl-9" placeholder="Name, group, email, invoice or quotation number" aria-label="Search all saved documents" />
+              </div>
+            </label>
+            <label className="block text-sm font-medium">Document date
+              <Input type="date" value={allSavedDate} onChange={(event) => setAllSavedDate(event.target.value)} className="mt-1 h-10" aria-label="Filter saved documents by document date" />
             </label>
           </div>
           <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
@@ -1883,8 +1889,10 @@ export default function Invoices() {
       <AlertDialog open={Boolean(deleteInvoiceId)} onOpenChange={(open) => { if (!open && !deleting) setDeleteInvoiceId(""); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this saved document?</AlertDialogTitle>
-          <AlertDialogDescription>This permanently removes the saved {savedInvoices.find((entry) => entry.id === deleteInvoiceId)?.documentType === "quotation" ? "quotation" : "invoice"} for {savedInvoices.find((entry) => entry.id === deleteInvoiceId)?.customerName || "this customer"}. This cannot be undone.</AlertDialogDescription>
+            <AlertDialogTitle>{savedInvoices.find((entry) => entry.id === deleteInvoiceId)?.documentType === "invoice" ? "Delete invoice and linked Schedule tour?" : "Delete this saved quotation?"}</AlertDialogTitle>
+          <AlertDialogDescription>{savedInvoices.find((entry) => entry.id === deleteInvoiceId)?.documentType === "invoice"
+            ? `This permanently removes the invoice for ${savedInvoices.find((entry) => entry.id === deleteInvoiceId)?.customerName || "this customer"}, its Schedule tour, and quotations linked to that tour. Other invoices will remain saved but will no longer be linked to Schedule.`
+            : `This permanently removes the quotation for ${savedInvoices.find((entry) => entry.id === deleteInvoiceId)?.customerName || "this customer"}. This cannot be undone.`}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
