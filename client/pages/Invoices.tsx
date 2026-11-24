@@ -1390,6 +1390,7 @@ export default function Invoices() {
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
           .invoice-page input[type=date]::-webkit-calendar-picker-indicator { display: none !important; }
           .invoice-item-remove { display: none !important; }
+          .invoice-item-description { resize: none !important; }
           .invoice-screen-textarea { display: none !important; }
           .invoice-print-text { display: block !important; }
           .invoice-description-print { font-size: 9px; line-height: 1.25; }
