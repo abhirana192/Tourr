@@ -514,7 +514,22 @@ export default function Invoices() {
   };
   const selectTourPackage = (packageId: string) => {
     const tourPackage = TOUR_PACKAGES.find((entry) => entry.id === packageId);
-    if (!tourPackage) return;
+    if (!tourPackage) {
+      const description = selectedTourPackage
+        ? invoice.description.split(/\r?\n/)
+          .filter((line) => !line.startsWith(`${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${selectedTourPackage.name}`) && !line.startsWith("Included activities:"))
+          .join("\n")
+          .trim()
+        : invoice.description;
+      updateInvoice("winterPackageId", "");
+      updateInvoice("winterPackageDurationId", "");
+      updateInvoice("winterPackageAccommodation", "");
+      updateInvoice("winterPackageOccupancyId", "");
+      updateInvoice("winterPackageActivityChoice", "");
+      updateInvoice("items", invoice.items.filter((item) => item.kind !== "package" && item.kind !== "included-activity"));
+      updateInvoice("description", withGuestCount(description, Math.max(1, Number(invoice.guestCount) || 1)));
+      return;
+    }
     const duration = tourPackage.durations[0];
     const occupancyId = TOUR_PACKAGE_OCCUPANCIES[0].id;
     const accommodation = TOUR_PACKAGE_ACCOMMODATIONS[0];
@@ -1746,9 +1761,9 @@ export default function Invoices() {
             {standalonePresetDraft ? <div className="rounded border border-dashed border-slate-400 px-3 py-2 text-xs font-semibold uppercase text-slate-600">Reusable quotation preset · guest details are added when assigned</div> : <>
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
               {splitCustomerNameFields ? <div className="inline-flex max-w-full items-center gap-0">
-                <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field !p-0 text-base font-bold uppercase" style={{ width: invoice.customerLastName ? `${invoice.customerLastName.length * 1.15 + 0.25}ch` : "9ch" }} />
-                <span className="text-sm font-bold">,</span>
-                <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field !p-0 text-base font-bold uppercase" style={{ width: invoice.customerFirstName ? `${invoice.customerFirstName.length * 1.15 + 0.25}ch` : "10ch" }} />
+                <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: invoice.customerLastName ? `${invoice.customerLastName.length * 1.35 + 1}ch` : "9ch" }} />
+                <span className="shrink-0 text-sm font-bold">,</span>
+                <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: invoice.customerFirstName ? `${invoice.customerFirstName.length * 1.35 + 1}ch` : "10ch" }} />
               </div> : <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />}
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className={`invoice-field !p-0 text-xs text-slate-600${invoice.customerEmail.trim() ? "" : " no-print"}`} />
             </>}
@@ -1765,7 +1780,7 @@ export default function Invoices() {
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="text-xs font-semibold">Package
                 <select aria-label="Choose tour package" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageId || ""} onChange={(event) => selectTourPackage(event.target.value)}>
-                  <option value="">Choose a tour package</option>
+                  <option value="">No package</option>
                   {TOUR_PACKAGES.map((tourPackage) => <option key={`${tourPackage.season}-${tourPackage.id}`} value={tourPackage.id}>{tourPackage.season} Package #{tourPackage.id} · {tourPackage.name}</option>)}
                 </select>
               </label>
