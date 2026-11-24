@@ -22,6 +22,7 @@ import {
 
 interface Tour {
   id: string;
+  created_at?: string;
   start_date: string;
   invoice: string;
   language: string;
@@ -58,6 +59,8 @@ interface Tour {
   members?: string;
   is_cancelled?: boolean;
 }
+
+const getBookingDate = (tour: Tour) => tour.created_at?.slice(0, 10) || "-";
 
 const getHotelStaySummary = (tour: Tour) => {
   try {
@@ -584,7 +587,7 @@ export default function Schedule() {
       .map(
         (tour) => `
         <tr>
-          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.start_date}</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getBookingDate(tour)}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getTourInvoiceNumbers(tour, savedInvoices).join(", ") || "Not assigned yet")}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.language}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${getLeaderNameParts(tour).firstName}</td>
@@ -637,7 +640,7 @@ export default function Schedule() {
         </head>
         <body>
           <h1>Tour Schedule Report</h1>
-          <p class="date-range">Period: ${new Date(printDateFrom).toLocaleDateString("en-US", {
+          <p class="date-range">Tour period: ${new Date(printDateFrom).toLocaleDateString("en-US", {
             year: "numeric",
             month: "short",
             day: "numeric",
@@ -650,7 +653,7 @@ export default function Schedule() {
           <table>
             <thead>
               <tr>
-                <th>DATE</th>
+                <th>BOOKED</th>
                 <th>INV</th>
                 <th>LANG</th>
                 <th>FIRST NAME</th>
@@ -732,7 +735,7 @@ export default function Schedule() {
   const handleConfirmExportExcel = async () => {
     const XLSX = await import("xlsx-js-style");
     const headers = [
-      "DATE", "INV", "LANG", "FIRST NAME", "LAST NAME", "EMAIL", "PAX", "MEMBERS", "GRP", "DNR", "T/D", "AGT", "ARR", "DEP", "HOTEL STAYS", "Gears", "Snowshoe",
+      "BOOKED", "INV", "LANG", "FIRST NAME", "LAST NAME", "EMAIL", "PAX", "MEMBERS", "GRP", "DNR", "T/D", "AGT", "ARR", "DEP", "HOTEL STAYS", "Gears", "Snowshoe",
       "Aurora Viewing", "City Tour", "Cameron Fall Hiking", "Ice Fishing", "Dog Sledging", "Snowmobile", "Ice Lake Tour", "Aurora Village", "PAY", "RES#", "RMK", "STATUS",
     ];
     const rows = exportPreviewTours.map((tour) => {
@@ -743,7 +746,7 @@ export default function Schedule() {
       };
 
       return [
-        tour.start_date,
+        getBookingDate(tour),
         getTourInvoiceNumbers(tour, savedInvoices).join(", ") || "Not assigned yet",
         tour.language,
         firstName,
@@ -778,7 +781,7 @@ export default function Schedule() {
     const cancelledCount = rows.length - activeCount;
     const worksheet = XLSX.utils.aoa_to_sheet([
       ["TOUR SCHEDULE"],
-      ["DATE RANGE", searchDateFrom, "TO", searchDateTo],
+      ["TOUR DATE RANGE", searchDateFrom, "TO", searchDateTo],
       ["TOTAL TOURS", rows.length, "ACTIVE", activeCount, "CANCELLED", cancelledCount],
       [],
       headers,
@@ -915,7 +918,7 @@ export default function Schedule() {
         <div className="mb-4 bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">From Date</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Tour From Date</label>
               <Input
                 type="date"
                 value={searchDateFrom}
@@ -924,7 +927,7 @@ export default function Schedule() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">To Date</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Tour To Date</label>
               <Input
                 type="date"
                 value={searchDateTo}
@@ -985,7 +988,7 @@ export default function Schedule() {
               <table className="border-collapse w-max min-w-full">
                 <thead>
                   <tr className="bg-gray-100 border-b border-gray-400 sticky top-0 z-30">
-                    <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-16 whitespace-nowrap sticky left-0 top-0 z-40">DATE</th>
+                    <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-16 whitespace-nowrap sticky left-0 top-0 z-40">BOOKED</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-14 whitespace-nowrap">INV</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-12 whitespace-nowrap">LANG</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-20 whitespace-nowrap">FIRST NAME</th>
@@ -1023,7 +1026,7 @@ export default function Schedule() {
                       key={tour.id}
                       className={`border-b border-gray-300 ${tour.is_cancelled ? "bg-red-100" : "hover:bg-gray-100"}`}
                     >
-                      <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${tour.is_cancelled ? "bg-red-100" : "bg-white"}`}>{tour.start_date}</td>
+                      <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${tour.is_cancelled ? "bg-red-100" : "bg-white"}`}>{getBookingDate(tour)}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-normal">{getTourInvoiceNumbers(tour, savedInvoices).length ? getTourInvoiceNumbers(tour, savedInvoices).map((number) => <div key={number}>{number}</div>) : "Not assigned yet"}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.language}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 font-semibold min-w-20 whitespace-nowrap">{getLeaderNameParts(tour).firstName || "-"}</td>
@@ -1208,7 +1211,7 @@ export default function Schedule() {
           </AlertDialogHeader>
           <div className="space-y-4 py-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">From Date</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Tour From Date</label>
               <Input
                 type="date"
                 value={printDateFrom}
@@ -1217,7 +1220,7 @@ export default function Schedule() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">To Date</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Tour To Date</label>
               <Input
                 type="date"
                 value={printDateTo}
