@@ -1420,7 +1420,7 @@ export default function Invoices() {
         .invoice-item-description { display: block; box-sizing: border-box; height: auto; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; resize: vertical; }
         .invoice-print-text { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
         .invoice-company-block { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-        .invoice-company-block .invoice-logo { width: 152px; height: 44px; flex: 0 0 44px; object-fit: contain; object-position: left center; }
+        .invoice-company-block .invoice-logo { width: 190px; height: 56px; flex: 0 0 56px; object-fit: contain; object-position: left center; }
         .invoice-company-details { width: 100%; }
         .invoice-cell { border: 1px solid #555; padding: 2px 4px; vertical-align: middle; }
         .invoice-meta-box { border: 1px solid #555; }
@@ -1443,7 +1443,7 @@ export default function Invoices() {
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
           .invoice-head { grid-template-columns: minmax(0, 1fr) 230px !important; align-items: start; gap: 14px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 2px solid #244b60; }
           .invoice-company-block { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
-          .invoice-company-block .invoice-logo { width: 145px; height: 42px; flex: 0 0 42px; }
+          .invoice-company-block .invoice-logo { width: 180px; height: 52px; flex: 0 0 52px; }
           .invoice-company-details { width: 100%; color: #53636c; font-size: 8px; line-height: 1.25; }
           .invoice-company-details .invoice-field { font-size: 8px; line-height: 1.25; }
           .invoice-company-details .invoice-company-name { display: block; color: #1d2b36; font-size: 11px; font-weight: 700; }
@@ -1753,6 +1753,7 @@ export default function Invoices() {
         <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-4 ring-blue-400 ring-offset-2" : ""}`}>
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
             <div className="invoice-company-block">
+              <img src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="JiGuang Tour logo" className="invoice-logo h-[56px] w-[190px] object-contain object-left" />
               <div className="invoice-company-details min-w-0">
                 <input aria-label="Company name" value={invoice.companyName} onChange={(event) => updateInvoice("companyName", event.target.value)} className={`invoice-field invoice-company-name ${invoice.companyName.trim().toLowerCase() === "jiguang tour" ? "no-print" : ""} !p-0 text-xl font-extrabold tracking-tight`} />
                 <input aria-label="Company address" value={invoice.companyAddress} onChange={(event) => updateInvoice("companyAddress", event.target.value)} className="invoice-field !p-0 text-xs" />
@@ -1760,7 +1761,6 @@ export default function Invoices() {
                 <input aria-label="Company email" value={invoice.companyEmail} onChange={(event) => updateInvoice("companyEmail", event.target.value)} className="invoice-field !p-0 text-xs" />
                 <div className="mt-1 flex items-center gap-1 text-[9px] font-semibold">GST No.: <input aria-label="GST number" value={invoice.gstNumber} onChange={(event) => updateInvoice("gstNumber", event.target.value)} className="invoice-field !p-0" /></div>
               </div>
-              <img src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="JiGuang Tour logo" className="invoice-logo h-[44px] w-[152px] object-contain object-left" />
             </div>
             <div className="invoice-meta-box grid grid-cols-[105px_1fr] self-start text-xs">
               {([
