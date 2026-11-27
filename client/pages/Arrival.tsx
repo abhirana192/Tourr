@@ -9,6 +9,7 @@ import { ActivityPickerModal } from "./ActivityPickerModal";
 import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
 import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLanguageDialog";
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
+import { getMealVoucherIssues, mealVoucherCardCount, mealVoucherPurchasesFromDnr } from "@shared/mealVouchers";
 import {
   getTourFlightGroups,
   getTourMealVoucherDates,
@@ -1104,12 +1105,6 @@ export default function Arrival() {
   const handlePrintMealVouchers = () => {
     if (!selectedTour) return;
 
-    const printWindow = window.open("", "", "width=900,height=700");
-    if (!printWindow) {
-      toast.error("Failed to open print window");
-      return;
-    }
-
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
       "&": "&amp;",
       "<": "&lt;",
@@ -1118,40 +1113,51 @@ export default function Arrival() {
       "'": "&#39;",
     })[character] || character);
     const parentTour = tours.find((tour) => tour.id === selectedTour.id) || selectedTour;
+    const purchases = mealVoucherPurchasesFromDnr(parentTour.dnr || "");
+    if (mealVoucherCardCount(purchases) === 0) {
+      toast.info("No paid meal voucher codes are saved in DNR for this tour.");
+      return;
+    }
+    const printWindow = window.open("", "", "width=900,height=700");
+    if (!printWindow) {
+      toast.error("Failed to open print window");
+      return;
+    }
+
     const guestName = escapeHtml(parentTour.leader || parentTour.name);
     const invoice = escapeHtml(parentTour.invoice || parentTour.group_id || "VOUCHER");
     const parentTourIndex = tours.findIndex((tour) => tour.id === parentTour.id);
     const previousVoucherCount = tours.slice(0, Math.max(0, parentTourIndex)).reduce(
-      (total, tour) => total + getTourMealVoucherDates(tour).length * 2,
+      (total, tour) => total + mealVoucherCardCount(mealVoucherPurchasesFromDnr(tour.dnr || "")),
       0,
     );
-    const voucherDates = getTourMealVoucherDates(parentTour);
-    const groupPax = Math.max(1, Math.floor(Number(parentTour.pax) || 1));
-    const vouchers = voucherDates.map((date, dayIndex) => {
-        const effectiveDate = escapeHtml(date);
-        return [
-          { meal: "Breakfast", mealTime: "8:00 AM – 11:00 AM", chinese: "早餐" },
-          { meal: "Supper", mealTime: "5:00 PM – 8:00 PM", chinese: "晚餐" },
-        ].map(({ meal, mealTime, chinese }, mealIndex) => {
-          const code = String(previousVoucherCount + dayIndex * 2 + mealIndex + 1);
-          return `
-            <article class="voucher ${meal.toLowerCase()}">
-              <header class="voucher-header">
-                <div class="brand-lockup"><img class="brand-logo" src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="Jiguang Tour Logo" /><span class="brand-divider"></span><small>DINING PASS</small></div>
-                <div class="voucher-number"><small>VOUCHER</small><strong>${code}</strong></div>
-              </header>
-              <section class="meal-banner">
-                <div><small>MEAL VOUCHER · 餐券</small><h1>${meal}</h1><span class="meal-chinese">${chinese}</span></div>
-                <div class="service-time">${mealTime}</div>
-              </section>
-              <section class="voucher-details">
-                <div><small>VALID DATE</small><strong>${effectiveDate || "—"}</strong></div>
-                <div class="restaurant"><small>RESTAURANT</small><strong>Red Apple Restaurant</strong><span>Discovery Inn · 4701 Franklin Ave</span></div>
-              </section>
-              <footer class="voucher-footer"><strong>${guestName}</strong><span>Valid for ${groupPax} guests</span></footer>
-            </article>
-          `;
-        }).join("");
+    const voucherIssues = getMealVoucherIssues(purchases, getTourMealVoucherDates(parentTour), {
+      start: getTourFirstArrivalDate(parentTour),
+      end: getTourScheduleEndDate(parentTour),
+    });
+    const vouchers = voucherIssues.map(({ meal, code, validDate }, index) => {
+      const effectiveDate = escapeHtml(validDate);
+      const voucherNumber = String(previousVoucherCount + index + 1);
+      const mealTime = meal === "Breakfast" ? "8:00 AM – 11:00 AM" : "5:00 PM – 8:00 PM";
+      const chinese = meal === "Breakfast" ? "早餐" : "晚餐";
+      const voucherClass = meal === "Breakfast" ? "breakfast" : "supper";
+      return `
+        <article class="voucher ${voucherClass}">
+          <header class="voucher-header">
+            <div class="brand-lockup"><img class="brand-logo" src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="Jiguang Tour Logo" /><span class="brand-divider"></span><small>DINING PASS · ${code}</small></div>
+            <div class="voucher-number"><small>VOUCHER</small><strong>${voucherNumber}</strong></div>
+          </header>
+          <section class="meal-banner">
+            <div><small>MEAL VOUCHER · 餐券</small><h1>${meal}</h1><span class="meal-chinese">${chinese}</span></div>
+            <div class="service-time">${mealTime}</div>
+          </section>
+          <section class="voucher-details">
+            <div><small>VALID DATE</small><strong>${effectiveDate || "—"}</strong></div>
+            <div class="restaurant"><small>RESTAURANT</small><strong>Red Apple Restaurant</strong><span>Discovery Inn · 4701 Franklin Ave</span></div>
+          </section>
+          <footer class="voucher-footer"><strong>${guestName}</strong><span>One serving</span></footer>
+        </article>
+      `;
     }).join("");
 
     printWindow.document.write(`

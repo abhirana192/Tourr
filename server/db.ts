@@ -3,6 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import crypto from "crypto";
+import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, "Tour Manager")
@@ -793,25 +794,22 @@ function syncTourPaymentFromInvoices(database: SqlJsDatabase, tourId: string, up
   }
 }
 
-function invoiceIncludesPaidMealVoucher(invoice: Record<string, unknown>) {
-  const items = Array.isArray(invoice.items) ? invoice.items as Array<Record<string, unknown>> : [];
-  return items.some((item) => {
-    const quantity = Math.max(0, Number(item.quantity) || 0);
-    const unitPrice = Math.max(0, Number(item.unitPrice) || 0);
-    const discount = Math.max(0, Number(item.discount) || 0);
-    return String(item.description || "").trim().toLowerCase() === "meal voucher"
-      && quantity > 0
-      && quantity * unitPrice - discount > 0;
-  });
-}
-
 function syncTourMealVoucherFromInvoices(database: SqlJsDatabase, tourId: string, updatedAt: string) {
   const documents = queryRows<{ document_json: string }>(database,
     "SELECT document_json FROM invoices WHERE tour_id = ? AND document_type = 'invoice'",
     [tourId],
   );
-  const mealVoucher = documents.some((row) => invoiceIncludesPaidMealVoucher(JSON.parse(row.document_json))) ? "Yes" : "";
-  database.run("UPDATE tours SET meal_voucher = ?, updated_at = ? WHERE id = ?", [mealVoucher, updatedAt, tourId]);
+  const purchases = emptyMealVoucherPurchases();
+  for (const row of documents) {
+    const invoicePurchases = getMealVoucherPurchases(JSON.parse(row.document_json).items);
+    purchases.B += invoicePurchases.B;
+    purchases.Y += invoicePurchases.Y;
+    purchases.MP += invoicePurchases.MP;
+  }
+  const tour = queryOne<{ dnr: string }>(database, "SELECT dnr FROM tours WHERE id = ?", [tourId]);
+  const dnr = mealVoucherDnr(String(tour?.dnr || ""), purchases);
+  const mealVoucher = mealVoucherCardCount(purchases) > 0 ? "Yes" : "";
+  database.run("UPDATE tours SET dnr = ?, meal_voucher = ?, updated_at = ? WHERE id = ?", [dnr, mealVoucher, updatedAt, tourId]);
 }
 
 function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
@@ -857,7 +855,7 @@ function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
     language: text("language"),
     gears: text("gears"),
     snowshoe: text("snowshoe"),
-    meal_voucher: invoiceIncludesPaidMealVoucher(invoice) ? "Yes" : "",
+    meal_voucher: mealVoucherCardCount(getMealVoucherPurchases(items)) > 0 ? "Yes" : "",
     remarks: text("remarks") || String(invoice.remarks || ""),
     start_date: String(invoice.periodStart || ""),
     leader: customerName,

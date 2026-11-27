@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { Calendar, AlertCircle, Printer, FileSpreadsheet } from "lucide-react";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { toast } from "sonner";
-import { getTourFlightGroups, getTourMealVoucherDates } from "@/lib/flightGroups";
+import { getTourFirstArrivalDate, getTourFlightGroups, getTourMealVoucherDates, getTourScheduleEndDate } from "@/lib/flightGroups";
+import { getMealVoucherIssues, mealVoucherPurchasesFromDnr } from "@shared/mealVouchers";
 
 const PREDEFINED_AGENTS = [
   { code: "OT", name: "Owen Travel" },
@@ -160,9 +161,17 @@ export default function MonthlyPlan() {
       const nextMealVoucherRecords: MealVoucherRecord[] = [];
       for (const tour of tours) {
         const flightGroups = getTourFlightGroups(tour);
-        const eligibleDates = getTourMealVoucherDates(tour)
-          .filter((date) => date >= rangeStartStr && date <= rangeEndStr);
-        if (eligibleDates.length === 0) continue;
+        const issues = getMealVoucherIssues(
+          mealVoucherPurchasesFromDnr(tour.dnr || ""),
+          getTourMealVoucherDates(tour),
+          { start: getTourFirstArrivalDate(tour), end: getTourScheduleEndDate(tour) },
+        );
+        const inRange = issues.filter((issue) => issue.rangeOnly
+          ? issue.validRangeStart <= rangeEndStr && issue.validRangeEnd >= rangeStartStr
+          : issue.validDate >= rangeStartStr && issue.validDate <= rangeEndStr);
+        const breakfast = inRange.filter((issue) => issue.meal === "Breakfast").length;
+        const supper = inRange.filter((issue) => issue.meal === "Dinner").length;
+        if (breakfast + supper === 0) continue;
 
         nextMealVoucherRecords.push({
           tourId: tour.id,
@@ -170,8 +179,8 @@ export default function MonthlyPlan() {
           reservationNumber: tour.reservation_number || "",
           groupId: tour.group_id || "",
           flightGroupName: flightGroups.length > 1 ? `${flightGroups.length} flight groups` : "Main group",
-          breakfast: eligibleDates.length,
-          supper: eligibleDates.length,
+          breakfast,
+          supper,
         });
       }
 
@@ -467,7 +476,7 @@ export default function MonthlyPlan() {
     }));
 
     const voucherSheet = XLSX.utils.aoa_to_sheet([
-      ["Tour", "Reservation ID", "Group ID", "Flight Group", "Breakfast Vouchers", "Supper Vouchers", "Total Vouchers"],
+      ["Tour", "Reservation ID", "Group ID", "Flight Group", "Breakfast Vouchers", "Dinner Vouchers", "Total Vouchers"],
       ...mealVoucherRecords.map((record) => [
         record.tourName,
         record.reservationNumber,
@@ -772,7 +781,7 @@ export default function MonthlyPlan() {
             </div>
             <div className="grid grid-cols-1 gap-3 border-b border-gray-200 p-4 sm:grid-cols-3">
               <div className="rounded-lg bg-blue-50 p-3 text-center"><p className="text-xs font-medium uppercase text-blue-700">Breakfast</p><p className="text-xl font-bold text-blue-900">{mealVoucherRecords.reduce((sum, record) => sum + record.breakfast, 0)}</p></div>
-              <div className="rounded-lg bg-amber-50 p-3 text-center"><p className="text-xs font-medium uppercase text-amber-700">Supper</p><p className="text-xl font-bold text-amber-900">{mealVoucherRecords.reduce((sum, record) => sum + record.supper, 0)}</p></div>
+              <div className="rounded-lg bg-amber-50 p-3 text-center"><p className="text-xs font-medium uppercase text-amber-700">Dinner</p><p className="text-xl font-bold text-amber-900">{mealVoucherRecords.reduce((sum, record) => sum + record.supper, 0)}</p></div>
               <div className="rounded-lg bg-gray-100 p-3 text-center"><p className="text-xs font-medium uppercase text-gray-600">Total</p><p className="text-xl font-bold text-gray-900">{mealVoucherRecords.reduce((sum, record) => sum + record.breakfast + record.supper, 0)}</p></div>
             </div>
             <div className="overflow-x-auto">
@@ -782,7 +791,7 @@ export default function MonthlyPlan() {
                     <th className="border-r border-gray-300 px-4 py-3 text-left text-sm font-semibold text-gray-700">Tour</th>
                     <th className="border-r border-gray-300 px-4 py-3 text-left text-sm font-semibold text-gray-700">Flight Group</th>
                     <th className="border-r border-gray-300 px-4 py-3 text-center text-sm font-semibold text-gray-700">Breakfast</th>
-                    <th className="border-r border-gray-300 px-4 py-3 text-center text-sm font-semibold text-gray-700">Supper</th>
+                    <th className="border-r border-gray-300 px-4 py-3 text-center text-sm font-semibold text-gray-700">Dinner</th>
                     <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Total</th>
                   </tr>
                 </thead>
