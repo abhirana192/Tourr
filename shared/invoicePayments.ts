@@ -18,6 +18,16 @@ export type InvoicePaymentRefund = {
   otherMethod: string;
 };
 
+export type InvoiceRefund = {
+  id: string;
+  amount: number;
+  date: string;
+  method: InvoicePaymentMethod;
+  otherMethod: string;
+  remarks: string;
+  receipts: InvoicePaymentReceipt[];
+};
+
 export type InvoicePayment = {
   id: string;
   itemId?: string;
@@ -42,6 +52,14 @@ export const invoicePaymentNet = (payment: InvoicePayment) => Math.max(0,
   (Number(payment.amount) || 0) - invoicePaymentRefundTotal(payment.refunds),
 );
 
+export const invoiceRefundTotal = (refunds: unknown) => {
+  if (!Array.isArray(refunds)) return 0;
+  return refunds.reduce((total, value) => {
+    if (!value || typeof value !== "object") return total;
+    return total + Math.max(0, Number((value as InvoiceRefund).amount) || 0);
+  }, 0);
+};
+
 export const invoicePaymentTotal = (payments: unknown) => {
   if (!Array.isArray(payments)) return 0;
   return payments.reduce((total, value) => {
@@ -50,8 +68,8 @@ export const invoicePaymentTotal = (payments: unknown) => {
   }, 0);
 };
 
-export const calculateInvoiceBalanceDue = (totalAfterTax: number, paymentCredit: unknown, payments: unknown) =>
-  totalAfterTax - (Number(paymentCredit) || 0) - invoicePaymentTotal(payments);
+export const calculateInvoiceBalanceDue = (totalAfterTax: number, paymentCredit: unknown, payments: unknown, refunds: unknown = []) =>
+  totalAfterTax - (Number(paymentCredit) || 0) - invoicePaymentTotal(payments) + invoiceRefundTotal(refunds);
 
 export const invoicePaymentMethodsForItem = (itemId: string, payments: InvoicePayment[]) => [...new Set(
   payments

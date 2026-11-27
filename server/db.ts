@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
-import { calculateInvoiceBalanceDue, invoicePaymentRefundTotal, PAYMENT_METHODS } from "../shared/invoicePayments";
+import { calculateInvoiceBalanceDue, invoicePaymentRefundTotal, invoicePaymentTotal, invoiceRefundTotal, PAYMENT_METHODS } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, "Tour Manager")
@@ -761,7 +761,7 @@ function invoiceTax(invoice: Record<string, any>) {
 }
 
 function invoiceBalanceDue(invoice: Record<string, any>) {
-  return calculateInvoiceBalanceDue(invoiceSubtotal(invoice) + invoiceTax(invoice), invoice.paymentCredit, invoice.payments);
+  return calculateInvoiceBalanceDue(invoiceSubtotal(invoice) + invoiceTax(invoice), invoice.paymentCredit, invoice.payments, invoice.independentRefunds);
 }
 
 function syncTourActivitiesFromInvoice(database: SqlJsDatabase, tourId: string, invoice: Record<string, unknown>, updatedAt: string) {
@@ -907,15 +907,53 @@ function createTourFromInvoice(
 
 type InvoicePaymentReceipt = { id: string; name: string; type: string; size: number; dataUrl?: string };
 type InvoicePaymentRefund = { id: string; amount: number; date: string; method: string; otherMethod: string };
+type InvoiceRefund = { id: string; amount: number; date: string; method: string; otherMethod: string; remarks: string; receipts: InvoicePaymentReceipt[] };
 type InvoicePayment = { id: string; itemId?: string; amount: number; date: string; method: string; otherMethod: string; remarks: string; refunds: InvoicePaymentRefund[]; receipts: InvoicePaymentReceipt[] };
 
 function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: string, invoice: Record<string, unknown>) {
-  const rawPayments = Array.isArray(invoice.payments) ? invoice.payments : [];
   const itemIds = new Set(Array.isArray(invoice.items)
     ? invoice.items.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object")).map((item) => String(item.id || ""))
     : []);
   const retainedReceiptIds = new Set<string>();
-  const pendingFiles: Array<{ receipt: InvoicePaymentReceipt; paymentId: string; mimeType: string; base64: string; bytes: Buffer }> = [];
+  const pendingFiles: Array<{ receipt: InvoicePaymentReceipt; transactionId: string; mimeType: string; base64: string; bytes: Buffer }> = [];
+  const persistReceipts = (rawReceipts: unknown, transactionId: string): InvoicePaymentReceipt[] => Array.isArray(rawReceipts) ? rawReceipts.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const receipt = value as Record<string, unknown>;
+    const receiptId = String(receipt.id || "");
+    if (!receiptId) return [];
+    const name = path.basename(String(receipt.name || "Receipt").split("\\").join("/")).replace(/[\r\n]/g, "").slice(0, 180) || "Receipt";
+    const record: InvoicePaymentReceipt = { id: receiptId, name, type: String(receipt.type || ""), size: Math.max(0, Number(receipt.size) || 0) };
+    if (typeof receipt.dataUrl === "string") {
+      const comma = receipt.dataUrl.indexOf(",");
+      const header = comma < 0 ? "" : receipt.dataUrl.slice(0, comma);
+      const base64 = comma < 0 ? "" : receipt.dataUrl.slice(comma + 1);
+      const mimeType = header.startsWith("data:") ? header.slice(5, header.indexOf(";")) : "";
+      if (header !== `data:${mimeType};base64` || !["image/jpeg", "image/png", "application/pdf"].includes(mimeType) || !base64) throw new Error("Receipt must be a JPG, PNG, or PDF file.");
+      const bytes = Buffer.from(base64, "base64");
+      if (bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== base64) throw new Error("Payment receipts must be valid base64 files no larger than 5 MB.");
+      const validFile = mimeType === "application/pdf"
+        ? bytes.subarray(0, 5).toString() === "%PDF-"
+        : mimeType === "image/png"
+          ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+          : bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
+      if (!validFile) throw new Error("Receipt file does not match its file type.");
+      record.type = mimeType;
+      record.size = bytes.length;
+      pendingFiles.push({ receipt: record, transactionId, mimeType, base64, bytes });
+    } else {
+      const stored = queryOne<{ name: string; mime_type: string; size: number }>(database,
+        "SELECT name, mime_type, size FROM invoice_payment_receipts WHERE invoice_id = ? AND payment_id = ? AND id = ?",
+        [invoiceId, transactionId, receiptId],
+      );
+      if (!stored) throw new Error("Receipt was not found for this invoice.");
+      record.name = stored.name;
+      record.type = stored.mime_type;
+      record.size = stored.size;
+    }
+    retainedReceiptIds.add(receiptId);
+    return [record];
+  }) : [];
+  const rawPayments = Array.isArray(invoice.payments) ? invoice.payments : [];
   const payments: InvoicePayment[] = rawPayments.flatMap((value) => {
     if (!value || typeof value !== "object") return [];
     const payment = value as Record<string, unknown>;
@@ -944,70 +982,37 @@ function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: strin
       return [{ id: refundId, amount: refundAmount, date: refundDate, method: refundMethod, otherMethod: refundOtherMethod.trim().slice(0, 120) }];
     }) : [];
     if (invoicePaymentRefundTotal(refunds) > amount) throw new Error("Total refunds cannot exceed the original payment amount.");
-    const receipts: InvoicePaymentReceipt[] = Array.isArray(payment.receipts) ? payment.receipts.flatMap((value) => {
-      if (!value || typeof value !== "object") return [];
-      const receipt = value as Record<string, unknown>;
-      const receiptId = String(receipt.id || "");
-      if (!receiptId) return [];
-      const name = path.basename(String(receipt.name || "Receipt").split("\\").join("/")).replace(/[\r\n]/g, "").slice(0, 180) || "Receipt";
-      const record: InvoicePaymentReceipt = {
-        id: receiptId,
-        name,
-        type: String(receipt.type || ""),
-        size: Math.max(0, Number(receipt.size) || 0),
-      };
-      if (typeof receipt.dataUrl === "string") {
-        const comma = receipt.dataUrl.indexOf(",");
-        const header = comma < 0 ? "" : receipt.dataUrl.slice(0, comma);
-        const base64 = comma < 0 ? "" : receipt.dataUrl.slice(comma + 1);
-        const mimeType = header.startsWith("data:") ? header.slice(5, header.indexOf(";")) : "";
-        if (header !== `data:${mimeType};base64` || !["image/jpeg", "image/png", "application/pdf"].includes(mimeType) || !base64) throw new Error("Receipt must be a JPG, PNG, or PDF file.");
-        const bytes = Buffer.from(base64, "base64");
-        if (bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== base64) throw new Error("Payment receipts must be valid base64 files no larger than 5 MB.");
-        const validFile = mimeType === "application/pdf"
-          ? bytes.subarray(0, 5).toString() === "%PDF-"
-          : mimeType === "image/png"
-            ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-            : bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
-        if (!validFile) throw new Error("Receipt file does not match its file type.");
-        record.type = mimeType;
-        record.size = bytes.length;
-        pendingFiles.push({ receipt: record, paymentId: id, mimeType, base64, bytes });
-      } else {
-        const stored = queryOne<{ name: string; mime_type: string; size: number }>(database,
-          "SELECT name, mime_type, size FROM invoice_payment_receipts WHERE invoice_id = ? AND payment_id = ? AND id = ?",
-          [invoiceId, id, receiptId],
-        );
-        if (!stored) throw new Error("Receipt was not found for this invoice.");
-        record.name = stored.name;
-        record.type = stored.mime_type;
-        record.size = stored.size;
-      }
-      retainedReceiptIds.add(receiptId);
-      return [record];
-    }) : [];
     return [{
-      id,
-      ...(itemId ? { itemId } : {}),
-      amount,
-      date,
-      method,
-      otherMethod,
-      remarks: String(payment.remarks || "").trim().slice(0, 1000),
-      refunds,
-      receipts,
+      id, ...(itemId ? { itemId } : {}), amount, date, method, otherMethod,
+      remarks: String(payment.remarks || "").trim().slice(0, 1000), refunds,
+      receipts: persistReceipts(payment.receipts, id),
     }];
   });
-
-  const totalSize = payments.reduce((sum, payment) => sum + payment.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
-  if (totalSize > 12 * 1024 * 1024) throw new Error("Payment receipts exceed the 12 MB per-invoice limit.");
-  for (const { receipt, paymentId, mimeType, base64, bytes } of pendingFiles) {
+  const rawIndependentRefunds = Array.isArray(invoice.independentRefunds) ? invoice.independentRefunds : [];
+  const independentRefunds: InvoiceRefund[] = rawIndependentRefunds.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const refund = value as Record<string, unknown>;
+    const id = String(refund.id || "");
+    const amount = Number(refund.amount);
+    const date = String(refund.date || "");
+    const method = String(refund.method || "");
+    const otherMethod = String(refund.otherMethod || "");
+    if (!id || !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(Date.parse(date))) throw new Error("Each independent refund needs a positive amount and valid date.");
+    if (!PAYMENT_METHODS.includes(method as (typeof PAYMENT_METHODS)[number])) throw new Error("Choose a valid independent refund method.");
+    if (method === "Other" && !otherMethod.trim()) throw new Error("Specify the other independent refund method.");
+    return [{ id, amount, date, method, otherMethod: otherMethod.trim().slice(0, 120), remarks: String(refund.remarks || "").trim().slice(0, 1000), receipts: persistReceipts(refund.receipts, id) }];
+  });
+  if (invoiceRefundTotal(independentRefunds) > invoicePaymentTotal(payments) + (Number(invoice.paymentCredit) || 0)) throw new Error("Independent refunds cannot exceed the remaining amount paid.");
+  const totalSize = payments.reduce((sum, payment) => sum + payment.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0)
+    + independentRefunds.reduce((sum, refund) => sum + refund.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
+  if (totalSize > 12 * 1024 * 1024) throw new Error("Payment and refund receipts exceed the 12 MB per-invoice limit.");
+  for (const { receipt, transactionId, mimeType, base64, bytes } of pendingFiles) {
     database.run(
       `INSERT INTO invoice_payment_receipts (id, invoice_id, payment_id, name, mime_type, size, data_base64)
        VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, mime_type = excluded.mime_type, size = excluded.size, data_base64 = excluded.data_base64
        WHERE invoice_payment_receipts.invoice_id = excluded.invoice_id AND invoice_payment_receipts.payment_id = excluded.payment_id`,
-      [receipt.id, invoiceId, paymentId, receipt.name, mimeType, bytes.length, base64],
+      [receipt.id, invoiceId, transactionId, receipt.name, mimeType, bytes.length, base64],
     );
   }
   if (retainedReceiptIds.size) {
@@ -1016,7 +1021,7 @@ function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: strin
   } else {
     database.run("DELETE FROM invoice_payment_receipts WHERE invoice_id = ?", [invoiceId]);
   }
-  return payments;
+  return { payments, independentRefunds };
 }
 
 export async function getInvoicePaymentReceipt(invoiceId: string, receiptId: string) {
@@ -1061,9 +1066,12 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
     if (quotation.convertedToInvoiceId && quotation.convertedToInvoiceId !== invoice.id) throw new Error("This quotation has already been converted.");
   }
 
+  const savedPaymentDetails = documentType === "invoice"
+    ? persistInvoicePaymentReceipts(database, String(invoice.id), invoice)
+    : { payments: [], independentRefunds: [] };
   const savedInvoice = {
     ...invoice,
-    payments: documentType === "invoice" ? persistInvoicePaymentReceipts(database, String(invoice.id), invoice) : [],
+    ...savedPaymentDetails,
     gst: invoiceTax(invoice),
     tourId,
     documentType,

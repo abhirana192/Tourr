@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateInvoiceBalanceDue, invoicePaymentMethodsForItem, invoicePaymentNet, invoicePaymentRefundTotal, invoicePaymentTotal, type InvoicePayment } from "./invoicePayments";
+import { calculateInvoiceBalanceDue, invoicePaymentMethodsForItem, invoicePaymentNet, invoicePaymentRefundTotal, invoicePaymentTotal, invoiceRefundTotal, type InvoicePayment } from "./invoicePayments";
 
 const payments: InvoicePayment[] = [
   { id: "p1", itemId: "activity-1", amount: 50, date: "2026-06-20", method: "Cash", otherMethod: "", receipts: [] },
@@ -18,6 +18,12 @@ describe("invoice payments", () => {
     expect(invoicePaymentNet(refundedPayment)).toBe(30);
     expect(invoicePaymentTotal([refundedPayment, payments[1]])).toBe(55);
     expect(calculateInvoiceBalanceDue(100, 0, [{ ...refundedPayment, amount: 125, refunds: [{ ...refundedPayment.refunds[0], amount: 25 }] }])).toBe(0);
+  });
+
+  it("subtracts independent refunds from the overall invoice balance", () => {
+    const independentRefunds = [{ id: "r2", amount: 15, date: "2026-06-23", method: "Bank" as const, otherMethod: "", remarks: "Partial refund", receipts: [] }];
+    expect(invoiceRefundTotal(independentRefunds)).toBe(15);
+    expect(calculateInvoiceBalanceDue(100, 0, payments, independentRefunds)).toBe(40);
   });
 
   it("keeps overpayments as a negative balance due", () => {

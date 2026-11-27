@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { Download, FilePlus2, Loader2, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { invoicePaymentNet, invoicePaymentRefundTotal, invoicePaymentTotal, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentMethod, type InvoicePaymentReceipt } from "../../shared/invoicePayments";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { invoicePaymentNet, invoicePaymentRefundTotal, invoicePaymentTotal, invoiceRefundTotal, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentMethod, type InvoicePaymentReceipt, type InvoiceRefund } from "../../shared/invoicePayments";
 
 type Item = { id: string; description: string };
 
@@ -11,10 +12,14 @@ type Props = {
   invoiceId: string;
   items: Item[];
   payments: InvoicePayment[];
+  independentRefunds: InvoiceRefund[];
   legacyCredit?: number;
   onChange: (payments: InvoicePayment[]) => void;
-  onSavePayment: () => Promise<boolean>;
+  onChangeIndependentRefunds: (refunds: InvoiceRefund[]) => void;
+  onSavePayment: (successMessage: string) => Promise<boolean>;
 };
+
+type PendingDeletion = { type: "payment"; id: string } | { type: "linked-refund"; paymentId: string; id: string } | { type: "independent-refund"; id: string };
 
 const localDate = () => {
   const date = new Date();
@@ -37,17 +42,24 @@ const fileToDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
   reader.readAsDataURL(file);
 });
 
-export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit = 0, onChange, onSavePayment }: Props) {
+export function InvoicePaymentsEditor({ invoiceId, items, payments, independentRefunds, legacyCredit = 0, onChange, onChangeIndependentRefunds, onSavePayment }: Props) {
   const [uploading, setUploading] = useState(false);
   const [savingPaymentId, setSavingPaymentId] = useState("");
   const [expandedPaymentId, setExpandedPaymentId] = useState("");
+  const [expandedIndependentRefundId, setExpandedIndependentRefundId] = useState("");
   const [uploadedPaymentIds, setUploadedPaymentIds] = useState(() => new Set(payments.map((payment) => payment.id)));
   const [editedPaymentIds, setEditedPaymentIds] = useState(() => new Set<string>());
+  const [uploadedIndependentRefundIds, setUploadedIndependentRefundIds] = useState(() => new Set(independentRefunds.map((refund) => refund.id)));
+  const [editedIndependentRefundIds, setEditedIndependentRefundIds] = useState(() => new Set<string>());
+  const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
 
   useEffect(() => {
     setUploadedPaymentIds(new Set(payments.map((payment) => payment.id)));
     setEditedPaymentIds(new Set());
+    setUploadedIndependentRefundIds(new Set(independentRefunds.map((refund) => refund.id)));
+    setEditedIndependentRefundIds(new Set());
     setExpandedPaymentId("");
+    setExpandedIndependentRefundId("");
   }, [invoiceId]);
 
   const updatePayment = (id: string, changes: Partial<InvoicePayment>) => {
@@ -73,7 +85,7 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
   const savePayment = async (paymentId: string) => {
     setSavingPaymentId(paymentId);
     try {
-      if (await onSavePayment()) {
+      if (await onSavePayment("Payment uploaded")) {
         setUploadedPaymentIds((current) => new Set([...current, paymentId]));
         setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== paymentId)));
         setExpandedPaymentId((current) => current === paymentId ? "" : current);
@@ -83,12 +95,20 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
     }
   };
 
-  const removePayment = (id: string) => {
-    if (!window.confirm("Delete this payment? Its refund records and receipt attachments will also be removed when you save the invoice. This cannot be undone after saving.")) return;
-    setUploadedPaymentIds((current) => new Set([...current].filter((savedId) => savedId !== id)));
-    setEditedPaymentIds((current) => new Set([...current].filter((editedId) => editedId !== id)));
-    onChange(payments.filter((payment) => payment.id !== id));
+  const saveIndependentRefund = async (refundId: string) => {
+    setSavingPaymentId(refundId);
+    try {
+      if (await onSavePayment("Refund saved")) {
+        setUploadedIndependentRefundIds((current) => new Set([...current, refundId]));
+        setEditedIndependentRefundIds((current) => new Set([...current].filter((id) => id !== refundId)));
+        setExpandedIndependentRefundId((current) => current === refundId ? "" : current);
+      }
+    } finally {
+      setSavingPaymentId("");
+    }
   };
+
+  const removePayment = (id: string) => setPendingDeletion({ type: "payment", id });
 
   const addRefund = (payment: InvoicePayment) => {
     const remainingAmount = Math.max(0, payment.amount - invoicePaymentRefundTotal(payment.refunds));
@@ -113,17 +133,55 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
     });
   };
 
-  const removeRefund = (payment: InvoicePayment, refundId: string) => {
-    if (!window.confirm("Remove this refund record? It will be deleted when you save the invoice.")) return;
-    updatePayment(payment.id, { refunds: (payment.refunds || []).filter((refund) => refund.id !== refundId) });
+  const removeRefund = (paymentId: string, refundId: string) => setPendingDeletion({ type: "linked-refund", paymentId, id: refundId });
+
+  const updateIndependentRefund = (id: string, changes: Partial<InvoiceRefund>) => {
+    setEditedIndependentRefundIds((current) => new Set([...current, id]));
+    onChangeIndependentRefunds(independentRefunds.map((refund) => refund.id === id ? { ...refund, ...changes } : refund));
   };
 
-  const addReceipts = async (payment: InvoicePayment, files: FileList | null) => {
+  const updateIndependentRefundReceipts = (refundId: string, receipts: InvoicePaymentReceipt[]) => {
+    updateIndependentRefund(refundId, { receipts });
+  };
+
+  const addIndependentRefund = () => {
+    const remainingAmount = Math.max(0, invoicePaymentTotal(payments) + legacyCredit - invoiceRefundTotal(independentRefunds));
+    if (!remainingAmount) {
+      toast.error("There is no remaining paid amount to refund.");
+      return;
+    }
+    const refund: InvoiceRefund = { id: crypto.randomUUID(), amount: remainingAmount, date: localDate(), method: "Cash", otherMethod: "", remarks: "", receipts: [] };
+    onChangeIndependentRefunds([...independentRefunds, refund]);
+    setExpandedIndependentRefundId(refund.id);
+  };
+
+  const removeIndependentRefund = (id: string) => setPendingDeletion({ type: "independent-refund", id });
+  const refundableAmount = Math.max(0, invoicePaymentTotal(payments) + legacyCredit - invoiceRefundTotal(independentRefunds));
+
+  const confirmDeletion = () => {
+    if (!pendingDeletion) return;
+    if (pendingDeletion.type === "payment") {
+      setUploadedPaymentIds((current) => new Set([...current].filter((id) => id !== pendingDeletion.id)));
+      setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== pendingDeletion.id)));
+      onChange(payments.filter((payment) => payment.id !== pendingDeletion.id));
+    } else if (pendingDeletion.type === "linked-refund") {
+      const payment = payments.find((entry) => entry.id === pendingDeletion.paymentId);
+      if (payment) updatePayment(payment.id, { refunds: (payment.refunds || []).filter((refund) => refund.id !== pendingDeletion.id) });
+    } else {
+      setUploadedIndependentRefundIds((current) => new Set([...current].filter((id) => id !== pendingDeletion.id)));
+      setEditedIndependentRefundIds((current) => new Set([...current].filter((id) => id !== pendingDeletion.id)));
+      onChangeIndependentRefunds(independentRefunds.filter((refund) => refund.id !== pendingDeletion.id));
+    }
+    setPendingDeletion(null);
+  };
+
+  const addReceipts = async (files: FileList | null, currentReceipts: InvoicePaymentReceipt[], setReceipts: (receipts: InvoicePaymentReceipt[]) => void) => {
     if (!files?.length) return;
     setUploading(true);
     try {
-      let sizeTotal = payments.reduce((sum, entry) => sum + entry.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
-      const receipts = [...payment.receipts];
+      let sizeTotal = payments.reduce((sum, entry) => sum + entry.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0)
+        + independentRefunds.reduce((sum, entry) => sum + entry.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
+      const receipts = [...currentReceipts];
       for (const file of Array.from(files)) {
         const type = receiptType(file);
         if (!type) {
@@ -144,7 +202,7 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
         receipts.push(receipt);
         sizeTotal += file.size;
       }
-      updatePayment(payment.id, { receipts });
+      setReceipts(receipts);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not read receipt");
     } finally {
@@ -174,7 +232,8 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
     }
   };
 
-  return <section className="no-print mt-3 space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+  return <>
+    <section className="no-print mt-3 space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 className="text-sm font-semibold text-slate-900">Payments</h3>
@@ -182,7 +241,7 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
       </div>
       <div className="rounded-md bg-emerald-50 px-3 py-1.5 text-right">
         <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-800">Recorded</span>
-        <span className="text-sm font-semibold tabular-nums text-emerald-950">${invoicePaymentTotal(payments).toFixed(2)}</span>
+        <span className="text-sm font-semibold tabular-nums text-emerald-950">${(invoicePaymentTotal(payments) + legacyCredit - invoiceRefundTotal(independentRefunds)).toFixed(2)}</span>
       </div>
     </div>
     {legacyCredit > 0 && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
@@ -250,7 +309,7 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
                   <label className="text-xs font-medium text-slate-600">Refund method<select className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={refund.method} onChange={(event) => updateRefund(payment, refund.id, { method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
                     {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
                   </select></label>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Remove refund" className="mt-4 self-start text-slate-500 hover:text-red-600" onClick={() => removeRefund(payment, refund.id)}><Trash2 className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" aria-label="Remove refund" className="mt-4 self-start text-slate-500 hover:text-red-600" onClick={() => removeRefund(payment.id, refund.id)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
                 {refund.method === "Other" && <label className="mt-3 block max-w-sm text-xs font-medium text-slate-600">Specify refund method<Input className="mt-1 h-9 text-sm" value={refund.otherMethod} onChange={(event) => updateRefund(payment, refund.id, { otherMethod: event.target.value })} placeholder="Enter refund method" /></label>}
               </div>)}
@@ -258,7 +317,7 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
               <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
                 <FilePlus2 className="h-4 w-4" /> {uploading ? "Adding receipt…" : "Attach receipt"}
-                <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple disabled={uploading} onChange={(event) => { void addReceipts(payment, event.currentTarget.files); event.currentTarget.value = ""; }} />
+                <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple disabled={uploading} onChange={(event) => { void addReceipts(event.currentTarget.files, payment.receipts, (receipts) => updatePayment(payment.id, { receipts })); event.currentTarget.value = ""; }} />
               </label>
               <span className="text-xs text-slate-500">JPG, PNG or PDF</span>
               {payment.receipts.map((receipt) => <span key={receipt.id} className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700">
@@ -274,6 +333,93 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
         </div>;
       })}
     </div>
+    <div className="space-y-3 border-t border-slate-200 pt-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h4 className="text-sm font-semibold text-rose-950">Independent refunds</h4>
+          <p className="mt-1 text-xs text-slate-500">These reduce the overall amount paid and are not linked to a specific payment.</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" disabled={refundableAmount <= 0} onClick={addIndependentRefund}><RotateCcw className="h-4 w-4" /> Add independent refund</Button>
+      </div>
+      <div className="space-y-2">
+        {independentRefunds.map((refund) => {
+          const isUploaded = uploadedIndependentRefundIds.has(refund.id);
+          const hasUnsavedChanges = editedIndependentRefundIds.has(refund.id);
+          const isCompact = isUploaded && expandedIndependentRefundId !== refund.id;
+          const methodName = refund.method === "Other" ? refund.otherMethod.trim() || "Other" : refund.method;
+          return <div key={refund.id} className={`rounded-lg border p-3 sm:p-4 ${hasUnsavedChanges ? "border-amber-300 bg-amber-50/40" : isUploaded && !isCompact ? "border-rose-300 bg-white ring-1 ring-rose-100" : "border-rose-200 bg-white"}`}>
+            {isCompact ? <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span className="font-semibold tabular-nums text-rose-900">-${Number(refund.amount).toFixed(2)}</span>
+                <span className="text-slate-600">{refund.date}</span>
+                <span className="text-slate-700">Refund · {methodName}</span>
+                {refund.receipts.length > 0 && <span className="text-xs text-slate-500">{refund.receipts.length} receipt{refund.receipts.length === 1 ? "" : "s"}</span>}
+                {refund.remarks.trim() && <span className="max-w-full truncate text-xs text-slate-500">{refund.remarks.trim()}</span>}
+                {hasUnsavedChanges && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Unsaved changes</span>}
+              </div>
+              <div className="flex shrink-0 gap-2">
+                {hasUnsavedChanges && <Button type="button" size="sm" disabled={Boolean(savingPaymentId)} onClick={() => void saveIndependentRefund(refund.id)}>{savingPaymentId === refund.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save changes</Button>}
+                <Button type="button" variant="outline" size="sm" onClick={() => setExpandedIndependentRefundId(refund.id)}>{hasUnsavedChanges ? "Continue editing" : "Edit"}</Button>
+              </div>
+            </div> : <>
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-md border-l-4 border-y border-r border-l-rose-600 border-rose-200 bg-rose-50 px-3 py-2.5">
+                <div>
+                  <p className="text-sm font-semibold text-rose-950">{isUploaded ? "Editing independent refund" : "New independent refund"}</p>
+                  <p className="mt-0.5 text-xs text-rose-800">{hasUnsavedChanges ? "Changes not saved yet." : isUploaded ? "This refund is already saved." : "Record a refund without linking it to a payment."}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {isUploaded && <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${hasUnsavedChanges ? "bg-amber-100 text-amber-900" : "bg-rose-100 text-rose-900"}`}>{hasUnsavedChanges ? "Unsaved changes" : "Saved"}</span>}
+                  {isUploaded && <Button type="button" variant="outline" size="sm" disabled={Boolean(savingPaymentId)} onClick={() => setExpandedIndependentRefundId("")}>Back</Button>}
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-[minmax(120px,0.8fr)_minmax(150px,1fr)_minmax(170px,1fr)_minmax(160px,1fr)_36px]">
+                <label className="text-xs font-medium text-slate-600">Refund amount<Input className="mt-1 h-9 text-sm" type="number" min="0" max={Math.max(0, invoicePaymentTotal(payments) + legacyCredit - invoiceRefundTotal(independentRefunds.filter((entry) => entry.id !== refund.id)))} step="0.01" value={refund.amount || ""} onChange={(event) => updateIndependentRefund(refund.id, { amount: Number(event.target.value) || 0 })} /></label>
+                <label className="text-xs font-medium text-slate-600">Refund date<Input className="mt-1 h-9 text-sm" type="date" value={refund.date} onChange={(event) => updateIndependentRefund(refund.id, { date: event.target.value })} /></label>
+                <label className="text-xs font-medium text-slate-600">Refund method<select className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={refund.method} onChange={(event) => updateIndependentRefund(refund.id, { method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
+                  {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
+                </select></label>
+                {refund.method === "Other" && <label className="text-xs font-medium text-slate-600">Specify method<Input className="mt-1 h-9 text-sm" value={refund.otherMethod} onChange={(event) => updateIndependentRefund(refund.id, { otherMethod: event.target.value })} placeholder="Enter refund method" /></label>}
+                <Button type="button" variant="ghost" size="icon" aria-label="Remove independent refund" className="mt-4 self-start text-slate-500 hover:text-red-600" onClick={() => removeIndependentRefund(refund.id)}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+              <label className="mt-3 block text-xs font-medium text-slate-600">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal" maxLength={1000} value={refund.remarks} onChange={(event) => updateIndependentRefund(refund.id, { remarks: event.target.value })} placeholder="Optional internal note about this refund" /></label>
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                  <FilePlus2 className="h-4 w-4" /> {uploading ? "Adding receipt…" : "Attach refund receipt"}
+                  <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple disabled={uploading} onChange={(event) => { void addReceipts(event.currentTarget.files, refund.receipts, (receipts) => updateIndependentRefundReceipts(refund.id, receipts)); event.currentTarget.value = ""; }} />
+                </label>
+                <span className="text-xs text-slate-500">JPG, PNG or PDF</span>
+                {refund.receipts.map((receipt) => <span key={receipt.id} className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700">
+                  <button type="button" className="max-w-48 truncate font-medium underline underline-offset-2" onClick={() => void openReceipt(receipt)}>{receipt.name}</button>
+                  <button type="button" aria-label={`Remove refund receipt ${receipt.name}`} className="text-slate-500 hover:text-red-600" onClick={() => updateIndependentRefund(refund.id, { receipts: refund.receipts.filter((entry) => entry.id !== receipt.id) })}><Trash2 className="h-3.5 w-3.5" /></button>
+                </span>)}
+                <Button type="button" size="sm" className="ml-auto" disabled={uploading || Boolean(savingPaymentId)} onClick={() => void saveIndependentRefund(refund.id)}>
+                  {savingPaymentId === refund.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save refund
+                </Button>
+              </div>
+            </>}
+          </div>;
+        })}
+      </div>
+    </div>
     <Button type="button" variant="outline" size="sm" onClick={addPayment}><Plus className="h-4 w-4" /> Add payment</Button>
-  </section>;
+    </section>
+    <AlertDialog open={Boolean(pendingDeletion)} onOpenChange={(open) => { if (!open) setPendingDeletion(null); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{pendingDeletion?.type === "payment" ? "Delete this payment?" : pendingDeletion?.type === "linked-refund" ? "Delete this linked refund?" : "Delete this independent refund?"}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {pendingDeletion?.type === "payment"
+              ? "This removes the payment, its linked refunds, and its receipt attachments from this invoice. The deletion is permanent after you save the invoice."
+              : pendingDeletion?.type === "linked-refund"
+                ? "This refund will be removed from the payment. The original payment amount will count toward the balance again after you save."
+                : "This removes the independent refund and its receipt attachments. The invoice balance will update after you save."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep it</AlertDialogCancel>
+          <AlertDialogAction onClick={(event) => { event.preventDefault(); confirmDeletion(); }} className="bg-red-600 text-white hover:bg-red-700">Delete</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </>;
 }
