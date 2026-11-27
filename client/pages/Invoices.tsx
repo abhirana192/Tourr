@@ -1447,6 +1447,7 @@ export default function Invoices() {
           .invoice-item-description { resize: none !important; }
           .invoice-screen-textarea { display: none !important; }
           .invoice-print-text { display: block !important; }
+          .invoice-print-text.invoice-print-name { display: inline !important; }
           .invoice-description-print { font-size: 9px; line-height: 1.25; }
           .invoice-terms-print { font-size: 8px; line-height: 1.15; }
           .invoice-remarks-print { font-size: 9px; line-height: 1.25; }
@@ -1768,11 +1769,17 @@ export default function Invoices() {
           <section className="mt-2">
             {standalonePresetDraft ? <div className="rounded border border-dashed border-slate-400 px-3 py-2 text-xs font-semibold uppercase text-slate-600">Reusable quotation preset · guest details are added when assigned</div> : <>
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
-              {splitCustomerNameFields ? <div className="inline-flex max-w-full items-center gap-0">
-                <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: customerNameWidth(invoice.customerLastName || "", "9ch") }} />
-                <span className="shrink-0 text-sm font-bold">,</span>
-                <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: customerNameWidth(invoice.customerFirstName || "", "10ch") }} />
-              </div> : <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />}
+              {splitCustomerNameFields ? <>
+                <div className="no-print inline-flex max-w-full items-center gap-0">
+                  <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: customerNameWidth(invoice.customerLastName || "", "9ch") }} />
+                  <span className="shrink-0 text-sm font-bold">,</span>
+                  <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: customerNameWidth(invoice.customerFirstName || "", "10ch") }} />
+                </div>
+                <span className="invoice-print-text invoice-print-name text-sm font-bold uppercase">{[invoice.customerLastName, invoice.customerFirstName].filter((name) => name?.trim()).join(",")}</span>
+              </> : <>
+                <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field no-print !p-0 text-sm font-bold uppercase" />
+                <span className="invoice-print-text invoice-print-name text-sm font-bold uppercase">{invoice.customerName}</span>
+              </>}
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className={`invoice-field !p-0 text-xs text-slate-600${invoice.customerEmail.trim() ? "" : " no-print"}`} />
             </>}
           </section>
