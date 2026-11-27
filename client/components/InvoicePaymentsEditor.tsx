@@ -1,0 +1,155 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import { Download, FilePlus2, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { invoicePaymentTotal, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentMethod, type InvoicePaymentReceipt } from "../../shared/invoicePayments";
+
+type Item = { id: string; description: string };
+
+type Props = {
+  invoiceId: string;
+  items: Item[];
+  payments: InvoicePayment[];
+  legacyCredit?: number;
+  onChange: (payments: InvoicePayment[]) => void;
+};
+
+const localDate = () => {
+  const date = new Date();
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 10);
+};
+
+const receiptType = (file: File) => {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (file.type === "image/jpeg" || extension === "jpg" || extension === "jpeg") return "image/jpeg";
+  if (file.type === "image/png" || extension === "png") return "image/png";
+  if (file.type === "application/pdf" || extension === "pdf") return "application/pdf";
+  return "";
+};
+
+const fileToDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result || ""));
+  reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+  reader.readAsDataURL(file);
+});
+
+export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit = 0, onChange }: Props) {
+  const [uploading, setUploading] = useState(false);
+  const total = invoicePaymentTotal(payments);
+
+  const updatePayment = (id: string, changes: Partial<InvoicePayment>) => onChange(payments.map((payment) => payment.id === id ? { ...payment, ...changes } : payment));
+
+  const addPayment = (itemId: string) => onChange([...payments, {
+    id: crypto.randomUUID(),
+    itemId,
+    amount: 0,
+    date: localDate(),
+    method: "Cash",
+    otherMethod: "",
+    receipts: [],
+  }]);
+
+  const removePayment = (id: string) => onChange(payments.filter((payment) => payment.id !== id));
+
+  const addReceipts = async (payment: InvoicePayment, files: FileList | null) => {
+    if (!files?.length) return;
+    setUploading(true);
+    try {
+      let sizeTotal = payments.reduce((sum, entry) => sum + entry.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
+      const receipts = [...payment.receipts];
+      for (const file of Array.from(files)) {
+        const type = receiptType(file);
+        if (!type) {
+          toast.error(`${file.name}: choose a JPG, PNG, or PDF receipt`);
+          continue;
+        }
+        if (file.size > 5 * 1024 * 1024 || sizeTotal + file.size > 12 * 1024 * 1024) {
+          toast.error(`${file.name}: receipt limit is 5 MB per file and 12 MB per invoice`);
+          continue;
+        }
+        const receipt: InvoicePaymentReceipt = {
+          id: crypto.randomUUID(),
+          name: file.name,
+          type,
+          size: file.size,
+          dataUrl: await fileToDataUrl(file),
+        };
+        receipts.push(receipt);
+        sizeTotal += file.size;
+      }
+      updatePayment(payment.id, { receipts });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not read receipt");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const openReceipt = async (receipt: InvoicePaymentReceipt) => {
+    if (receipt.dataUrl) {
+      window.open(receipt.dataUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    try {
+      const token = localStorage.getItem("sessionToken");
+      const response = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/payments/${encodeURIComponent(receipt.id)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) throw new Error("Could not download receipt");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = receipt.name;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not download receipt");
+    }
+  };
+
+  return <section className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 className="text-sm font-semibold">Payments by activity</h3>
+        <p className="text-xs text-slate-600">Add deposits or later payments to the activity they cover. Receipt files are saved with the invoice.</p>
+      </div>
+      <span className="text-sm font-semibold">Recorded: ${total.toFixed(2)}</span>
+    </div>
+    {legacyCredit > 0 && <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
+    {items.map((item) => {
+      const itemPayments = payments.filter((payment) => payment.itemId === item.id);
+      return <div key={item.id} className="space-y-2 rounded-md border bg-white p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-sm font-semibold">{item.description.trim() || "Unnamed activity"}</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => addPayment(item.id)}><Plus className="h-4 w-4" /> Add payment</Button>
+        </div>
+        {itemPayments.map((payment) => <div key={payment.id} className="grid gap-2 rounded border border-slate-200 p-2 sm:grid-cols-[100px_150px_1fr_auto]">
+          <label className="text-xs font-medium">Amount<Input className="mt-1 h-8" type="number" min="0" step="0.01" value={payment.amount || ""} onChange={(event) => updatePayment(payment.id, { amount: Number(event.target.value) || 0 })} /></label>
+          <label className="text-xs font-medium">Date<Input className="mt-1 h-8" type="date" value={payment.date} onChange={(event) => updatePayment(payment.id, { date: event.target.value })} /></label>
+          <div className="grid gap-2 sm:grid-cols-[minmax(130px,1fr)_minmax(120px,1fr)]">
+            <label className="text-xs font-medium">Payment method<select className="mt-1 h-8 w-full rounded-md border border-input bg-background px-2 text-xs" value={payment.method} onChange={(event) => updatePayment(payment.id, { method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
+              {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
+            </select></label>
+            {payment.method === "Other" && <label className="text-xs font-medium">Specify method<Input className="mt-1 h-8" value={payment.otherMethod} onChange={(event) => updatePayment(payment.id, { otherMethod: event.target.value })} placeholder="Enter payment method" /></label>}
+          </div>
+          <Button type="button" variant="ghost" size="icon" aria-label="Remove payment" className="self-end" onClick={() => removePayment(payment.id)}><Trash2 className="h-4 w-4" /></Button>
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-4">
+            <label className="inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-xs font-medium hover:bg-slate-50">
+              <FilePlus2 className="h-3.5 w-3.5" /> {uploading ? "Adding receipt…" : "Upload receipt"}
+              <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple disabled={uploading} onChange={(event) => { void addReceipts(payment, event.currentTarget.files); event.currentTarget.value = ""; }} />
+            </label>
+            {payment.receipts.map((receipt) => <span key={receipt.id} className="inline-flex max-w-full items-center gap-1 rounded bg-slate-100 px-2 py-1 text-xs">
+              <button type="button" className="max-w-48 truncate underline" onClick={() => void openReceipt(receipt)}>{receipt.name}</button>
+              <button type="button" aria-label={`Remove receipt ${receipt.name}`} className="text-slate-500 hover:text-red-600" onClick={() => updatePayment(payment.id, { receipts: payment.receipts.filter((entry) => entry.id !== receipt.id) })}><Trash2 className="h-3 w-3" /></button>
+              {!receipt.dataUrl && <Download className="h-3 w-3 text-slate-400" />}
+            </span>)}
+          </div>
+        </div>)}
+      </div>;
+    })}
+    {items.length === 0 && <p className="text-xs text-slate-500">Add an activity before recording a payment.</p>}
+  </section>;
+}

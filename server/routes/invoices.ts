@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { deleteInvoice as deleteInvoiceFromSqlite, deleteQuotationPreset as deleteQuotationPresetFromSqlite, getInvoices as getInvoicesFromSqlite, getQuotationPresets as getQuotationPresetsFromSqlite, getTourById, saveInvoice as saveInvoiceToSqlite, saveQuotationPreset as saveQuotationPresetToSqlite, updateQuotationStatus as updateQuotationStatusInSqlite } from "../db";
+import { deleteInvoice as deleteInvoiceFromSqlite, deleteQuotationPreset as deleteQuotationPresetFromSqlite, getInvoicePaymentReceipt, getInvoices as getInvoicesFromSqlite, getQuotationPresets as getQuotationPresetsFromSqlite, getTourById, saveInvoice as saveInvoiceToSqlite, saveQuotationPreset as saveQuotationPresetToSqlite, updateQuotationStatus as updateQuotationStatusInSqlite } from "../db";
 import { sendInvoiceEmail } from "../email";
 import { getSessionFromRequest } from "./auth";
 
@@ -73,6 +73,29 @@ export const deleteQuotationPreset: RequestHandler = async (req, res) => {
   }
 };
 
+export const getInvoicePaymentReceiptFile: RequestHandler = async (req, res) => {
+  if (!getSessionFromRequest(req)) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  try {
+    const receipt = await getInvoicePaymentReceipt(req.params.invoiceId, req.params.receiptId);
+    if (!receipt) {
+      res.status(404).json({ error: "Payment receipt not found" });
+      return;
+    }
+    const filename = receipt.name.replace(/[\"\r\n]/g, "_");
+    res.setHeader("Content-Type", receipt.mime_type);
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(Buffer.from(receipt.data_base64, "base64"));
+  } catch (error) {
+    console.error("Error fetching payment receipt:", error);
+    res.status(500).json({ error: "Failed to fetch payment receipt" });
+  }
+};
+
 export const getInvoices: RequestHandler = async (req, res) => {
   if (!getSessionFromRequest(req)) {
     res.status(401).json({ error: "Authentication required" });
@@ -108,8 +131,10 @@ export const saveInvoice: RequestHandler = async (req, res) => {
     res.json(await saveInvoiceToSqlite(invoice));
   } catch (error) {
     console.error("Error saving invoice:", error);
-    const conflict = error instanceof Error && /already exists|Only accepted quotations|already been converted|no longer exists|cannot change type|converted quotation cannot be changed/.test(error.message);
-    res.status(conflict ? 409 : 500).json({ error: conflict ? error.message : "Failed to save invoice" });
+    const errorMessage = error instanceof Error ? error.message : "Failed to save invoice";
+    const invalidPayment = error instanceof Error && /payment|receipt/i.test(error.message);
+    const conflict = /already exists|Only accepted quotations|already been converted|no longer exists|cannot change type|converted quotation cannot be changed/.test(errorMessage);
+    res.status(invalidPayment ? 400 : conflict ? 409 : 500).json({ error: invalidPayment || conflict ? errorMessage : "Failed to save invoice" });
   }
 };
 

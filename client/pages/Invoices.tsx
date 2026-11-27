@@ -10,7 +10,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
+import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
+import { invoicePaymentMethodsForItem, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import {
   Dialog,
   DialogContent,
@@ -77,6 +79,7 @@ type InvoiceDocument = {
   items: InvoiceItem[];
   gst: number;
   paymentCredit: number;
+  payments?: InvoicePayment[];
   remarks: string;
   terms: string;
   tourDetails: InvoiceTourDetails;
@@ -144,6 +147,7 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
   items: [{ id: newId(), description: "", quantity: 1, unitPrice: 0, discount: 0 }],
   gst: 0,
   paymentCredit: 0,
+  payments: [],
   remarks: "",
   tourDetails: emptyInvoiceTourDetails(),
   terms: "Booking Payment Policy:\nA full payment or a 50% deposit is required to confirm your booking in advance. If you choose to pay a 50% deposit, the balance is due on your arrival date.\n\nCancellations made within 14 days before the tour start date are non-refundable. Cancellations made 15–29 days before the tour start date receive a 50% refund of the tour package. Cancellations made 30 or more days before the tour start date are subject to a $35 charge per guest. Hotel cancellation policies may also apply where specified.\n\nVisa, MasterCard, American Express, direct deposit, e-transfer, and cash are accepted. Credit card payments may incur bank processing fees under the applicable bank policies. Bank information for remittance will be provided; payment must be arranged in advance.\n\nGratuity is not included. Tips are optional; the customary amount is approximately $15 per person per day.\n\nTerms & Conditions:\nAll prices are in Canadian dollars.\nMajor debit cards, credit cards, e-transfer, and cash are accepted.\nAurora tours include an experienced Chinese- and English-speaking tour guide.\nComplimentary aurora photography is available.\nAdditional 1.5-hour aurora viewing is $35 per person and must be booked in advance.\nRound-trip transportation between the hotel and viewing site is included.",
@@ -174,7 +178,7 @@ const CUSTOM_ACTIVITY_VALUE = "__custom_activity__";
 const invoiceTax = (items: InvoiceItem[]) => Math.round(Math.max(0, invoiceSubtotal(items)) * 0.05 * 100) / 100;
 
 const invoiceBalanceDueValue = (document: InvoiceDocument) => Math.max(0,
-  invoiceSubtotal(document.items) + invoiceTax(document.items) - (Number(document.paymentCredit) || 0),
+  invoiceSubtotal(document.items) + invoiceTax(document.items) - (Number(document.paymentCredit) || 0) - invoicePaymentTotal(document.payments),
 );
 
 const invoiceNumberValue = (input: HTMLInputElement) => {
@@ -428,7 +432,9 @@ export default function Invoices() {
 
   const subtotal = useMemo(() => invoiceSubtotal(invoice.items), [invoice.items]);
   const taxAmount = useMemo(() => invoiceTax(invoice.items), [invoice.items]);
-  const balanceDue = subtotal + taxAmount - (Number(invoice.paymentCredit) || 0);
+  const payments = invoice.payments || [];
+  const paymentsTotal = invoicePaymentTotal(payments);
+  const balanceDue = Math.max(0, subtotal + taxAmount - (Number(invoice.paymentCredit) || 0) - paymentsTotal);
   const invoiceTourDetails = {
     ...emptyInvoiceTourDetails(),
     ...invoice.tourDetails,
@@ -473,6 +479,13 @@ export default function Invoices() {
       return;
     }
     setInvoiceSaved(false);
+    if (key === "items") {
+      const itemIds = new Set((value as InvoiceItem[]).map((item) => item.id));
+      if ((invoice.payments || []).some((payment) => !itemIds.has(payment.itemId))) {
+        toast.error("Remove payments linked to an activity before removing or replacing that activity");
+        return;
+      }
+    }
     setInvoice((current) => ({
       ...current,
       [key]: value,
@@ -638,6 +651,8 @@ export default function Invoices() {
       convertedToInvoiceId: undefined,
       tourId: tour.id,
       invoiceNumber: documentType === "invoice" ? invoiceNumber : "",
+      paymentCredit: 0,
+      payments: [],
       customerName: tourCustomerName(tour),
       customerFirstName: tour.leader_first_name || personNameParts(tourCustomerName(tour)).firstName,
       customerLastName: tour.leader_last_name || personNameParts(tourCustomerName(tour)).lastName,
@@ -713,6 +728,10 @@ export default function Invoices() {
     }
     if (!isQuotation && !invoice.customerName.trim()) {
       toast.error("Enter the guest name before saving the invoice");
+      return null;
+    }
+    if (!isQuotation && payments.some((payment) => Number(payment.amount) <= 0 || !payment.date || (payment.method === "Other" && !payment.otherMethod.trim()))) {
+      toast.error("Complete each payment amount, date, and payment method before saving");
       return null;
     }
     setSaving(true);
@@ -927,6 +946,7 @@ export default function Invoices() {
       convertedFromQuotationId: quotation.id,
       convertedToInvoiceId: undefined,
       paymentCredit: 0,
+      payments: [],
     });
     setSelectedGuestId(quotation.tourId);
     setSelectedSavedId("");
@@ -1123,7 +1143,9 @@ export default function Invoices() {
     const itemCount = Math.max(3, visibleInvoiceItems.length);
     for (let index = 0; index < itemCount; index += 1) {
       const item = visibleInvoiceItems[index];
-      const itemLines = pdf.splitTextToSize(item?.description || "", itemColumns[0] - 10);
+      const paymentMethods = item ? invoicePaymentMethodsForItem(item.id, payments) : [];
+      const itemText = item ? [item.description, ...(paymentMethods.length ? [`Payment method: ${paymentMethods.join(", ")}`] : [])].filter(Boolean).join("\n") : "";
+      const itemLines = pdf.splitTextToSize(itemText, itemColumns[0] - 10);
       const rowHeight = Math.max(18, itemLines.length * 9 + 6);
       columnX = margin;
       itemColumns.forEach((width) => {
@@ -1131,7 +1153,7 @@ export default function Invoices() {
         columnX += width;
       });
       if (item) {
-        text(item.description, margin + 4, y + 12, itemColumns[0] - 8, 7.5);
+        text(itemText, margin + 4, y + 12, itemColumns[0] - 8, 7.5);
         rightText(item.quantity, margin + itemColumns[0] + itemColumns[1] - 5, y + 12, 7.5);
         rightText(currency(item.unitPrice), margin + itemColumns[0] + itemColumns[1] + itemColumns[2] - 5, y + 12, 7.5);
         rightText(currency(item.discount), margin + itemColumns[0] + itemColumns[1] + itemColumns[2] + itemColumns[3] - 5, y + 12, 7.5);
@@ -1155,7 +1177,6 @@ export default function Invoices() {
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
       ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
       ["Total after tax", currency(subtotal + taxAmount), [255, 255, 255] as [number, number, number]],
-      ["Payment / Credit (CAD)", currency(invoice.paymentCredit), [254, 240, 138] as [number, number, number]],
       ["Balance Due", currency(balanceDue), [132, 204, 22] as [number, number, number]],
     ] as const;
     totalRows.forEach(([label, value, fill], index) => {
@@ -1724,12 +1745,12 @@ export default function Invoices() {
               </div>)}
               <Button type="button" variant="outline" size="sm" onClick={addItem}><Plus className="h-4 w-4" /> Add activity</Button>
             </div>
+            {invoice.documentType === "invoice" && <InvoicePaymentsEditor invoiceId={invoice.id} items={visibleInvoiceItems} payments={payments} legacyCredit={Number(invoice.paymentCredit) || 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} />}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="text-sm font-medium">GST (5%)<div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 font-normal">{currency(taxAmount)}</div></div>
               <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(subtotal + taxAmount)}</div>
             </div>
             <label className="block text-sm font-medium">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} /></label>
-            {invoice.documentType === "invoice" && <label className="block text-sm font-medium">Payment / credit<div className="mt-1 flex items-center rounded-md border bg-background px-3"><span className="text-sm text-slate-500">$</span><Input className="border-0 shadow-none focus-visible:ring-0" type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} /></div></label>}
             <label className="block text-sm font-medium">Booking payment policy and terms<textarea className="mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} /></label>
           </div>}
 
@@ -1902,7 +1923,7 @@ export default function Invoices() {
               {visibleInvoiceItems.map((item) => {
       const net = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
                 return <tr key={item.id}>
-                  <td colSpan={2} className="invoice-cell">{renderActivityInput(item)}</td>
+                  <td colSpan={2} className="invoice-cell">{renderActivityInput(item)}{invoicePaymentMethodsForItem(item.id, payments).length > 0 && <><span className="no-print block pt-1 text-[9px] font-semibold text-slate-600">Paid via {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span><span className="invoice-print-text mt-1 text-[9px] font-semibold">Payment method: {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span></>}</td>
                   <td className="invoice-cell"><input type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} className="invoice-field text-center text-xs" /></td>
                   <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
                   <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
@@ -1917,6 +1938,8 @@ export default function Invoices() {
             </tbody>
           </table>
 
+          {!isQuotation && <div className="no-print mt-3"><InvoicePaymentsEditor invoiceId={invoice.id} items={visibleInvoiceItems} payments={payments} legacyCredit={Number(invoice.paymentCredit) || 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} /></div>}
+
           <div className="mt-0 grid grid-cols-[1.35fr_1fr]">
             <label className="invoice-remarks-box border border-slate-600 p-1 text-[9px] font-bold">Remarks:
               <textarea value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} className="invoice-field invoice-screen-textarea invoice-remarks mt-1 h-[42px] resize-y align-top font-normal" /><div className="invoice-print-text invoice-remarks-print mt-1">{invoice.remarks}</div>
@@ -1930,7 +1953,6 @@ export default function Invoices() {
                 ) : (
                   <>
                     <tr className="invoice-total-row"><td>Total after tax</td><td className="text-right">{currency(subtotal + taxAmount)}</td></tr>
-                    <tr className="invoice-total-row"><td>Payment / Credit (CAD)</td><td className="bg-yellow-200 text-right"><div className="flex min-w-0 items-center justify-end"><span className="shrink-0">$</span><input type="number" min="0" step="0.01" value={invoice.paymentCredit} onChange={(event) => updateInvoice("paymentCredit", invoiceNumberValue(event.currentTarget))} className="invoice-field min-w-0 flex-none text-right" style={{ width: `${Math.max(String(invoice.paymentCredit || 0).length + 3, 5)}ch`, maxWidth: "calc(100% - 1ch)", paddingRight: 0, fontSize: `${Math.max(6, 11 - Math.max(0, String(invoice.paymentCredit || 0).length - 6) * 0.65)}px` }} /></div></td></tr>
                     <tr className="invoice-total-row"><td>Balance Due</td><td className="bg-lime-500 text-right">{currency(balanceDue)}</td></tr>
                   </>
                 )}

@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
+import { invoicePaymentTotal, PAYMENT_METHODS } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, "Tour Manager")
@@ -299,6 +300,18 @@ function initializeSchema(database: SqlJsDatabase) {
       updated_at TEXT NOT NULL
     )
   `);
+  database.run(`
+    CREATE TABLE IF NOT EXISTS invoice_payment_receipts (
+      id TEXT PRIMARY KEY,
+      invoice_id TEXT NOT NULL,
+      payment_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      data_base64 TEXT NOT NULL
+    )
+  `);
+  database.run("CREATE INDEX IF NOT EXISTS idx_invoice_payment_receipts_invoice ON invoice_payment_receipts(invoice_id)");
 
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_start_date ON tours(start_date)");
   database.run("DROP INDEX IF EXISTS idx_quotation_name_unique");
@@ -748,7 +761,7 @@ function invoiceTax(invoice: Record<string, any>) {
 }
 
 function invoiceBalanceDue(invoice: Record<string, any>) {
-  return Math.max(0, invoiceSubtotal(invoice) + invoiceTax(invoice) - (Number(invoice.paymentCredit) || 0));
+  return Math.max(0, invoiceSubtotal(invoice) + invoiceTax(invoice) - (Number(invoice.paymentCredit) || 0) - invoicePaymentTotal(invoice.payments));
 }
 
 function syncTourActivitiesFromInvoice(database: SqlJsDatabase, tourId: string, invoice: Record<string, unknown>, updatedAt: string) {
@@ -892,6 +905,110 @@ function createTourFromInvoice(
   );
 }
 
+type InvoicePaymentReceipt = { id: string; name: string; type: string; size: number; dataUrl?: string };
+type InvoicePayment = { id: string; itemId: string; amount: number; date: string; method: string; otherMethod: string; receipts: InvoicePaymentReceipt[] };
+
+function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: string, invoice: Record<string, unknown>) {
+  const rawPayments = Array.isArray(invoice.payments) ? invoice.payments : [];
+  const itemIds = new Set(Array.isArray(invoice.items)
+    ? invoice.items.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object")).map((item) => String(item.id || ""))
+    : []);
+  const retainedReceiptIds = new Set<string>();
+  const pendingFiles: Array<{ receipt: InvoicePaymentReceipt; paymentId: string; mimeType: string; base64: string; bytes: Buffer }> = [];
+  const payments: InvoicePayment[] = rawPayments.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const payment = value as Record<string, unknown>;
+    const id = String(payment.id || "");
+    const itemId = String(payment.itemId || "");
+    if (!id || !itemIds.has(itemId)) return [];
+    const amount = Number(payment.amount);
+    const date = String(payment.date || "");
+    const method = String(payment.method || "");
+    const otherMethod = String(payment.otherMethod || "");
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(Date.parse(date))) throw new Error("Each payment needs a positive amount and valid date.");
+    if (!PAYMENT_METHODS.includes(method as (typeof PAYMENT_METHODS)[number])) throw new Error("Choose a valid payment method.");
+    if (method === "Other" && !otherMethod.trim()) throw new Error("Specify the other payment method.");
+    const receipts: InvoicePaymentReceipt[] = Array.isArray(payment.receipts) ? payment.receipts.flatMap((value) => {
+      if (!value || typeof value !== "object") return [];
+      const receipt = value as Record<string, unknown>;
+      const receiptId = String(receipt.id || "");
+      if (!receiptId) return [];
+      const name = path.basename(String(receipt.name || "Receipt").split("\\").join("/")).replace(/[\r\n]/g, "").slice(0, 180) || "Receipt";
+      const record: InvoicePaymentReceipt = {
+        id: receiptId,
+        name,
+        type: String(receipt.type || ""),
+        size: Math.max(0, Number(receipt.size) || 0),
+      };
+      if (typeof receipt.dataUrl === "string") {
+        const comma = receipt.dataUrl.indexOf(",");
+        const header = comma < 0 ? "" : receipt.dataUrl.slice(0, comma);
+        const base64 = comma < 0 ? "" : receipt.dataUrl.slice(comma + 1);
+        const mimeType = header.startsWith("data:") ? header.slice(5, header.indexOf(";")) : "";
+        if (header !== `data:${mimeType};base64` || !["image/jpeg", "image/png", "application/pdf"].includes(mimeType) || !base64) throw new Error("Receipt must be a JPG, PNG, or PDF file.");
+        const bytes = Buffer.from(base64, "base64");
+        if (bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== base64) throw new Error("Payment receipts must be valid base64 files no larger than 5 MB.");
+        const validFile = mimeType === "application/pdf"
+          ? bytes.subarray(0, 5).toString() === "%PDF-"
+          : mimeType === "image/png"
+            ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+            : bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
+        if (!validFile) throw new Error("Receipt file does not match its file type.");
+        record.type = mimeType;
+        record.size = bytes.length;
+        pendingFiles.push({ receipt: record, paymentId: id, mimeType, base64, bytes });
+      } else {
+        const stored = queryOne<{ name: string; mime_type: string; size: number }>(database,
+          "SELECT name, mime_type, size FROM invoice_payment_receipts WHERE invoice_id = ? AND payment_id = ? AND id = ?",
+          [invoiceId, id, receiptId],
+        );
+        if (!stored) throw new Error("Receipt was not found for this invoice.");
+        record.name = stored.name;
+        record.type = stored.mime_type;
+        record.size = stored.size;
+      }
+      retainedReceiptIds.add(receiptId);
+      return [record];
+    }) : [];
+    return [{
+      id,
+      itemId,
+      amount,
+      date,
+      method,
+      otherMethod,
+      receipts,
+    }];
+  });
+
+  const totalSize = payments.reduce((sum, payment) => sum + payment.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
+  if (totalSize > 12 * 1024 * 1024) throw new Error("Payment receipts exceed the 12 MB per-invoice limit.");
+  for (const { receipt, paymentId, mimeType, base64, bytes } of pendingFiles) {
+    database.run(
+      `INSERT INTO invoice_payment_receipts (id, invoice_id, payment_id, name, mime_type, size, data_base64)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, mime_type = excluded.mime_type, size = excluded.size, data_base64 = excluded.data_base64
+       WHERE invoice_payment_receipts.invoice_id = excluded.invoice_id AND invoice_payment_receipts.payment_id = excluded.payment_id`,
+      [receipt.id, invoiceId, paymentId, receipt.name, mimeType, bytes.length, base64],
+    );
+  }
+  if (retainedReceiptIds.size) {
+    const placeholders = [...retainedReceiptIds].map(() => "?").join(", ");
+    database.run(`DELETE FROM invoice_payment_receipts WHERE invoice_id = ? AND id NOT IN (${placeholders})`, [invoiceId, ...retainedReceiptIds]);
+  } else {
+    database.run("DELETE FROM invoice_payment_receipts WHERE invoice_id = ?", [invoiceId]);
+  }
+  return payments;
+}
+
+export async function getInvoicePaymentReceipt(invoiceId: string, receiptId: string) {
+  const database = await getDatabase();
+  return queryOne<{ name: string; mime_type: string; size: number; data_base64: string }>(database,
+    "SELECT name, mime_type, size, data_base64 FROM invoice_payment_receipts WHERE invoice_id = ? AND id = ?",
+    [invoiceId, receiptId],
+  );
+}
+
 export async function saveInvoice(invoice: Record<string, unknown>) {
   const database = await getDatabase();
   const now = new Date().toISOString();
@@ -911,7 +1028,6 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   const quotationNumber = documentType === "quotation"
     ? ensureUniqueQuotationNumber(database, invoice.quotationNumber, String(invoice.id))
     : "";
-  const savedInvoice = { ...invoice, gst: invoiceTax(invoice), tourId, documentType, invoiceNumber, quotationNumber, quotationName, createdAt: existing?.created_at || now, updatedAt: now };
   const convertedFromQuotationId = documentType === "invoice" && typeof invoice.convertedFromQuotationId === "string"
     ? invoice.convertedFromQuotationId
     : "";
@@ -926,6 +1042,19 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
     if (quotation.status !== "accepted") throw new Error("Only accepted quotations can be converted to invoices.");
     if (quotation.convertedToInvoiceId && quotation.convertedToInvoiceId !== invoice.id) throw new Error("This quotation has already been converted.");
   }
+
+  const savedInvoice = {
+    ...invoice,
+    payments: documentType === "invoice" ? persistInvoicePaymentReceipts(database, String(invoice.id), invoice) : [],
+    gst: invoiceTax(invoice),
+    tourId,
+    documentType,
+    invoiceNumber,
+    quotationNumber,
+    quotationName,
+    createdAt: existing?.created_at || now,
+    updatedAt: now,
+  };
 
   database.run(
     `INSERT INTO invoices (id, tour_id, invoice_number, customer_name, document_json, created_at, updated_at, document_type, quotation_number, quotation_name)
@@ -1038,6 +1167,7 @@ export async function deleteInvoice(id: string) {
           }
         }
         database.run("DELETE FROM invoices WHERE id = ?", [quotationRow.id]);
+        database.run("DELETE FROM invoice_payment_receipts WHERE invoice_id = ?", [quotationRow.id]);
         deletedQuotationIds.add(quotationRow.id);
       }
 
@@ -1054,6 +1184,7 @@ export async function deleteInvoice(id: string) {
     }
 
     database.run("DELETE FROM invoices WHERE id = ?", [id]);
+    database.run("DELETE FROM invoice_payment_receipts WHERE invoice_id = ?", [id]);
     if (existing.document_type === "invoice" && existing.tour_id) {
       database.run("DELETE FROM tours WHERE id = ?", [existing.tour_id]);
     }
