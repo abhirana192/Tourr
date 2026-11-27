@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
-import { calculateInvoiceBalanceDue, invoicePaymentMethodsForItem, invoicePaymentRefundTotal, invoicePaymentTotal, invoiceRefundTotal, type InvoicePayment, type InvoiceRefund } from "../../shared/invoicePayments";
+import { calculateInvoiceBalanceDue, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import {
   Dialog,
   DialogContent,
@@ -80,7 +80,6 @@ type InvoiceDocument = {
   gst: number;
   paymentCredit: number;
   payments?: InvoicePayment[];
-  independentRefunds?: InvoiceRefund[];
   remarks: string;
   terms: string;
   tourDetails: InvoiceTourDetails;
@@ -149,7 +148,6 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
   gst: 0,
   paymentCredit: 0,
   payments: [],
-  independentRefunds: [],
   remarks: "",
   tourDetails: emptyInvoiceTourDetails(),
   terms: "Booking Payment Policy:\nA full payment or a 50% deposit is required to confirm your booking in advance. If you choose to pay a 50% deposit, the balance is due on your arrival date.\n\nCancellations made within 14 days before the tour start date are non-refundable. Cancellations made 15–29 days before the tour start date receive a 50% refund of the tour package. Cancellations made 30 or more days before the tour start date are subject to a $35 charge per guest. Hotel cancellation policies may also apply where specified.\n\nVisa, MasterCard, American Express, direct deposit, e-transfer, and cash are accepted. Credit card payments may incur bank processing fees under the applicable bank policies. Bank information for remittance will be provided; payment must be arranged in advance.\n\nGratuity is not included. Tips are optional; the customary amount is approximately $15 per person per day.\n\nTerms & Conditions:\nAll prices are in Canadian dollars.\nMajor debit cards, credit cards, e-transfer, and cash are accepted.\nAurora tours include an experienced Chinese- and English-speaking tour guide.\nComplimentary aurora photography is available.\nAdditional 1.5-hour aurora viewing is $35 per person and must be booked in advance.\nRound-trip transportation between the hotel and viewing site is included.",
@@ -431,10 +429,8 @@ export default function Invoices() {
   const subtotal = useMemo(() => invoiceSubtotal(invoice.items), [invoice.items]);
   const taxAmount = useMemo(() => invoiceTax(invoice.items), [invoice.items]);
   const payments = invoice.payments || [];
-  const amountPaid = (Number(invoice.paymentCredit) || 0)
-    + invoicePaymentTotal(payments)
-    - invoiceRefundTotal(invoice.independentRefunds);
-  const balanceDue = calculateInvoiceBalanceDue(subtotal + taxAmount, invoice.paymentCredit, payments, invoice.independentRefunds);
+  const amountPaid = (Number(invoice.paymentCredit) || 0) + invoicePaymentTotal(payments);
+  const balanceDue = calculateInvoiceBalanceDue(subtotal + taxAmount, invoice.paymentCredit, payments);
   const invoiceTourDetails = {
     ...emptyInvoiceTourDetails(),
     ...invoice.tourDetails,
@@ -479,13 +475,6 @@ export default function Invoices() {
       return;
     }
     setInvoiceSaved(false);
-    if (key === "items") {
-      const itemIds = new Set((value as InvoiceItem[]).map((item) => item.id));
-      if ((invoice.payments || []).some((payment) => payment.itemId && !itemIds.has(payment.itemId))) {
-        toast.error("Remove payments linked to an activity before removing or replacing that activity");
-        return;
-      }
-    }
     setInvoice((current) => ({
       ...current,
       [key]: value,
@@ -653,7 +642,6 @@ export default function Invoices() {
       invoiceNumber: documentType === "invoice" ? invoiceNumber : "",
       paymentCredit: 0,
       payments: [],
-      independentRefunds: [],
       customerName: tourCustomerName(tour),
       customerFirstName: tour.leader_first_name || personNameParts(tourCustomerName(tour)).firstName,
       customerLastName: tour.leader_last_name || personNameParts(tourCustomerName(tour)).lastName,
@@ -731,16 +719,8 @@ export default function Invoices() {
       toast.error("Enter the guest name before saving the invoice");
       return null;
     }
-    if (!isQuotation && payments.some((payment) => Number(payment.amount) <= 0 || !payment.date || (payment.method === "Other" && !payment.otherMethod.trim()))) {
-      toast.error("Complete each payment amount, date, and payment method before saving");
-      return null;
-    }
-    if (!isQuotation && payments.some((payment) => invoicePaymentRefundTotal(payment.refunds) > Number(payment.amount) || (payment.refunds || []).some((refund) => Number(refund.amount) <= 0 || !refund.date || (refund.method === "Other" && !refund.otherMethod.trim())))) {
-      toast.error("Complete each refund amount, date, and method, and keep total refunds within the original payment amount");
-      return null;
-    }
-    if (!isQuotation && (invoiceRefundTotal(invoice.independentRefunds) > invoicePaymentTotal(payments) + (Number(invoice.paymentCredit) || 0) || (invoice.independentRefunds || []).some((refund) => Number(refund.amount) <= 0 || !refund.date || (refund.method === "Other" && !refund.otherMethod.trim())))) {
-      toast.error("Complete each independent refund and keep total independent refunds within the remaining paid amount");
+    if (!isQuotation && payments.some((payment) => !Number.isFinite(Number(payment.amount)) || Number(payment.amount) === 0 || !payment.date || (payment.method === "Other" && !payment.otherMethod.trim()))) {
+      toast.error("Complete each non-zero payment or refund amount, date, and method before saving");
       return null;
     }
     setSaving(true);
@@ -957,7 +937,6 @@ export default function Invoices() {
       convertedToInvoiceId: undefined,
       paymentCredit: 0,
       payments: [],
-      independentRefunds: [],
     });
     setSelectedGuestId(quotation.tourId);
     setSelectedSavedId("");
@@ -1154,8 +1133,7 @@ export default function Invoices() {
     const itemCount = Math.max(3, visibleInvoiceItems.length);
     for (let index = 0; index < itemCount; index += 1) {
       const item = visibleInvoiceItems[index];
-      const paymentMethods = item ? invoicePaymentMethodsForItem(item.id, payments) : [];
-      const itemText = item ? [item.description, ...(paymentMethods.length ? [`Payment method: ${paymentMethods.join(", ")}`] : [])].filter(Boolean).join("\n") : "";
+      const itemText = item ? item.description : "";
       const itemLines = pdf.splitTextToSize(itemText, itemColumns[0] - 10);
       const rowHeight = Math.max(18, itemLines.length * 9 + 6);
       columnX = margin;
@@ -1916,12 +1894,9 @@ export default function Invoices() {
 
           {!isQuotation && <InvoicePaymentsEditor
             invoiceId={invoice.id}
-            items={visibleInvoiceItems}
             payments={payments}
-            independentRefunds={invoice.independentRefunds || []}
             legacyCredit={Number(invoice.paymentCredit) || 0}
             onChange={(nextPayments) => updateInvoice("payments", nextPayments)}
-            onChangeIndependentRefunds={(nextRefunds) => updateInvoice("independentRefunds", nextRefunds)}
             onSavePayment={async (successMessage) => Boolean(await saveInvoice({ successMessage, keepEditing: true }))}
           />}
 
@@ -1947,7 +1922,6 @@ export default function Invoices() {
                 return <tr key={item.id}>
                   <td colSpan={2} className="invoice-cell">
                     {renderActivityInput(item)}
-                    {invoicePaymentMethodsForItem(item.id, payments).length > 0 && <><span className="no-print block pt-1 text-[9px] font-semibold text-slate-600">Paid via {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span><span className="invoice-print-text mt-1 text-[9px] font-semibold">Payment method: {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span></>}
                   </td>
                   <td className="invoice-cell"><input type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} className="invoice-field text-center text-xs" /></td>
                   <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>

@@ -10,69 +10,72 @@ export type InvoicePaymentReceipt = {
   dataUrl?: string;
 };
 
-export type InvoicePaymentRefund = {
-  id: string;
-  amount: number;
-  date: string;
-  method: InvoicePaymentMethod;
-  otherMethod: string;
-};
-
-export type InvoiceRefund = {
-  id: string;
-  amount: number;
-  date: string;
-  method: InvoicePaymentMethod;
-  otherMethod: string;
-  remarks: string;
-  receipts: InvoicePaymentReceipt[];
-};
-
 export type InvoicePayment = {
   id: string;
-  itemId?: string;
   amount: number;
   date: string;
   method: InvoicePaymentMethod;
   otherMethod: string;
   remarks?: string;
-  refunds?: InvoicePaymentRefund[];
   receipts: InvoicePaymentReceipt[];
 };
 
-export const invoicePaymentRefundTotal = (refunds: unknown) => {
-  if (!Array.isArray(refunds)) return 0;
-  return refunds.reduce((total, value) => {
-    if (!value || typeof value !== "object") return total;
-    return total + Math.max(0, Number((value as InvoicePaymentRefund).amount) || 0);
-  }, 0);
-};
-
-export const invoicePaymentNet = (payment: InvoicePayment) => Math.max(0,
-  (Number(payment.amount) || 0) - invoicePaymentRefundTotal(payment.refunds),
-);
-
-export const invoiceRefundTotal = (refunds: unknown) => {
-  if (!Array.isArray(refunds)) return 0;
-  return refunds.reduce((total, value) => {
-    if (!value || typeof value !== "object") return total;
-    return total + Math.max(0, Number((value as InvoiceRefund).amount) || 0);
-  }, 0);
+export const normalizeInvoicePayments = (payments: unknown, independentRefunds: unknown = []): InvoicePayment[] => {
+  const entries: InvoicePayment[] = [];
+  if (Array.isArray(payments)) {
+    payments.forEach((value) => {
+      if (!value || typeof value !== "object") return;
+      const payment = value as Record<string, unknown>;
+      entries.push({
+        id: String(payment.id || ""),
+        amount: Number(payment.amount) || 0,
+        date: String(payment.date || ""),
+        method: payment.method as InvoicePaymentMethod,
+        otherMethod: String(payment.otherMethod || ""),
+        remarks: String(payment.remarks || ""),
+        receipts: Array.isArray(payment.receipts) ? payment.receipts as InvoicePaymentReceipt[] : [],
+      });
+      if (Array.isArray(payment.refunds)) {
+        payment.refunds.forEach((value) => {
+          if (!value || typeof value !== "object") return;
+          const refund = value as Record<string, unknown>;
+          entries.push({
+            id: String(refund.id || ""),
+            amount: -Math.abs(Number(refund.amount) || 0),
+            date: String(refund.date || ""),
+            method: refund.method as InvoicePaymentMethod,
+            otherMethod: String(refund.otherMethod || ""),
+            receipts: [],
+          });
+        });
+      }
+    });
+  }
+  if (Array.isArray(independentRefunds)) {
+    independentRefunds.forEach((value) => {
+      if (!value || typeof value !== "object") return;
+      const refund = value as Record<string, unknown>;
+      entries.push({
+        id: String(refund.id || ""),
+        amount: -Math.abs(Number(refund.amount) || 0),
+        date: String(refund.date || ""),
+        method: refund.method as InvoicePaymentMethod,
+        otherMethod: String(refund.otherMethod || ""),
+        remarks: String(refund.remarks || ""),
+        receipts: Array.isArray(refund.receipts) ? refund.receipts as InvoicePaymentReceipt[] : [],
+      });
+    });
+  }
+  return entries.filter((entry) => entry.id);
 };
 
 export const invoicePaymentTotal = (payments: unknown) => {
   if (!Array.isArray(payments)) return 0;
   return payments.reduce((total, value) => {
     if (!value || typeof value !== "object") return total;
-    return total + invoicePaymentNet(value as InvoicePayment);
+    return total + (Number((value as InvoicePayment).amount) || 0);
   }, 0);
 };
 
-export const calculateInvoiceBalanceDue = (totalAfterTax: number, paymentCredit: unknown, payments: unknown, refunds: unknown = []) =>
-  totalAfterTax - (Number(paymentCredit) || 0) - invoicePaymentTotal(payments) + invoiceRefundTotal(refunds);
-
-export const invoicePaymentMethodsForItem = (itemId: string, payments: InvoicePayment[]) => [...new Set(
-  payments
-    .filter((payment) => payment.itemId === itemId && invoicePaymentNet(payment) > 0)
-    .map((payment) => payment.method === "Other" ? payment.otherMethod.trim() || "Other" : payment.method),
-)];
+export const calculateInvoiceBalanceDue = (totalAfterTax: number, paymentCredit: unknown, payments: unknown) =>
+  totalAfterTax - (Number(paymentCredit) || 0) - invoicePaymentTotal(payments);

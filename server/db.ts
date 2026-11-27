@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
-import { calculateInvoiceBalanceDue, invoicePaymentRefundTotal, invoicePaymentTotal, invoiceRefundTotal, PAYMENT_METHODS } from "../shared/invoicePayments";
+import { calculateInvoiceBalanceDue, invoicePaymentTotal, normalizeInvoicePayments, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentReceipt } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, "Tour Manager")
@@ -702,7 +702,19 @@ export async function deleteAssignment(id: string) {
 export async function getInvoices() {
   const database = await getDatabase();
   return queryRows<{ document_json: string; created_at: string; updated_at: string; document_type: string; quotation_number: string; quotation_name: string }>(database, "SELECT document_json, created_at, updated_at, document_type, quotation_number, quotation_name FROM invoices ORDER BY updated_at DESC")
-    .map(({ document_json, created_at, updated_at, document_type, quotation_number, quotation_name }) => ({ ...JSON.parse(document_json), documentType: document_type, quotationNumber: quotation_number, quotationName: quotation_name || "", createdAt: created_at, updatedAt: updated_at }));
+    .map(({ document_json, created_at, updated_at, document_type, quotation_number, quotation_name }) => {
+      const document = JSON.parse(document_json);
+      const { independentRefunds, ...withoutLegacyRefunds } = document;
+      return {
+        ...withoutLegacyRefunds,
+        payments: normalizeInvoicePayments(document.payments, independentRefunds),
+        documentType: document_type,
+        quotationNumber: quotation_number,
+        quotationName: quotation_name || "",
+        createdAt: created_at,
+        updatedAt: updated_at,
+      };
+    });
 }
 
 export async function getQuotationPresets(search = "", page = 1, pageSize = 20) {
@@ -761,7 +773,7 @@ function invoiceTax(invoice: Record<string, any>) {
 }
 
 function invoiceBalanceDue(invoice: Record<string, any>) {
-  return calculateInvoiceBalanceDue(invoiceSubtotal(invoice) + invoiceTax(invoice), invoice.paymentCredit, invoice.payments, invoice.independentRefunds);
+  return calculateInvoiceBalanceDue(invoiceSubtotal(invoice) + invoiceTax(invoice), invoice.paymentCredit, normalizeInvoicePayments(invoice.payments, invoice.independentRefunds));
 }
 
 function syncTourActivitiesFromInvoice(database: SqlJsDatabase, tourId: string, invoice: Record<string, unknown>, updatedAt: string) {
@@ -905,15 +917,7 @@ function createTourFromInvoice(
   );
 }
 
-type InvoicePaymentReceipt = { id: string; name: string; type: string; size: number; dataUrl?: string };
-type InvoicePaymentRefund = { id: string; amount: number; date: string; method: string; otherMethod: string };
-type InvoiceRefund = { id: string; amount: number; date: string; method: string; otherMethod: string; remarks: string; receipts: InvoicePaymentReceipt[] };
-type InvoicePayment = { id: string; itemId?: string; amount: number; date: string; method: string; otherMethod: string; remarks: string; refunds: InvoicePaymentRefund[]; receipts: InvoicePaymentReceipt[] };
-
 function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: string, invoice: Record<string, unknown>) {
-  const itemIds = new Set(Array.isArray(invoice.items)
-    ? invoice.items.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object")).map((item) => String(item.id || ""))
-    : []);
   const retainedReceiptIds = new Set<string>();
   const pendingFiles: Array<{ receipt: InvoicePaymentReceipt; transactionId: string; mimeType: string; base64: string; bytes: Buffer }> = [];
   const persistReceipts = (rawReceipts: unknown, transactionId: string): InvoicePaymentReceipt[] => Array.isArray(rawReceipts) ? rawReceipts.flatMap((value) => {
@@ -953,58 +957,19 @@ function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: strin
     retainedReceiptIds.add(receiptId);
     return [record];
   }) : [];
-  const rawPayments = Array.isArray(invoice.payments) ? invoice.payments : [];
-  const payments: InvoicePayment[] = rawPayments.flatMap((value) => {
-    if (!value || typeof value !== "object") return [];
-    const payment = value as Record<string, unknown>;
-    const id = String(payment.id || "");
-    const itemId = String(payment.itemId || "");
-    if (!id) return [];
-    if (itemId && !itemIds.has(itemId)) throw new Error("Choose an activity from this invoice or leave the activity blank.");
-    const amount = Number(payment.amount);
-    const date = String(payment.date || "");
-    const method = String(payment.method || "");
-    const otherMethod = String(payment.otherMethod || "");
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(Date.parse(date))) throw new Error("Each payment needs a positive amount and valid date.");
-    if (!PAYMENT_METHODS.includes(method as (typeof PAYMENT_METHODS)[number])) throw new Error("Choose a valid payment method.");
-    if (method === "Other" && !otherMethod.trim()) throw new Error("Specify the other payment method.");
-    const refunds: InvoicePaymentRefund[] = Array.isArray(payment.refunds) ? payment.refunds.flatMap((value) => {
-      if (!value || typeof value !== "object") return [];
-      const refund = value as Record<string, unknown>;
-      const refundId = String(refund.id || "");
-      const refundAmount = Number(refund.amount);
-      const refundDate = String(refund.date || "");
-      const refundMethod = String(refund.method || "");
-      const refundOtherMethod = String(refund.otherMethod || "");
-      if (!refundId || !Number.isFinite(refundAmount) || refundAmount <= 0 || !Number.isFinite(Date.parse(refundDate))) throw new Error("Each refund needs a positive amount and valid date.");
-      if (!PAYMENT_METHODS.includes(refundMethod as (typeof PAYMENT_METHODS)[number])) throw new Error("Choose a valid refund method.");
-      if (refundMethod === "Other" && !refundOtherMethod.trim()) throw new Error("Specify the other refund method.");
-      return [{ id: refundId, amount: refundAmount, date: refundDate, method: refundMethod, otherMethod: refundOtherMethod.trim().slice(0, 120) }];
-    }) : [];
-    if (invoicePaymentRefundTotal(refunds) > amount) throw new Error("Total refunds cannot exceed the original payment amount.");
-    return [{
-      id, ...(itemId ? { itemId } : {}), amount, date, method, otherMethod,
-      remarks: String(payment.remarks || "").trim().slice(0, 1000), refunds,
-      receipts: persistReceipts(payment.receipts, id),
-    }];
+  const payments: InvoicePayment[] = normalizeInvoicePayments(invoice.payments, invoice.independentRefunds).map((payment) => {
+    if (!payment.id) throw new Error("Each payment or refund needs an ID.");
+    if (!Number.isFinite(payment.amount) || payment.amount === 0 || !Number.isFinite(Date.parse(payment.date))) throw new Error("Each payment or refund needs a non-zero amount and valid date.");
+    if (!PAYMENT_METHODS.includes(payment.method)) throw new Error("Choose a valid payment method.");
+    if (payment.method === "Other" && !payment.otherMethod.trim()) throw new Error("Specify the other payment method.");
+    return {
+      ...payment,
+      otherMethod: payment.otherMethod.trim().slice(0, 120),
+      remarks: String(payment.remarks || "").trim().slice(0, 1000),
+      receipts: persistReceipts(payment.receipts, payment.id),
+    };
   });
-  const rawIndependentRefunds = Array.isArray(invoice.independentRefunds) ? invoice.independentRefunds : [];
-  const independentRefunds: InvoiceRefund[] = rawIndependentRefunds.flatMap((value) => {
-    if (!value || typeof value !== "object") return [];
-    const refund = value as Record<string, unknown>;
-    const id = String(refund.id || "");
-    const amount = Number(refund.amount);
-    const date = String(refund.date || "");
-    const method = String(refund.method || "");
-    const otherMethod = String(refund.otherMethod || "");
-    if (!id || !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(Date.parse(date))) throw new Error("Each independent refund needs a positive amount and valid date.");
-    if (!PAYMENT_METHODS.includes(method as (typeof PAYMENT_METHODS)[number])) throw new Error("Choose a valid independent refund method.");
-    if (method === "Other" && !otherMethod.trim()) throw new Error("Specify the other independent refund method.");
-    return [{ id, amount, date, method, otherMethod: otherMethod.trim().slice(0, 120), remarks: String(refund.remarks || "").trim().slice(0, 1000), receipts: persistReceipts(refund.receipts, id) }];
-  });
-  if (invoiceRefundTotal(independentRefunds) > invoicePaymentTotal(payments) + (Number(invoice.paymentCredit) || 0)) throw new Error("Independent refunds cannot exceed the remaining amount paid.");
-  const totalSize = payments.reduce((sum, payment) => sum + payment.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0)
-    + independentRefunds.reduce((sum, refund) => sum + refund.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
+  const totalSize = payments.reduce((sum, payment) => sum + payment.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
   if (totalSize > 12 * 1024 * 1024) throw new Error("Payment and refund receipts exceed the 12 MB per-invoice limit.");
   for (const { receipt, transactionId, mimeType, base64, bytes } of pendingFiles) {
     database.run(
@@ -1021,7 +986,7 @@ function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: strin
   } else {
     database.run("DELETE FROM invoice_payment_receipts WHERE invoice_id = ?", [invoiceId]);
   }
-  return { payments, independentRefunds };
+  return { payments };
 }
 
 export async function getInvoicePaymentReceipt(invoiceId: string, receiptId: string) {
@@ -1068,7 +1033,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
 
   const savedPaymentDetails = documentType === "invoice"
     ? persistInvoicePaymentReceipts(database, String(invoice.id), invoice)
-    : { payments: [], independentRefunds: [] };
+    : { payments: [] };
   const savedInvoice = {
     ...invoice,
     ...savedPaymentDetails,

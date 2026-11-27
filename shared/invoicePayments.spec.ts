@@ -1,29 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { calculateInvoiceBalanceDue, invoicePaymentMethodsForItem, invoicePaymentNet, invoicePaymentRefundTotal, invoicePaymentTotal, invoiceRefundTotal, type InvoicePayment } from "./invoicePayments";
+import { calculateInvoiceBalanceDue, invoicePaymentTotal, normalizeInvoicePayments, type InvoicePayment } from "./invoicePayments";
 
 const payments: InvoicePayment[] = [
-  { id: "p1", itemId: "activity-1", amount: 50, date: "2026-06-20", method: "Cash", otherMethod: "", receipts: [] },
-  { id: "p2", itemId: "activity-1", amount: 25, date: "2026-06-21", method: "Other", otherMethod: "Money order", receipts: [] },
-  { id: "p3", itemId: "activity-2", amount: 0, date: "2026-06-21", method: "Credit", otherMethod: "", receipts: [] },
+  { id: "p1", amount: 50, date: "2026-06-20", method: "Cash", otherMethod: "", receipts: [] },
+  { id: "p2", amount: 25, date: "2026-06-21", method: "Other", otherMethod: "Money order", receipts: [] },
+  { id: "p3", amount: 0, date: "2026-06-21", method: "Credit", otherMethod: "", receipts: [] },
 ];
 
 describe("invoice payments", () => {
-  it("totals multiple payment entries", () => {
-    expect(invoicePaymentTotal(payments)).toBe(75);
+  it("totals signed payment and refund entries", () => {
+    expect(invoicePaymentTotal([...payments, { ...payments[0], id: "r1", amount: -20 }])).toBe(55);
   });
 
-  it("subtracts refunds from payments and invoice totals", () => {
-    const refundedPayment = { ...payments[0], refunds: [{ id: "r1", amount: 20, date: "2026-06-22", method: "Bank" as const, otherMethod: "" }] };
-    expect(invoicePaymentRefundTotal(refundedPayment.refunds)).toBe(20);
-    expect(invoicePaymentNet(refundedPayment)).toBe(30);
-    expect(invoicePaymentTotal([refundedPayment, payments[1]])).toBe(55);
-    expect(calculateInvoiceBalanceDue(100, 0, [{ ...refundedPayment, amount: 125, refunds: [{ ...refundedPayment.refunds[0], amount: 25 }] }])).toBe(0);
-  });
-
-  it("subtracts independent refunds from the overall invoice balance", () => {
-    const independentRefunds = [{ id: "r2", amount: 15, date: "2026-06-23", method: "Bank" as const, otherMethod: "", remarks: "Partial refund", receipts: [] }];
-    expect(invoiceRefundTotal(independentRefunds)).toBe(15);
-    expect(calculateInvoiceBalanceDue(100, 0, payments, independentRefunds)).toBe(40);
+  it("subtracts signed entries from the invoice total", () => {
+    expect(calculateInvoiceBalanceDue(100, 0, [...payments, { ...payments[0], id: "r1", amount: -15 }])).toBe(40);
   });
 
   it("keeps overpayments as a negative balance due", () => {
@@ -34,15 +24,21 @@ describe("invoice payments", () => {
     expect(calculateInvoiceBalanceDue(100, 20, [{ ...payments[0], amount: 30 }])).toBe(50);
   });
 
-  it("shows only the distinct methods for payments on an activity", () => {
-    expect(invoicePaymentMethodsForItem("activity-1", payments)).toEqual(["Cash", "Money order"]);
-    expect(invoicePaymentMethodsForItem("activity-2", payments)).toEqual([]);
-    expect(invoicePaymentMethodsForItem("activity-1", [{ ...payments[0], refunds: [{ id: "r1", amount: 50, date: "2026-06-22", method: "Bank", otherMethod: "" }] }])).toEqual([]);
-  });
-
-  it("keeps unassigned payments off activity method labels", () => {
-    expect(invoicePaymentMethodsForItem("activity-1", [
-      { id: "p4", amount: 40, date: "2026-06-22", method: "Bank", otherMethod: "", receipts: [] },
-    ])).toEqual([]);
+  it("converts saved linked and independent refunds into negative payment entries", () => {
+    const normalized = normalizeInvoicePayments(
+      [{
+        ...payments[0],
+        amount: 50,
+        refunds: [{ id: "linked-refund", amount: 20, date: "2026-06-22", method: "Bank", otherMethod: "" }],
+      }],
+      [{ id: "independent-refund", amount: 10, date: "2026-06-23", method: "Other", otherMethod: "Wire", remarks: "Returned", receipts: [] }],
+    );
+    expect(normalized.map(({ id, amount }) => [id, amount])).toEqual([
+      ["p1", 50],
+      ["linked-refund", -20],
+      ["independent-refund", -10],
+    ]);
+    expect(normalized[2]).toMatchObject({ date: "2026-06-23", method: "Other", otherMethod: "Wire", remarks: "Returned" });
+    expect(invoicePaymentTotal(normalized)).toBe(20);
   });
 });
