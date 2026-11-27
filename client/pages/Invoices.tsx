@@ -1441,14 +1441,19 @@ export default function Invoices() {
     (rows, line) => rows + Math.max(1, Math.ceil(line.length / 36)),
     0,
   );
-  const renderActivityInput = (item: InvoiceItem) => item.kind === "custom" ? <div className="flex min-w-0 gap-1">
-    <select aria-label="Choose or enter an activity" value={item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || ""} onChange={(event) => updateActivityItem(item.id, event.target.value)} className="invoice-field min-w-0 flex-1 rounded border border-slate-300 bg-white text-xs">
-      <option value="">Choose an activity</option>
-      {INVOICE_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
-      <option value={CUSTOM_ACTIVITY_VALUE}>Custom activity…</option>
-    </select>
-    {item.activityKey === "custom" && <textarea aria-label="Custom activity name" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description min-w-0 flex-1 text-xs" placeholder="Type activity" />}
-  </div> : <textarea aria-label="Item description" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description text-xs" placeholder="Item description" />;
+  const renderActivityInput = (item: InvoiceItem) => <>
+    <div className="no-print">
+      {item.kind === "custom" ? <div className="flex min-w-0 gap-1">
+        <select aria-label="Choose or enter an activity" value={item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || ""} onChange={(event) => updateActivityItem(item.id, event.target.value)} className="invoice-field min-w-0 flex-1 rounded border border-slate-300 bg-white text-xs">
+          <option value="">Choose an activity</option>
+          {INVOICE_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+          <option value={CUSTOM_ACTIVITY_VALUE}>Custom activity…</option>
+        </select>
+        {item.activityKey === "custom" && <textarea aria-label="Custom activity name" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description min-w-0 flex-1 text-xs" placeholder="Type activity" />}
+      </div> : <textarea aria-label="Item description" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description text-xs" placeholder="Item description" />}
+    </div>
+    {item.description.trim() && <span className="invoice-print-text invoice-item-print-text">{item.description}</span>}
+  </>;
   const removeItem = (id: string) => updateInvoice("items", invoice.items.filter((item) => item.id !== id));
 
   return (
@@ -1497,6 +1502,7 @@ export default function Invoices() {
           .invoice-page input[type=date]::-webkit-calendar-picker-indicator { display: none !important; }
           .invoice-item-remove { display: none !important; }
           .invoice-item-description { resize: none !important; }
+          .invoice-item-print-text { font-size: 9px; line-height: 1.25; }
           .invoice-screen-textarea { display: none !important; }
           .invoice-print-text { display: block !important; }
           .invoice-description-print { font-size: 9px; line-height: 1.35; }
