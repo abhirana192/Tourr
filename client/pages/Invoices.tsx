@@ -1906,14 +1906,6 @@ export default function Invoices() {
             }}
           />
 
-          {!isQuotation && <InvoicePaymentsEditor
-            invoiceId={invoice.id}
-            payments={payments}
-            legacyCredit={Number(invoice.paymentCredit) || 0}
-            onChange={(nextPayments) => updateInvoice("payments", nextPayments)}
-            onSavePayment={async (successMessage) => Boolean(await saveInvoice({ successMessage, keepEditing: true }))}
-          />}
-
           <table className="invoice-table mt-2">
             <thead>
               <tr><th colSpan={2}>Description</th><th colSpan={2}>Period of Tour</th></tr>
@@ -1975,6 +1967,14 @@ export default function Invoices() {
           <label className="invoice-terms-box mt-1 block text-[8px] leading-[1.15] text-slate-700">Booking Payment Policy & Terms:
             <textarea value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} className="invoice-field invoice-screen-textarea invoice-terms mt-1 h-[92px] min-h-[92px] resize-y whitespace-pre-wrap text-[8px] leading-[1.15]" /><div className="invoice-print-text invoice-terms-print mt-1">{invoice.terms}</div>
           </label>
+
+          {!isQuotation && <InvoicePaymentsEditor
+            invoiceId={invoice.id}
+            payments={payments}
+            legacyCredit={Number(invoice.paymentCredit) || 0}
+            onChange={(nextPayments) => updateInvoice("payments", nextPayments)}
+            onSavePayment={async (successMessage) => Boolean(await saveInvoice({ successMessage, keepEditing: true }))}
+          />}
         </article>
       )}
 
