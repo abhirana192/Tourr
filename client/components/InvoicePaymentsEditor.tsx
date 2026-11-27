@@ -84,6 +84,7 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
   };
 
   const removePayment = (id: string) => {
+    if (!window.confirm("Delete this payment? Its receipt attachments will also be removed when you save the invoice. This cannot be undone after saving.")) return;
     setUploadedPaymentIds((current) => new Set([...current].filter((savedId) => savedId !== id)));
     setEditedPaymentIds((current) => new Set([...current].filter((editedId) => editedId !== id)));
     onChange(payments.filter((payment) => payment.id !== id));
