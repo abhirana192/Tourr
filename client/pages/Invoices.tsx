@@ -1439,7 +1439,7 @@ export default function Invoices() {
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
           .invoice-head { align-items: start; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 2px solid #244b60; }
-          .invoice-head svg { width: 48px; height: 48px; }
+          .invoice-head .invoice-logo { width: 96px; height: 48px; }
           .invoice-meta-box { overflow: hidden; border: 1px solid #aebdc7; border-radius: 4px; background: #f8fafb; }
           .invoice-meta-label { border-color: #d7e0e5; background: #edf3f6; color: #405867; padding: 5px 7px; font-size: 8px; letter-spacing: .035em; text-transform: uppercase; }
           .invoice-meta-input { border-bottom: 1px solid #d7e0e5 !important; padding: 5px 7px !important; font-size: 9px; font-weight: 600; }
@@ -1746,12 +1746,7 @@ export default function Invoices() {
         <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-4 ring-blue-400 ring-offset-2" : ""}`}>
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
             <div className="flex items-start gap-3">
-              <svg viewBox="0 0 72 72" className="mt-1 h-[56px] w-[56px] shrink-0" aria-label="Tour company logo">
-                <circle cx="53" cy="15" r="8" fill="#e3b957" />
-                <path d="M4 54 23 25l9 14 10-18 25 33v6H4z" fill="#dce9df" stroke="#5c795f" strokeWidth="2" />
-                <path d="m16 54 13-19 9 13 7-10 16 16z" fill="#789773" />
-                <path d="M13 62h49M18 58c9-4 13 6 22 1s12-1 18 2" fill="none" stroke="#bd9a43" strokeLinecap="round" strokeWidth="2.5" />
-              </svg>
+              <img src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="JiGuang Tour logo" className="invoice-logo mt-1 h-[56px] w-[112px] shrink-0 object-contain object-left-top" />
               <div className="min-w-0 flex-1">
                 <input aria-label="Company name" value={invoice.companyName} onChange={(event) => updateInvoice("companyName", event.target.value)} className="invoice-field !p-0 text-xl font-extrabold tracking-tight" />
                 <input aria-label="Company address" value={invoice.companyAddress} onChange={(event) => updateInvoice("companyAddress", event.target.value)} className="invoice-field !p-0 text-xs" />
