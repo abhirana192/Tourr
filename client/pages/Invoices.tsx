@@ -180,6 +180,13 @@ const invoiceNumberValue = (input: HTMLInputElement) => {
   return Number(normalized) || 0;
 };
 
+const nameMeasureContext = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+const customerNameWidth = (name: string, fallback: string) => {
+  if (!name || !nameMeasureContext) return fallback;
+  nameMeasureContext.font = "700 16px Arial, Helvetica, sans-serif";
+  return `${Math.ceil(nameMeasureContext.measureText(name.toUpperCase()).width + 4)}px`;
+};
+
 const tourCustomerName = (tour: Tour) => {
   const leader = `${tour.leader_first_name || ""} ${tour.leader_last_name || ""}`.trim();
   return leader || tour.leader || tour.name || "";
@@ -1762,9 +1769,9 @@ export default function Invoices() {
             {standalonePresetDraft ? <div className="rounded border border-dashed border-slate-400 px-3 py-2 text-xs font-semibold uppercase text-slate-600">Reusable quotation preset · guest details are added when assigned</div> : <>
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
               {splitCustomerNameFields ? <div className="inline-flex max-w-full items-center gap-0">
-                <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: invoice.customerLastName ? `${invoice.customerLastName.length * 1.1 + 0.5}ch` : "9ch" }} />
+                <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: customerNameWidth(invoice.customerLastName || "", "9ch") }} />
                 <span className="shrink-0 text-sm font-bold">,</span>
-                <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: invoice.customerFirstName ? `${invoice.customerFirstName.length * 1.1 + 0.5}ch` : "10ch" }} />
+                <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: customerNameWidth(invoice.customerFirstName || "", "10ch") }} />
               </div> : <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field !p-0 text-sm font-bold uppercase" />}
               <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className={`invoice-field !p-0 text-xs text-slate-600${invoice.customerEmail.trim() ? "" : " no-print"}`} />
             </>}
