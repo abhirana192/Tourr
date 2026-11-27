@@ -161,10 +161,10 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
       {payments.map((payment) => {
         const isUploaded = uploadedPaymentIds.has(payment.id);
         const hasUnsavedChanges = editedPaymentIds.has(payment.id);
-        const isCompact = isUploaded && !hasUnsavedChanges && expandedPaymentId !== payment.id;
+        const isCompact = isUploaded && expandedPaymentId !== payment.id;
         const activityName = items.find((item) => item.id === payment.itemId)?.description.trim();
         const methodName = payment.method === "Other" ? payment.otherMethod.trim() || "Other" : payment.method;
-        return <div key={payment.id} className={`rounded-lg border bg-white p-3 sm:p-4 ${isUploaded && !isCompact ? "border-sky-300 ring-1 ring-sky-100" : "border-slate-200"}`}>
+        return <div key={payment.id} className={`rounded-lg border p-3 sm:p-4 ${hasUnsavedChanges ? "border-amber-300 bg-amber-50/40" : isUploaded && !isCompact ? "border-sky-300 bg-white ring-1 ring-sky-100" : "border-slate-200 bg-white"}`}>
           {isCompact ? <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span className="font-semibold tabular-nums text-slate-900">${Number(payment.amount).toFixed(2)}</span>
@@ -173,15 +173,22 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
               {activityName && <span className="text-slate-500">{activityName}</span>}
               {payment.receipts.length > 0 && <span className="text-xs text-slate-500">{payment.receipts.length} receipt{payment.receipts.length === 1 ? "" : "s"}</span>}
               {payment.remarks?.trim() && <span className="max-w-full truncate text-xs text-slate-500">{payment.remarks.trim()}</span>}
+              {hasUnsavedChanges && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Unsaved changes</span>}
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={() => setExpandedPaymentId(payment.id)}>Edit</Button>
+            <div className="flex shrink-0 gap-2">
+              {hasUnsavedChanges && <Button type="button" size="sm" disabled={Boolean(savingPaymentId)} onClick={() => void savePayment(payment.id)}>{savingPaymentId === payment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save changes</Button>}
+              <Button type="button" variant="outline" size="sm" onClick={() => setExpandedPaymentId(payment.id)}>{hasUnsavedChanges ? "Continue editing" : "Edit"}</Button>
+            </div>
           </div> : <>
             <div className={`mb-4 flex flex-wrap items-start justify-between gap-3 rounded-md border-l-4 px-3 py-2.5 ${isUploaded ? "border-l-sky-600 border-y border-r border-sky-200 bg-sky-50" : "border-l-slate-400 border-y border-r border-slate-200 bg-slate-50"}`}>
               <div>
                 <p className={`text-sm font-semibold ${isUploaded ? "text-sky-950" : "text-slate-900"}`}>{isUploaded ? "Editing uploaded payment" : "New payment"}</p>
                 <p className={`mt-0.5 text-xs ${isUploaded ? "text-sky-800" : "text-slate-500"}`}>{hasUnsavedChanges ? "Changes not saved yet. Save payment to update the uploaded record." : isUploaded ? "This payment is already uploaded. Save to confirm any changes." : "Complete the details and save to upload this payment."}</p>
               </div>
-              {isUploaded && <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${hasUnsavedChanges ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900"}`}>{hasUnsavedChanges ? "Unsaved changes" : "Uploaded"}</span>}
+              <div className="flex items-center gap-2">
+                {isUploaded && <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${hasUnsavedChanges ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900"}`}>{hasUnsavedChanges ? "Unsaved changes" : "Uploaded"}</span>}
+                {isUploaded && <Button type="button" variant="outline" size="sm" disabled={Boolean(savingPaymentId)} onClick={() => setExpandedPaymentId("")}>Back</Button>}
+              </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-[minmax(110px,0.7fr)_minmax(140px,0.9fr)_minmax(160px,1fr)_minmax(150px,1fr)_36px]">
               <label className="text-xs font-medium text-slate-600">Amount<Input className="mt-1 h-9 text-sm" type="number" min="0" step="0.01" value={payment.amount || ""} onChange={(event) => updatePayment(payment.id, { amount: Number(event.target.value) || 0 })} /></label>
