@@ -10,6 +10,14 @@ export type InvoicePaymentReceipt = {
   dataUrl?: string;
 };
 
+export type InvoicePaymentRefund = {
+  id: string;
+  amount: number;
+  date: string;
+  method: InvoicePaymentMethod;
+  otherMethod: string;
+};
+
 export type InvoicePayment = {
   id: string;
   itemId?: string;
@@ -18,14 +26,27 @@ export type InvoicePayment = {
   method: InvoicePaymentMethod;
   otherMethod: string;
   remarks?: string;
+  refunds?: InvoicePaymentRefund[];
   receipts: InvoicePaymentReceipt[];
 };
+
+export const invoicePaymentRefundTotal = (refunds: unknown) => {
+  if (!Array.isArray(refunds)) return 0;
+  return refunds.reduce((total, value) => {
+    if (!value || typeof value !== "object") return total;
+    return total + Math.max(0, Number((value as InvoicePaymentRefund).amount) || 0);
+  }, 0);
+};
+
+export const invoicePaymentNet = (payment: InvoicePayment) => Math.max(0,
+  (Number(payment.amount) || 0) - invoicePaymentRefundTotal(payment.refunds),
+);
 
 export const invoicePaymentTotal = (payments: unknown) => {
   if (!Array.isArray(payments)) return 0;
   return payments.reduce((total, value) => {
     if (!value || typeof value !== "object") return total;
-    return total + Math.max(0, Number((value as InvoicePayment).amount) || 0);
+    return total + invoicePaymentNet(value as InvoicePayment);
   }, 0);
 };
 
@@ -34,6 +55,6 @@ export const calculateInvoiceBalanceDue = (totalAfterTax: number, paymentCredit:
 
 export const invoicePaymentMethodsForItem = (itemId: string, payments: InvoicePayment[]) => [...new Set(
   payments
-    .filter((payment) => payment.itemId === itemId && Number(payment.amount) > 0)
+    .filter((payment) => payment.itemId === itemId && invoicePaymentNet(payment) > 0)
     .map((payment) => payment.method === "Other" ? payment.otherMethod.trim() || "Other" : payment.method),
 )];

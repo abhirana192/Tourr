@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
-import { calculateInvoiceBalanceDue, invoicePaymentMethodsForItem, type InvoicePayment } from "../../shared/invoicePayments";
+import { calculateInvoiceBalanceDue, invoicePaymentMethodsForItem, invoicePaymentRefundTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import {
   Dialog,
   DialogContent,
@@ -727,6 +727,10 @@ export default function Invoices() {
     }
     if (!isQuotation && payments.some((payment) => Number(payment.amount) <= 0 || !payment.date || (payment.method === "Other" && !payment.otherMethod.trim()))) {
       toast.error("Complete each payment amount, date, and payment method before saving");
+      return null;
+    }
+    if (!isQuotation && payments.some((payment) => invoicePaymentRefundTotal(payment.refunds) > Number(payment.amount) || (payment.refunds || []).some((refund) => Number(refund.amount) <= 0 || !refund.date || (refund.method === "Other" && !refund.otherMethod.trim())))) {
+      toast.error("Complete each refund amount, date, and method, and keep total refunds within the original payment amount");
       return null;
     }
     setSaving(true);

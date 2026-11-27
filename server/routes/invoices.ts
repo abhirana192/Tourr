@@ -132,7 +132,7 @@ export const saveInvoice: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error("Error saving invoice:", error);
     const errorMessage = error instanceof Error ? error.message : "Failed to save invoice";
-    const invalidPayment = error instanceof Error && /payment|receipt/i.test(error.message);
+    const invalidPayment = error instanceof Error && /payment|refund|receipt/i.test(error.message);
     const conflict = /already exists|Only accepted quotations|already been converted|no longer exists|cannot change type|converted quotation cannot be changed/.test(errorMessage);
     res.status(invalidPayment ? 400 : conflict ? 409 : 500).json({ error: invalidPayment || conflict ? errorMessage : "Failed to save invoice" });
   }

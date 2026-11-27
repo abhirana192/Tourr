@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Download, FilePlus2, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { Download, FilePlus2, Loader2, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { invoicePaymentTotal, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentMethod, type InvoicePaymentReceipt } from "../../shared/invoicePayments";
+import { invoicePaymentNet, invoicePaymentRefundTotal, invoicePaymentTotal, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentMethod, type InvoicePaymentReceipt } from "../../shared/invoicePayments";
 
 type Item = { id: string; description: string };
 
@@ -84,10 +84,38 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
   };
 
   const removePayment = (id: string) => {
-    if (!window.confirm("Delete this payment? Its receipt attachments will also be removed when you save the invoice. This cannot be undone after saving.")) return;
+    if (!window.confirm("Delete this payment? Its refund records and receipt attachments will also be removed when you save the invoice. This cannot be undone after saving.")) return;
     setUploadedPaymentIds((current) => new Set([...current].filter((savedId) => savedId !== id)));
     setEditedPaymentIds((current) => new Set([...current].filter((editedId) => editedId !== id)));
     onChange(payments.filter((payment) => payment.id !== id));
+  };
+
+  const addRefund = (payment: InvoicePayment) => {
+    const remainingAmount = Math.max(0, payment.amount - invoicePaymentRefundTotal(payment.refunds));
+    if (!remainingAmount) {
+      toast.error("This payment has no refundable amount remaining.");
+      return;
+    }
+    updatePayment(payment.id, {
+      refunds: [...(payment.refunds || []), {
+        id: crypto.randomUUID(),
+        amount: remainingAmount,
+        date: localDate(),
+        method: payment.method,
+        otherMethod: payment.otherMethod,
+      }],
+    });
+  };
+
+  const updateRefund = (payment: InvoicePayment, refundId: string, changes: Partial<NonNullable<InvoicePayment["refunds"]>[number]>) => {
+    updatePayment(payment.id, {
+      refunds: (payment.refunds || []).map((refund) => refund.id === refundId ? { ...refund, ...changes } : refund),
+    });
+  };
+
+  const removeRefund = (payment: InvoicePayment, refundId: string) => {
+    if (!window.confirm("Remove this refund record? It will be deleted when you save the invoice.")) return;
+    updatePayment(payment.id, { refunds: (payment.refunds || []).filter((refund) => refund.id !== refundId) });
   };
 
   const addReceipts = async (payment: InvoicePayment, files: FileList | null) => {
@@ -165,12 +193,14 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
         const isCompact = isUploaded && expandedPaymentId !== payment.id;
         const activityName = items.find((item) => item.id === payment.itemId)?.description.trim();
         const methodName = payment.method === "Other" ? payment.otherMethod.trim() || "Other" : payment.method;
+        const refundTotal = invoicePaymentRefundTotal(payment.refunds);
         return <div key={payment.id} className={`rounded-lg border p-3 sm:p-4 ${hasUnsavedChanges ? "border-amber-300 bg-amber-50/40" : isUploaded && !isCompact ? "border-sky-300 bg-white ring-1 ring-sky-100" : "border-slate-200 bg-white"}`}>
           {isCompact ? <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span className="font-semibold tabular-nums text-slate-900">${Number(payment.amount).toFixed(2)}</span>
               <span className="text-slate-600">{payment.date}</span>
               <span className="text-slate-700">{methodName}</span>
+              {refundTotal > 0 && <span className="text-rose-700">Refunded ${refundTotal.toFixed(2)} · Net ${invoicePaymentNet(payment).toFixed(2)}</span>}
               {activityName && <span className="text-slate-500">{activityName}</span>}
               {payment.receipts.length > 0 && <span className="text-xs text-slate-500">{payment.receipts.length} receipt{payment.receipts.length === 1 ? "" : "s"}</span>}
               {payment.remarks?.trim() && <span className="max-w-full truncate text-xs text-slate-500">{payment.remarks.trim()}</span>}
@@ -205,6 +235,26 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
             </div>
             {payment.method === "Other" && <label className="mt-3 block max-w-sm text-xs font-medium text-slate-600">Specify method<Input className="mt-1 h-9 text-sm" value={payment.otherMethod} onChange={(event) => updatePayment(payment.id, { otherMethod: event.target.value })} placeholder="Enter payment method" /></label>}
             <label className="mt-3 block text-xs font-medium text-slate-600">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal" maxLength={1000} value={payment.remarks || ""} onChange={(event) => updatePayment(payment.id, { remarks: event.target.value })} placeholder="Optional internal note about this payment" /></label>
+            <div className="mt-4 rounded-md border border-rose-200 bg-rose-50/40 p-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-rose-950">Refunds</p>
+                  <p className="mt-0.5 text-xs text-rose-800">${refundTotal.toFixed(2)} refunded · ${Math.max(0, Number(payment.amount) - refundTotal).toFixed(2)} remaining refundable</p>
+                </div>
+                <Button type="button" variant="outline" size="sm" disabled={refundTotal >= Number(payment.amount)} onClick={() => addRefund(payment)}><RotateCcw className="h-4 w-4" /> Add refund</Button>
+              </div>
+              {(payment.refunds || []).map((refund) => <div key={refund.id} className="mb-2 rounded-md border border-rose-100 bg-white p-3 last:mb-0">
+                <div className="grid gap-3 sm:grid-cols-[minmax(100px,0.7fr)_minmax(140px,0.9fr)_minmax(160px,1fr)_36px]">
+                  <label className="text-xs font-medium text-slate-600">Refund amount<Input className="mt-1 h-9 text-sm" type="number" min="0" max={Math.max(0, Number(payment.amount) - invoicePaymentRefundTotal((payment.refunds || []).filter((entry) => entry.id !== refund.id)))} step="0.01" value={refund.amount || ""} onChange={(event) => updateRefund(payment, refund.id, { amount: Number(event.target.value) || 0 })} /></label>
+                  <label className="text-xs font-medium text-slate-600">Refund date<Input className="mt-1 h-9 text-sm" type="date" value={refund.date} onChange={(event) => updateRefund(payment, refund.id, { date: event.target.value })} /></label>
+                  <label className="text-xs font-medium text-slate-600">Refund method<select className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={refund.method} onChange={(event) => updateRefund(payment, refund.id, { method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
+                    {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
+                  </select></label>
+                  <Button type="button" variant="ghost" size="icon" aria-label="Remove refund" className="mt-4 self-start text-slate-500 hover:text-red-600" onClick={() => removeRefund(payment, refund.id)}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+                {refund.method === "Other" && <label className="mt-3 block max-w-sm text-xs font-medium text-slate-600">Specify refund method<Input className="mt-1 h-9 text-sm" value={refund.otherMethod} onChange={(event) => updateRefund(payment, refund.id, { otherMethod: event.target.value })} placeholder="Enter refund method" /></label>}
+              </div>)}
+            </div>
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
               <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
                 <FilePlus2 className="h-4 w-4" /> {uploading ? "Adding receipt…" : "Attach receipt"}

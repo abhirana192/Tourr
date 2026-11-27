@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
-import { calculateInvoiceBalanceDue, PAYMENT_METHODS } from "../shared/invoicePayments";
+import { calculateInvoiceBalanceDue, invoicePaymentRefundTotal, PAYMENT_METHODS } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, "Tour Manager")
@@ -906,7 +906,8 @@ function createTourFromInvoice(
 }
 
 type InvoicePaymentReceipt = { id: string; name: string; type: string; size: number; dataUrl?: string };
-type InvoicePayment = { id: string; itemId?: string; amount: number; date: string; method: string; otherMethod: string; remarks: string; receipts: InvoicePaymentReceipt[] };
+type InvoicePaymentRefund = { id: string; amount: number; date: string; method: string; otherMethod: string };
+type InvoicePayment = { id: string; itemId?: string; amount: number; date: string; method: string; otherMethod: string; remarks: string; refunds: InvoicePaymentRefund[]; receipts: InvoicePaymentReceipt[] };
 
 function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: string, invoice: Record<string, unknown>) {
   const rawPayments = Array.isArray(invoice.payments) ? invoice.payments : [];
@@ -929,6 +930,20 @@ function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: strin
     if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(Date.parse(date))) throw new Error("Each payment needs a positive amount and valid date.");
     if (!PAYMENT_METHODS.includes(method as (typeof PAYMENT_METHODS)[number])) throw new Error("Choose a valid payment method.");
     if (method === "Other" && !otherMethod.trim()) throw new Error("Specify the other payment method.");
+    const refunds: InvoicePaymentRefund[] = Array.isArray(payment.refunds) ? payment.refunds.flatMap((value) => {
+      if (!value || typeof value !== "object") return [];
+      const refund = value as Record<string, unknown>;
+      const refundId = String(refund.id || "");
+      const refundAmount = Number(refund.amount);
+      const refundDate = String(refund.date || "");
+      const refundMethod = String(refund.method || "");
+      const refundOtherMethod = String(refund.otherMethod || "");
+      if (!refundId || !Number.isFinite(refundAmount) || refundAmount <= 0 || !Number.isFinite(Date.parse(refundDate))) throw new Error("Each refund needs a positive amount and valid date.");
+      if (!PAYMENT_METHODS.includes(refundMethod as (typeof PAYMENT_METHODS)[number])) throw new Error("Choose a valid refund method.");
+      if (refundMethod === "Other" && !refundOtherMethod.trim()) throw new Error("Specify the other refund method.");
+      return [{ id: refundId, amount: refundAmount, date: refundDate, method: refundMethod, otherMethod: refundOtherMethod.trim().slice(0, 120) }];
+    }) : [];
+    if (invoicePaymentRefundTotal(refunds) > amount) throw new Error("Total refunds cannot exceed the original payment amount.");
     const receipts: InvoicePaymentReceipt[] = Array.isArray(payment.receipts) ? payment.receipts.flatMap((value) => {
       if (!value || typeof value !== "object") return [];
       const receipt = value as Record<string, unknown>;
@@ -979,6 +994,7 @@ function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: strin
       method,
       otherMethod,
       remarks: String(payment.remarks || "").trim().slice(0, 1000),
+      refunds,
       receipts,
     }];
   });
