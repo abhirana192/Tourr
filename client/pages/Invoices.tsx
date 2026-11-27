@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
+import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
 import {
   Dialog,
   DialogContent,
@@ -404,6 +405,11 @@ export default function Invoices() {
   const subtotal = useMemo(() => invoiceSubtotal(invoice.items), [invoice.items]);
   const taxAmount = useMemo(() => invoiceTax(invoice.items), [invoice.items]);
   const balanceDue = subtotal + taxAmount - (Number(invoice.paymentCredit) || 0);
+  const invoiceTourDetails = {
+    ...emptyInvoiceTourDetails(),
+    ...invoice.tourDetails,
+    dnr: mealVoucherDnr(invoice.tourDetails?.dnr || "", getMealVoucherPurchases(invoice.items)),
+  };
   const isQuotation = invoice.documentType === "quotation";
   const documentLabel = isQuotation ? "Quotation" : "Invoice";
   const selectedTourPackage = TOUR_PACKAGES.find((entry) => entry.id === invoice.winterPackageId);
@@ -1230,9 +1236,9 @@ export default function Invoices() {
     const convertedInvoice = entry.convertedToInvoiceId ? savedInvoices.find((saved) => saved.id === entry.convertedToInvoiceId) : null;
     return <div key={entry.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${active ? "border-emerald-300 bg-emerald-50" : "border-slate-200"}`}>
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-slate-900">{isSavedQuotation ? entry.quotationName || "Unnamed quotation" : entry.customerName || "Unnamed customer"}</p>
+        <p className="truncate text-sm font-semibold text-slate-900">{isSavedQuotation ? entry.quotationName || "Unnamed quotation" : entry.customerName || "Unnamed customer"}{isSavedQuotation && entry.status === "accepted" && <span className="ml-2 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-emerald-800">Accepted</span>}</p>
         <p className="truncate text-xs text-slate-600">{isSavedQuotation ? "Quotation" : "Invoice"} {reference || "Unnumbered"}{entry.description ? ` · ${entry.description}` : ""}</p>
-        <p className="text-xs text-slate-500">{isSavedQuotation ? `Status: ${entry.status || "Draft"}` : "Invoice"} · Saved {savedAt ? new Date(savedAt).toLocaleDateString() : "date unavailable"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}{convertedInvoice ? ` · Converted to ${convertedInvoice.invoiceNumber}` : ""}</p>
+        <p className="text-xs text-slate-500">{isSavedQuotation ? `Status: ${entry.status === "accepted" ? "Accepted" : entry.status || "Draft"}` : "Invoice"} · Saved {savedAt ? new Date(savedAt).toLocaleDateString() : "date unavailable"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}{convertedInvoice ? ` · Converted to invoice ${convertedInvoice.invoiceNumber || "Unnumbered"}` : ""}</p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
         <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => openExistingGuestInvoice(entry)}>{active ? "Editing" : "Open / edit"}</Button>
@@ -1841,7 +1847,7 @@ export default function Invoices() {
           </section>
 
           <InvoiceScheduleDetailsFields
-            details={invoice.tourDetails || emptyInvoiceTourDetails()}
+            details={invoiceTourDetails}
             guestCount={Math.max(1, Number(invoice.guestCount) || 1)}
             onChange={updateTourDetails}
             onArrivalDateChange={updateArrivalDate}
