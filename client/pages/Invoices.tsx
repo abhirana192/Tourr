@@ -1745,11 +1745,11 @@ export default function Invoices() {
               </div>)}
               <Button type="button" variant="outline" size="sm" onClick={addItem}><Plus className="h-4 w-4" /> Add activity</Button>
             </div>
-            {invoice.documentType === "invoice" && <InvoicePaymentsEditor invoiceId={invoice.id} items={visibleInvoiceItems} payments={payments} legacyCredit={Number(invoice.paymentCredit) || 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} />}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="text-sm font-medium">GST (5%)<div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 font-normal">{currency(taxAmount)}</div></div>
               <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(subtotal + taxAmount)}</div>
             </div>
+            {invoice.documentType === "invoice" && <InvoicePaymentsEditor invoiceId={invoice.id} items={visibleInvoiceItems} payments={payments} legacyCredit={Number(invoice.paymentCredit) || 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} />}
             <label className="block text-sm font-medium">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} /></label>
             <label className="block text-sm font-medium">Booking payment policy and terms<textarea className="mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} /></label>
           </div>}
@@ -1938,8 +1938,6 @@ export default function Invoices() {
             </tbody>
           </table>
 
-          {!isQuotation && <div className="no-print mt-3"><InvoicePaymentsEditor invoiceId={invoice.id} items={visibleInvoiceItems} payments={payments} legacyCredit={Number(invoice.paymentCredit) || 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} /></div>}
-
           <div className="mt-0 grid grid-cols-[1.35fr_1fr]">
             <label className="invoice-remarks-box border border-slate-600 p-1 text-[9px] font-bold">Remarks:
               <textarea value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} className="invoice-field invoice-screen-textarea invoice-remarks mt-1 h-[42px] resize-y align-top font-normal" /><div className="invoice-print-text invoice-remarks-print mt-1">{invoice.remarks}</div>
@@ -1959,6 +1957,8 @@ export default function Invoices() {
               </tbody>
             </table>
           </div>
+
+          {!isQuotation && <div className="no-print mt-4"><InvoicePaymentsEditor invoiceId={invoice.id} items={visibleInvoiceItems} payments={payments} legacyCredit={Number(invoice.paymentCredit) || 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} /></div>}
 
           <label className="invoice-terms-box mt-1 block text-[8px] leading-[1.15] text-slate-700">Booking Payment Policy & Terms:
             <textarea value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} className="invoice-field invoice-screen-textarea invoice-terms mt-1 h-[92px] min-h-[92px] resize-y whitespace-pre-wrap text-[8px] leading-[1.15]" /><div className="invoice-print-text invoice-terms-print mt-1">{invoice.terms}</div>

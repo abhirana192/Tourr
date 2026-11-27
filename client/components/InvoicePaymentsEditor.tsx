@@ -110,46 +110,60 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
     }
   };
 
-  return <section className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
+  return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
       <div>
-        <h3 className="text-sm font-semibold">Payments by activity</h3>
-        <p className="text-xs text-slate-600">Add deposits or later payments to the activity they cover. Receipt files are saved with the invoice.</p>
+        <h3 className="text-base font-semibold text-slate-900">Payments received</h3>
+        <p className="mt-1 max-w-2xl text-sm text-slate-500">Record each payment against the activity it covers and attach its receipt.</p>
       </div>
-      <span className="text-sm font-semibold">Recorded: ${total.toFixed(2)}</span>
+      <div className="min-w-36 rounded-lg bg-emerald-50 px-4 py-2 text-right">
+        <p className="text-xs font-medium uppercase tracking-wide text-emerald-800">Recorded total</p>
+        <p className="mt-0.5 text-lg font-semibold tabular-nums text-emerald-950">${total.toFixed(2)}</p>
+      </div>
     </div>
-    {legacyCredit > 0 && <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
-    {items.map((item) => {
-      const itemPayments = payments.filter((payment) => payment.itemId === item.id);
-      return <div key={item.id} className="space-y-2 rounded-md border bg-white p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-sm font-semibold">{item.description.trim() || "Unnamed activity"}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => addPayment(item.id)}><Plus className="h-4 w-4" /> Add payment</Button>
-        </div>
-        {itemPayments.map((payment) => <div key={payment.id} className="grid gap-2 rounded border border-slate-200 p-2 sm:grid-cols-[100px_150px_1fr_auto]">
-          <label className="text-xs font-medium">Amount<Input className="mt-1 h-8" type="number" min="0" step="0.01" value={payment.amount || ""} onChange={(event) => updatePayment(payment.id, { amount: Number(event.target.value) || 0 })} /></label>
-          <label className="text-xs font-medium">Date<Input className="mt-1 h-8" type="date" value={payment.date} onChange={(event) => updatePayment(payment.id, { date: event.target.value })} /></label>
-          <div className="grid gap-2 sm:grid-cols-[minmax(130px,1fr)_minmax(120px,1fr)]">
-            <label className="text-xs font-medium">Payment method<select className="mt-1 h-8 w-full rounded-md border border-input bg-background px-2 text-xs" value={payment.method} onChange={(event) => updatePayment(payment.id, { method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
-              {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
-            </select></label>
-            {payment.method === "Other" && <label className="text-xs font-medium">Specify method<Input className="mt-1 h-8" value={payment.otherMethod} onChange={(event) => updatePayment(payment.id, { otherMethod: event.target.value })} placeholder="Enter payment method" /></label>}
+    {legacyCredit > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
+    <div className="space-y-3">
+      {items.map((item) => {
+        const itemPayments = payments.filter((payment) => payment.itemId === item.id);
+        return <div key={item.id} className="overflow-hidden rounded-xl border border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Activity</p>
+              <p className="mt-0.5 break-words text-sm font-semibold text-slate-900">{item.description.trim() || "Unnamed activity"}</p>
+            </div>
+            <Button type="button" variant="outline" size="sm" className="shrink-0 bg-white" onClick={() => addPayment(item.id)}><Plus className="h-4 w-4" /> Add payment</Button>
           </div>
-          <Button type="button" variant="ghost" size="icon" aria-label="Remove payment" className="self-end" onClick={() => removePayment(payment.id)}><Trash2 className="h-4 w-4" /></Button>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-4">
-            <label className="inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-xs font-medium hover:bg-slate-50">
-              <FilePlus2 className="h-3.5 w-3.5" /> {uploading ? "Adding receipt…" : "Upload receipt"}
-              <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple disabled={uploading} onChange={(event) => { void addReceipts(payment, event.currentTarget.files); event.currentTarget.value = ""; }} />
-            </label>
-            {payment.receipts.map((receipt) => <span key={receipt.id} className="inline-flex max-w-full items-center gap-1 rounded bg-slate-100 px-2 py-1 text-xs">
-              <button type="button" className="max-w-48 truncate underline" onClick={() => void openReceipt(receipt)}>{receipt.name}</button>
-              <button type="button" aria-label={`Remove receipt ${receipt.name}`} className="text-slate-500 hover:text-red-600" onClick={() => updatePayment(payment.id, { receipts: payment.receipts.filter((entry) => entry.id !== receipt.id) })}><Trash2 className="h-3 w-3" /></button>
-              {!receipt.dataUrl && <Download className="h-3 w-3 text-slate-400" />}
-            </span>)}
+          <div className="space-y-3 p-3 sm:p-4">
+            {itemPayments.map((payment) => <div key={payment.id} className="rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
+              <div className="grid gap-3 sm:grid-cols-[minmax(110px,0.7fr)_minmax(150px,0.9fr)_minmax(160px,1fr)_36px]">
+                <label className="text-xs font-medium text-slate-600">Amount<Input className="mt-1.5 h-10 text-sm" type="number" min="0" step="0.01" value={payment.amount || ""} onChange={(event) => updatePayment(payment.id, { amount: Number(event.target.value) || 0 })} /></label>
+                <label className="text-xs font-medium text-slate-600">Payment date<Input className="mt-1.5 h-10 text-sm" type="date" value={payment.date} onChange={(event) => updatePayment(payment.id, { date: event.target.value })} /></label>
+                <div className="grid gap-3 sm:grid-cols-[minmax(130px,1fr)_minmax(120px,1fr)]">
+                  <label className="text-xs font-medium text-slate-600">Payment method<select className="mt-1.5 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={payment.method} onChange={(event) => updatePayment(payment.id, { method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
+                    {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
+                  </select></label>
+                  {payment.method === "Other" && <label className="text-xs font-medium text-slate-600">Specify method<Input className="mt-1.5 h-10 text-sm" value={payment.otherMethod} onChange={(event) => updatePayment(payment.id, { otherMethod: event.target.value })} placeholder="Enter payment method" /></label>}
+                </div>
+                <Button type="button" variant="ghost" size="icon" aria-label="Remove payment" className="mt-5 self-start text-slate-500 hover:text-red-600" onClick={() => removePayment(payment.id)}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
+                  <FilePlus2 className="h-4 w-4" /> {uploading ? "Adding receipt…" : "Attach receipt"}
+                  <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple disabled={uploading} onChange={(event) => { void addReceipts(payment, event.currentTarget.files); event.currentTarget.value = ""; }} />
+                </label>
+                <span className="text-xs text-slate-500">JPG, PNG or PDF</span>
+                {payment.receipts.map((receipt) => <span key={receipt.id} className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700">
+                  <button type="button" className="max-w-48 truncate font-medium underline underline-offset-2" onClick={() => void openReceipt(receipt)}>{receipt.name}</button>
+                  <button type="button" aria-label={`Remove receipt ${receipt.name}`} className="text-slate-500 hover:text-red-600" onClick={() => updatePayment(payment.id, { receipts: payment.receipts.filter((entry) => entry.id !== receipt.id) })}><Trash2 className="h-3.5 w-3.5" /></button>
+                  {!receipt.dataUrl && <Download className="h-3.5 w-3.5 text-slate-400" />}
+                </span>)}
+              </div>
+            </div>)}
+            {itemPayments.length === 0 && <p className="px-1 py-1 text-sm text-slate-500">No payments recorded for this activity yet.</p>}
           </div>
-        </div>)}
-      </div>;
-    })}
-    {items.length === 0 && <p className="text-xs text-slate-500">Add an activity before recording a payment.</p>}
+        </div>;
+      })}
+    </div>
+    {items.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center text-sm text-slate-500">Add an activity before recording a payment.</p>}
   </section>;
 }
