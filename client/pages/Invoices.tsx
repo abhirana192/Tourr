@@ -761,6 +761,7 @@ export default function Invoices() {
           ? { ...entry, convertedToInvoiceId: result.id, updatedAt: result.updatedAt }
           : entry),
       ]);
+      window.dispatchEvent(new Event("invoice-saved"));
       toast.success(successMessage || (result.documentType === "invoice" && !invoice.tourId
         ? "Invoice saved and tour added to Schedule"
         : `${result.documentType === "quotation" ? "Quotation" : "Invoice"} saved`));

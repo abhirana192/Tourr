@@ -333,6 +333,18 @@ export default function Schedule() {
     }
   };
 
+  useEffect(() => {
+    const refreshTours = () => {
+      void fetchTours(searchDateFrom, searchDateTo, searchInvoice, searchName);
+    };
+    window.addEventListener("invoice-saved", refreshTours);
+    window.addEventListener("focus", refreshTours);
+    return () => {
+      window.removeEventListener("invoice-saved", refreshTours);
+      window.removeEventListener("focus", refreshTours);
+    };
+  }, [searchDateFrom, searchDateTo, searchInvoice, searchName]);
+
   const handleDateFromChange = (value: string) => {
     setSearchDateFrom(value);
     fetchTours(value, searchDateTo, searchInvoice, searchName);
