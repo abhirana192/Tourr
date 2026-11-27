@@ -172,7 +172,13 @@ const INVOICE_ACTIVITY_OPTIONS = Array.from(new Map([
   "B - Breakfast",
   "Y - Dinner",
   "MP - 2 Breakfast + 2 Dinner",
-].map((activity) => [activity.trim().toLowerCase(), activity])).values()).sort((a, b) => a.localeCompare(b));
+].map((activity) => [activity.trim().toLowerCase(), activity])).values());
+const TOUR_ACTIVITY_OPTIONS = INVOICE_ACTIVITY_OPTIONS
+  .filter((activity) => !/^(B|Y|MP)\s*-\s/i.test(activity))
+  .sort((a, b) => a.localeCompare(b));
+const MEAL_VOUCHER_ACTIVITY_OPTIONS = INVOICE_ACTIVITY_OPTIONS
+  .filter((activity) => /^(B|Y|MP)\s*-\s/i.test(activity))
+  .sort((a, b) => a.localeCompare(b));
 const CUSTOM_ACTIVITY_VALUE = "__custom_activity__";
 
 const invoiceTax = (items: InvoiceItem[]) => Math.round(Math.max(0, invoiceSubtotal(items)) * 0.05 * 100) / 100;
@@ -1446,7 +1452,12 @@ export default function Invoices() {
       {item.kind === "custom" ? <div className="flex min-w-0 gap-1">
         <select aria-label="Choose or enter an activity" value={item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || ""} onChange={(event) => updateActivityItem(item.id, event.target.value)} className="invoice-field min-w-0 flex-1 rounded border border-slate-300 bg-white text-xs">
           <option value="">Choose an activity</option>
-          {INVOICE_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+          <optgroup label="Tour activities">
+            {TOUR_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+          </optgroup>
+          <optgroup label="Meal vouchers">
+            {MEAL_VOUCHER_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+          </optgroup>
           <option value={CUSTOM_ACTIVITY_VALUE}>Custom activity…</option>
         </select>
         {item.activityKey === "custom" && <textarea aria-label="Custom activity name" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description min-w-0 flex-1 text-xs" placeholder="Type activity" />}
