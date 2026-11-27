@@ -1842,10 +1842,7 @@ export default function Invoices() {
             details={invoice.tourDetails || emptyInvoiceTourDetails()}
             guestCount={Math.max(1, Number(invoice.guestCount) || 1)}
             onChange={updateTourDetails}
-            onArrivalDateChange={(arrivalDate) => {
-              updateTourDetails({ arrivalDate });
-              updateTourNights(arrivalDate, invoice.tourDetails?.departureDate || invoice.periodEnd);
-            }}
+            onArrivalDateChange={updateArrivalDate}
             onDepartureDateChange={(departureDate) => {
               updateTourDetails({ departureDate });
               updateTourNights(invoice.tourDetails?.arrivalDate || invoice.periodStart, departureDate);
