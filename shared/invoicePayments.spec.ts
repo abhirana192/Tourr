@@ -16,4 +16,10 @@ describe("invoice payments", () => {
     expect(invoicePaymentMethodsForItem("activity-1", payments)).toEqual(["Cash", "Money order"]);
     expect(invoicePaymentMethodsForItem("activity-2", payments)).toEqual([]);
   });
+
+  it("keeps unassigned payments off activity method labels", () => {
+    expect(invoicePaymentMethodsForItem("activity-1", [
+      { id: "p4", amount: 40, date: "2026-06-22", method: "Bank", otherMethod: "", receipts: [] },
+    ])).toEqual([]);
+  });
 });

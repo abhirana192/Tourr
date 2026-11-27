@@ -12,11 +12,12 @@ export type InvoicePaymentReceipt = {
 
 export type InvoicePayment = {
   id: string;
-  itemId: string;
+  itemId?: string;
   amount: number;
   date: string;
   method: InvoicePaymentMethod;
   otherMethod: string;
+  remarks?: string;
   receipts: InvoicePaymentReceipt[];
 };
 

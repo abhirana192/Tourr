@@ -906,7 +906,7 @@ function createTourFromInvoice(
 }
 
 type InvoicePaymentReceipt = { id: string; name: string; type: string; size: number; dataUrl?: string };
-type InvoicePayment = { id: string; itemId: string; amount: number; date: string; method: string; otherMethod: string; receipts: InvoicePaymentReceipt[] };
+type InvoicePayment = { id: string; itemId?: string; amount: number; date: string; method: string; otherMethod: string; remarks: string; receipts: InvoicePaymentReceipt[] };
 
 function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: string, invoice: Record<string, unknown>) {
   const rawPayments = Array.isArray(invoice.payments) ? invoice.payments : [];
@@ -920,7 +920,8 @@ function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: strin
     const payment = value as Record<string, unknown>;
     const id = String(payment.id || "");
     const itemId = String(payment.itemId || "");
-    if (!id || !itemIds.has(itemId)) return [];
+    if (!id) return [];
+    if (itemId && !itemIds.has(itemId)) throw new Error("Choose an activity from this invoice or leave the activity blank.");
     const amount = Number(payment.amount);
     const date = String(payment.date || "");
     const method = String(payment.method || "");
@@ -972,11 +973,12 @@ function persistInvoicePaymentReceipts(database: SqlJsDatabase, invoiceId: strin
     }) : [];
     return [{
       id,
-      itemId,
+      ...(itemId ? { itemId } : {}),
       amount,
       date,
       method,
       otherMethod,
+      remarks: String(payment.remarks || "").trim().slice(0, 1000),
       receipts,
     }];
   });

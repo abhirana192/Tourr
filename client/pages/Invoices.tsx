@@ -481,7 +481,7 @@ export default function Invoices() {
     setInvoiceSaved(false);
     if (key === "items") {
       const itemIds = new Set((value as InvoiceItem[]).map((item) => item.id));
-      if ((invoice.payments || []).some((payment) => !itemIds.has(payment.itemId))) {
+      if ((invoice.payments || []).some((payment) => payment.itemId && !itemIds.has(payment.itemId))) {
         toast.error("Remove payments linked to an activity before removing or replacing that activity");
         return;
       }
@@ -717,7 +717,7 @@ export default function Invoices() {
     scrollToInvoicePaper();
   };
 
-  const saveInvoice = async () => {
+  const saveInvoice = async ({ successMessage, keepEditing = false }: { successMessage?: string; keepEditing?: boolean } = {}) => {
     if (isQuotation && !(invoice.quotationName || "").trim()) {
       toast.error("Enter a unique name for this quotation before saving");
       return null;
@@ -766,10 +766,10 @@ export default function Invoices() {
           ? { ...entry, convertedToInvoiceId: result.id, updatedAt: result.updatedAt }
           : entry),
       ]);
-      toast.success(result.documentType === "invoice" && !invoice.tourId
+      toast.success(successMessage || (result.documentType === "invoice" && !invoice.tourId
         ? "Invoice saved and tour added to Schedule"
-        : `${result.documentType === "quotation" ? "Quotation" : "Invoice"} saved`);
-      if (workflowOpen && workflowStep === "edit") {
+        : `${result.documentType === "quotation" ? "Quotation" : "Invoice"} saved`));
+      if (!keepEditing && workflowOpen && workflowStep === "edit") {
         setTourSearch(result.customerName || result.quotationNumber || result.invoiceNumber);
         setDocumentStarted(false);
         setInvoice(createEmptyInvoice());
@@ -1592,7 +1592,7 @@ export default function Invoices() {
             </Button>}
             {!standalonePresetDraft && !editingPresetId && isQuotation && invoiceSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
             {!standalonePresetDraft && !editingPresetId && isQuotation && invoiceSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
-            {!editingPresetId && !standalonePresetDraft && <Button variant="outline" onClick={saveInvoice} disabled={saving}>
+            {!editingPresetId && !standalonePresetDraft && <Button variant="outline" onClick={() => void saveInvoice()} disabled={saving}>
               {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
             </Button>}
             <Button variant="outline" onClick={handlePrint} disabled={!canPrintDocument} title={!canPrintDocument ? `Save the ${documentLabel.toLowerCase()} before printing or saving as PDF` : undefined}>
@@ -1737,10 +1737,7 @@ export default function Invoices() {
             <div className="space-y-2">
               <div className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2 text-xs font-semibold text-slate-600"><span>Item</span><span>Qty</span><span>Price</span><span>Discount</span><span /></div>
               {visibleInvoiceItems.map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2">
-                <div className="min-w-0">
-                  {renderActivityInput(item)}
-                  {invoice.documentType === "invoice" && <InvoicePaymentsEditor invoiceId={invoice.id} items={[item]} payments={payments} legacyCredit={item.id === visibleInvoiceItems[0]?.id ? Number(invoice.paymentCredit) || 0 : 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} />}
-                </div>
+                <div className="min-w-0">{renderActivityInput(item)}</div>
                 <Input aria-label="Quantity" type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} />
                 <Input aria-label="Item price" type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} />
                 <Input aria-label="Item discount" type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.currentTarget))} />
@@ -1905,6 +1902,15 @@ export default function Invoices() {
             }}
           />
 
+          {!isQuotation && <InvoicePaymentsEditor
+            invoiceId={invoice.id}
+            items={visibleInvoiceItems}
+            payments={payments}
+            legacyCredit={Number(invoice.paymentCredit) || 0}
+            onChange={(nextPayments) => updateInvoice("payments", nextPayments)}
+            onSavePayment={async () => Boolean(await saveInvoice({ successMessage: "Payment uploaded", keepEditing: true }))}
+          />}
+
           <table className="invoice-table mt-2">
             <thead>
               <tr><th colSpan={2}>Description</th><th colSpan={2}>Period of Tour</th></tr>
@@ -1928,7 +1934,6 @@ export default function Invoices() {
                   <td colSpan={2} className="invoice-cell">
                     {renderActivityInput(item)}
                     {invoicePaymentMethodsForItem(item.id, payments).length > 0 && <><span className="no-print block pt-1 text-[9px] font-semibold text-slate-600">Paid via {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span><span className="invoice-print-text mt-1 text-[9px] font-semibold">Payment method: {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span></>}
-                    {!isQuotation && <InvoicePaymentsEditor invoiceId={invoice.id} items={[item]} payments={payments} legacyCredit={item.id === visibleInvoiceItems[0]?.id ? Number(invoice.paymentCredit) || 0 : 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} />}
                   </td>
                   <td className="invoice-cell"><input type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} className="invoice-field text-center text-xs" /></td>
                   <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
