@@ -1737,7 +1737,10 @@ export default function Invoices() {
             <div className="space-y-2">
               <div className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2 text-xs font-semibold text-slate-600"><span>Item</span><span>Qty</span><span>Price</span><span>Discount</span><span /></div>
               {visibleInvoiceItems.map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2">
-                {renderActivityInput(item)}
+                <div className="min-w-0">
+                  {renderActivityInput(item)}
+                  {invoice.documentType === "invoice" && <InvoicePaymentsEditor invoiceId={invoice.id} items={[item]} payments={payments} legacyCredit={item.id === visibleInvoiceItems[0]?.id ? Number(invoice.paymentCredit) || 0 : 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} />}
+                </div>
                 <Input aria-label="Quantity" type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} />
                 <Input aria-label="Item price" type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} />
                 <Input aria-label="Item discount" type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.currentTarget))} />
@@ -1749,7 +1752,6 @@ export default function Invoices() {
               <div className="text-sm font-medium">GST (5%)<div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 font-normal">{currency(taxAmount)}</div></div>
               <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(subtotal + taxAmount)}</div>
             </div>
-            {invoice.documentType === "invoice" && <InvoicePaymentsEditor invoiceId={invoice.id} items={visibleInvoiceItems} payments={payments} legacyCredit={Number(invoice.paymentCredit) || 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} />}
             <label className="block text-sm font-medium">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} /></label>
             <label className="block text-sm font-medium">Booking payment policy and terms<textarea className="mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} /></label>
           </div>}
@@ -1923,7 +1925,11 @@ export default function Invoices() {
               {visibleInvoiceItems.map((item) => {
       const net = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
                 return <tr key={item.id}>
-                  <td colSpan={2} className="invoice-cell">{renderActivityInput(item)}{invoicePaymentMethodsForItem(item.id, payments).length > 0 && <><span className="no-print block pt-1 text-[9px] font-semibold text-slate-600">Paid via {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span><span className="invoice-print-text mt-1 text-[9px] font-semibold">Payment method: {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span></>}</td>
+                  <td colSpan={2} className="invoice-cell">
+                    {renderActivityInput(item)}
+                    {invoicePaymentMethodsForItem(item.id, payments).length > 0 && <><span className="no-print block pt-1 text-[9px] font-semibold text-slate-600">Paid via {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span><span className="invoice-print-text mt-1 text-[9px] font-semibold">Payment method: {invoicePaymentMethodsForItem(item.id, payments).join(", ")}</span></>}
+                    {!isQuotation && <InvoicePaymentsEditor invoiceId={invoice.id} items={[item]} payments={payments} legacyCredit={item.id === visibleInvoiceItems[0]?.id ? Number(invoice.paymentCredit) || 0 : 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} />}
+                  </td>
                   <td className="invoice-cell"><input type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} className="invoice-field text-center text-xs" /></td>
                   <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
                   <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
@@ -1957,8 +1963,6 @@ export default function Invoices() {
               </tbody>
             </table>
           </div>
-
-          {!isQuotation && <div className="no-print mt-4"><InvoicePaymentsEditor invoiceId={invoice.id} items={visibleInvoiceItems} payments={payments} legacyCredit={Number(invoice.paymentCredit) || 0} onChange={(nextPayments) => updateInvoice("payments", nextPayments)} /></div>}
 
           <label className="invoice-terms-box mt-1 block text-[8px] leading-[1.15] text-slate-700">Booking Payment Policy & Terms:
             <textarea value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} className="invoice-field invoice-screen-textarea invoice-terms mt-1 h-[92px] min-h-[92px] resize-y whitespace-pre-wrap text-[8px] leading-[1.15]" /><div className="invoice-print-text invoice-terms-print mt-1">{invoice.terms}</div>
