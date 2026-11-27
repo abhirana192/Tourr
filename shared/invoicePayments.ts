@@ -29,6 +29,9 @@ export const invoicePaymentTotal = (payments: unknown) => {
   }, 0);
 };
 
+export const calculateInvoiceBalanceDue = (totalAfterTax: number, paymentCredit: unknown, payments: unknown) =>
+  totalAfterTax - (Number(paymentCredit) || 0) - invoicePaymentTotal(payments);
+
 export const invoicePaymentMethodsForItem = (itemId: string, payments: InvoicePayment[]) => [...new Set(
   payments
     .filter((payment) => payment.itemId === itemId && Number(payment.amount) > 0)

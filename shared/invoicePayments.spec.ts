@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invoicePaymentMethodsForItem, invoicePaymentTotal, type InvoicePayment } from "./invoicePayments";
+import { calculateInvoiceBalanceDue, invoicePaymentMethodsForItem, invoicePaymentTotal, type InvoicePayment } from "./invoicePayments";
 
 const payments: InvoicePayment[] = [
   { id: "p1", itemId: "activity-1", amount: 50, date: "2026-06-20", method: "Cash", otherMethod: "", receipts: [] },
@@ -10,6 +10,14 @@ const payments: InvoicePayment[] = [
 describe("invoice payments", () => {
   it("totals multiple payment entries", () => {
     expect(invoicePaymentTotal(payments)).toBe(75);
+  });
+
+  it("keeps overpayments as a negative balance due", () => {
+    expect(calculateInvoiceBalanceDue(100, 0, [{ ...payments[0], amount: 125 }])).toBe(-25);
+  });
+
+  it("subtracts existing credits and recorded payments from the total", () => {
+    expect(calculateInvoiceBalanceDue(100, 20, [{ ...payments[0], amount: 30 }])).toBe(50);
   });
 
   it("shows only the distinct methods for payments on an activity", () => {

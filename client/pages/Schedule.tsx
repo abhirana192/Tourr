@@ -85,7 +85,9 @@ const paymentStatus = (value?: string | null) => {
   if (!payment) return "-";
   const amount = Number(payment);
   if (!Number.isFinite(amount)) return payment;
-  return amount > 0 ? `Still needs to pay $${amount.toFixed(2)}` : "No balance due";
+  if (amount > 0) return `Still needs to pay $${amount.toFixed(2)}`;
+  if (amount < 0) return `Credit balance $${Math.abs(amount).toFixed(2)}`;
+  return "No balance due";
 };
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({

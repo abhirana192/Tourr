@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
-import { invoicePaymentTotal, PAYMENT_METHODS } from "../shared/invoicePayments";
+import { calculateInvoiceBalanceDue, PAYMENT_METHODS } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, "Tour Manager")
@@ -761,7 +761,7 @@ function invoiceTax(invoice: Record<string, any>) {
 }
 
 function invoiceBalanceDue(invoice: Record<string, any>) {
-  return Math.max(0, invoiceSubtotal(invoice) + invoiceTax(invoice) - (Number(invoice.paymentCredit) || 0) - invoicePaymentTotal(invoice.payments));
+  return calculateInvoiceBalanceDue(invoiceSubtotal(invoice) + invoiceTax(invoice), invoice.paymentCredit, invoice.payments);
 }
 
 function syncTourActivitiesFromInvoice(database: SqlJsDatabase, tourId: string, invoice: Record<string, unknown>, updatedAt: string) {

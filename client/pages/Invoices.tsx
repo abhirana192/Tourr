@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
-import { invoicePaymentMethodsForItem, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
+import { calculateInvoiceBalanceDue, invoicePaymentMethodsForItem, type InvoicePayment } from "../../shared/invoicePayments";
 import {
   Dialog,
   DialogContent,
@@ -176,10 +176,6 @@ const INVOICE_ACTIVITY_OPTIONS = Array.from(new Map([
 const CUSTOM_ACTIVITY_VALUE = "__custom_activity__";
 
 const invoiceTax = (items: InvoiceItem[]) => Math.round(Math.max(0, invoiceSubtotal(items)) * 0.05 * 100) / 100;
-
-const invoiceBalanceDueValue = (document: InvoiceDocument) => Math.max(0,
-  invoiceSubtotal(document.items) + invoiceTax(document.items) - (Number(document.paymentCredit) || 0) - invoicePaymentTotal(document.payments),
-);
 
 const invoiceNumberValue = (input: HTMLInputElement) => {
   const normalized = input.value.replace(/^0+(?=[1-9])/, "");
@@ -433,8 +429,7 @@ export default function Invoices() {
   const subtotal = useMemo(() => invoiceSubtotal(invoice.items), [invoice.items]);
   const taxAmount = useMemo(() => invoiceTax(invoice.items), [invoice.items]);
   const payments = invoice.payments || [];
-  const paymentsTotal = invoicePaymentTotal(payments);
-  const balanceDue = Math.max(0, subtotal + taxAmount - (Number(invoice.paymentCredit) || 0) - paymentsTotal);
+  const balanceDue = calculateInvoiceBalanceDue(subtotal + taxAmount, invoice.paymentCredit, payments);
   const invoiceTourDetails = {
     ...emptyInvoiceTourDetails(),
     ...invoice.tourDetails,
