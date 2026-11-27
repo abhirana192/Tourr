@@ -183,13 +183,6 @@ const invoiceNumberValue = (input: HTMLInputElement) => {
   return Number(normalized) || 0;
 };
 
-const nameMeasureContext = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
-const customerNameWidth = (name: string, fallback: string) => {
-  if (!name || !nameMeasureContext) return fallback;
-  nameMeasureContext.font = "700 16px Arial, Helvetica, sans-serif";
-  return `${Math.ceil(nameMeasureContext.measureText(name.toUpperCase()).width + 4)}px`;
-};
-
 const tourCustomerName = (tour: Tour) => {
   const leader = `${tour.leader_first_name || ""} ${tour.leader_last_name || ""}`.trim();
   return leader || tour.leader || tour.name || "";
@@ -431,6 +424,9 @@ export default function Invoices() {
   const payments = invoice.payments || [];
   const amountPaid = (Number(invoice.paymentCredit) || 0) + invoicePaymentTotal(payments);
   const balanceDue = calculateInvoiceBalanceDue(subtotal + taxAmount, invoice.paymentCredit, payments);
+  const billToNameParts = splitCustomerNameFields
+    ? { lastName: invoice.customerLastName || "", firstName: invoice.customerFirstName || "" }
+    : personNameParts(invoice.customerName);
   const invoiceTourDetails = {
     ...emptyInvoiceTourDetails(),
     ...invoice.tourDetails,
@@ -615,11 +611,11 @@ export default function Invoices() {
     }
   };
   const updateCustomerNamePart = (part: "last" | "first", value: string) => {
-    const lastName = part === "last" ? value : invoice.customerLastName || "";
-    const firstName = part === "first" ? value : invoice.customerFirstName || "";
+    const lastName = part === "last" ? value : billToNameParts.lastName;
+    const firstName = part === "first" ? value : billToNameParts.firstName;
     updateInvoice("customerLastName", lastName);
     updateInvoice("customerFirstName", firstName);
-    updateInvoice("customerName", [lastName.trim(), firstName.trim()].filter(Boolean).join(" "));
+    updateInvoice("customerName", (splitCustomerNameFields ? [lastName, firstName] : [firstName, lastName]).filter((name) => name.trim()).join(" "));
   };
 
   const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "", documentType: "invoice" | "quotation" = "invoice", inDialog = false) => {
@@ -1824,18 +1820,19 @@ export default function Invoices() {
           <section className="mt-2">
             {standalonePresetDraft ? <div className="rounded border border-dashed border-slate-400 px-3 py-2 text-xs font-semibold uppercase text-slate-600">Reusable quotation preset · guest details are added when assigned</div> : <>
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
-              {splitCustomerNameFields ? <>
-                <div className="no-print inline-flex max-w-full items-center gap-0">
-                  <input aria-label="Customer last name" value={invoice.customerLastName || ""} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: customerNameWidth(invoice.customerLastName || "", "9ch") }} />
-                  <span className="shrink-0 text-sm font-bold">,</span>
-                  <input aria-label="Customer first name" value={invoice.customerFirstName || ""} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="invoice-field shrink-0 !p-0 text-base font-bold uppercase" style={{ width: customerNameWidth(invoice.customerFirstName || "", "10ch") }} />
-                </div>
-                <span className="invoice-print-text invoice-print-name text-sm font-bold uppercase">{[invoice.customerLastName, invoice.customerFirstName].filter((name) => name?.trim()).join(",")}</span>
-              </> : <>
-                <input value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} placeholder="Customer name" className="invoice-field no-print !p-0 text-sm font-bold uppercase" />
-                <span className="invoice-print-text invoice-print-name text-sm font-bold uppercase">{invoice.customerName}</span>
-              </>}
-              <input type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className={`invoice-field !p-0 text-xs text-slate-600${invoice.customerEmail.trim() ? "" : " no-print"}`} />
+              <div className="no-print mt-2 grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-semibold text-slate-600">Last name
+                  <input aria-label="Customer last name" value={billToNameParts.lastName} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-semibold uppercase text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                </label>
+                <label className="block text-xs font-semibold text-slate-600">First name
+                  <input aria-label="Customer first name" value={billToNameParts.firstName} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-semibold uppercase text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                </label>
+                <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">Email
+                  <input aria-label="Customer email" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-normal text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                </label>
+              </div>
+              <span className="invoice-print-text invoice-print-name text-sm font-bold uppercase">{splitCustomerNameFields ? [invoice.customerLastName, invoice.customerFirstName].filter((name) => name?.trim()).join(",") : invoice.customerName}</span>
+              {invoice.customerEmail.trim() && <span className="invoice-print-text mt-0.5 text-xs text-slate-600">{invoice.customerEmail}</span>}
             </>}
           </section>
 
