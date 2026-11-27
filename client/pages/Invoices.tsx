@@ -274,6 +274,30 @@ const searchableDocumentDates = (document: InvoiceDocument) => [
   return `${year}-${month}-${day} ${Number(month)}/${Number(day)}/${year} ${month}/${day}/${year} ${Number(day)}/${Number(month)}/${year} ${day}/${month}/${year}`;
 }).join(" ");
 
+const quotationGuestMatches = (first: InvoiceDocument, second: InvoiceDocument) => {
+  if (first.tourId && second.tourId && first.tourId === second.tourId) return true;
+  const firstEmail = first.customerEmail.trim().toLowerCase();
+  const secondEmail = second.customerEmail.trim().toLowerCase();
+  if (firstEmail && secondEmail) return firstEmail === secondEmail;
+  const firstName = first.customerName.trim().toLowerCase().replace(/\s+/g, " ");
+  const secondName = second.customerName.trim().toLowerCase().replace(/\s+/g, " ");
+  return Boolean(firstName && secondName && firstName === secondName);
+};
+
+const guestQuotationNumber = (quotation: InvoiceDocument, documents: InvoiceDocument[]) => {
+  const matching = documents
+    .filter((entry) => entry.documentType === "quotation" && quotationGuestMatches(entry, quotation))
+    .sort((first, second) => (first.createdAt || first.invoiceDate).localeCompare(second.createdAt || second.invoiceDate) || first.id.localeCompare(second.id));
+  const existingIndex = matching.findIndex((entry) => entry.id === quotation.id);
+  return existingIndex >= 0 ? existingIndex + 1 : matching.length + 1;
+};
+
+const formattedDocumentDate = (value?: string) => {
+  if (!value) return "date unavailable";
+  const parsed = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString();
+};
+
 const packageEndDate = (arrivalDate: string, durationId: string) => {
   const days = Number(durationId.match(/^(\d+)D/)?.[1]);
   if (!arrivalDate || !days) return "";
@@ -1041,7 +1065,7 @@ export default function Invoices() {
 
     const metadata = [
       [`${documentLabel} Date`, invoice.invoiceDate],
-      [`${documentLabel} #`, documentReference],
+      [isQuotation ? `Quotation ${guestQuotationNumber(invoice, savedInvoices)} #` : `${documentLabel} #`, documentReference],
       ["Your Ref", invoice.yourRef],
       ["O/Rep", invoice.orderRep],
       ["O/Ref", invoice.orderRef],
@@ -1232,13 +1256,14 @@ export default function Invoices() {
     const active = selectedSavedId === entry.id;
     const isSavedQuotation = entry.documentType === "quotation";
     const reference = isSavedQuotation ? entry.quotationNumber : entry.invoiceNumber;
-    const savedAt = entry.updatedAt || entry.createdAt || entry.invoiceDate;
+    const madeAt = entry.createdAt || entry.invoiceDate;
+    const quotationNumberForGuest = isSavedQuotation ? guestQuotationNumber(entry, savedInvoices) : 0;
     const convertedInvoice = entry.convertedToInvoiceId ? savedInvoices.find((saved) => saved.id === entry.convertedToInvoiceId) : null;
     return <div key={entry.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${active ? "border-emerald-300 bg-emerald-50" : "border-slate-200"}`}>
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-slate-900">{isSavedQuotation ? entry.quotationName || "Unnamed quotation" : entry.customerName || "Unnamed customer"}{isSavedQuotation && entry.status === "accepted" && <span className="ml-2 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-emerald-800">Accepted</span>}</p>
-        <p className="truncate text-xs text-slate-600">{isSavedQuotation ? "Quotation" : "Invoice"} {reference || "Unnumbered"}{entry.description ? ` · ${entry.description}` : ""}</p>
-        <p className="text-xs text-slate-500">{isSavedQuotation ? `Status: ${entry.status === "accepted" ? "Accepted" : entry.status || "Draft"}` : "Invoice"} · Saved {savedAt ? new Date(savedAt).toLocaleDateString() : "date unavailable"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}{convertedInvoice ? ` · Converted to invoice ${convertedInvoice.invoiceNumber || "Unnumbered"}` : ""}</p>
+        <p className="truncate text-sm font-semibold text-slate-900">{isSavedQuotation ? entry.quotationName || "Unnamed quotation" : entry.customerName || "Unnamed customer"}{isSavedQuotation && <span className="ml-2 inline-flex rounded-full bg-blue-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-blue-800">Quotation {quotationNumberForGuest || 1}</span>}{isSavedQuotation && entry.status === "accepted" && <span className="ml-2 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-emerald-800">Accepted</span>}</p>
+        <p className="truncate text-xs text-slate-600">{isSavedQuotation ? "Reference" : "Invoice"} {reference || "Unnumbered"}{entry.description ? ` · ${entry.description}` : ""}</p>
+        <p className="text-xs text-slate-500">{isSavedQuotation ? `Status: ${entry.status === "accepted" ? "Accepted" : entry.status || "Draft"} · Made ${formattedDocumentDate(madeAt)}` : "Invoice"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}{convertedInvoice ? ` · Converted to invoice ${convertedInvoice.invoiceNumber || "Unnumbered"}` : ""}</p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
         <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => openExistingGuestInvoice(entry)}>{active ? "Editing" : "Open / edit"}</Button>
@@ -1522,7 +1547,7 @@ export default function Invoices() {
                         <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
                         <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}{tour.group_id ? ` · Group ${tour.group_id}` : ""}</span>
                         {invoiceNumbers.length > 0 && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {invoiceNumbers.join(", ")}</span>}
-                        {quotations.length > 0 && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {quotations.map((entry) => `${entry.quotationName ? `${entry.quotationName} · ` : ""}${entry.quotationNumber || "Draft"}`).join(", ")}</span>}
+                        {quotations.length > 0 && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {quotations.map((entry) => `${entry.quotationName ? `${entry.quotationName} · ` : ""}Quotation ${guestQuotationNumber(entry, savedInvoices) || 1} · ${entry.quotationNumber || "Draft"} · Made ${formattedDocumentDate(entry.createdAt || entry.invoiceDate)}`).join("; ")}</span>}
                       </span>
                       <span className="shrink-0 text-sm font-medium text-blue-700">Choose</span>
                     </button>;
@@ -1604,7 +1629,7 @@ export default function Invoices() {
                   <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
                   <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
                   {tourInvoiceNumbers(tour, savedInvoices).length > 0 && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {tourInvoiceNumbers(tour, savedInvoices).join(", ")}</span>}
-                  {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id) && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id).map((entry) => entry.quotationNumber || "Draft").join(", ")}</span>}
+                  {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id) && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id).map((entry) => `Quotation ${guestQuotationNumber(entry, savedInvoices) || 1} · ${entry.quotationNumber || "Draft"} · Made ${formattedDocumentDate(entry.createdAt || entry.invoiceDate)}`).join("; ")}</span>}
                 </span>
                 <span className="shrink-0 text-sm font-medium text-blue-700">Select guest</span>
               </button>) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
@@ -1633,14 +1658,14 @@ export default function Invoices() {
             </section>}
             {workflowQuotationMatches.length > 0 && <section className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3">
               <div>
-                <h3 className="text-sm font-semibold text-amber-950">Quotation already assigned</h3>
-                <p className="text-xs text-amber-900">Choose a saved quotation to view/edit or convert if accepted, or create a new document below.</p>
+                <h3 className="text-sm font-semibold text-amber-950">Quotations for this guest</h3>
+                <p className="text-xs text-amber-900">Open an existing quotation or create another one for this guest.</p>
               </div>
               <div className="max-h-48 space-y-2 overflow-y-auto">
                 {workflowQuotationMatches.map((quotation) => <div key={quotation.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white p-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{quotation.quotationName || "Quotation"} · {quotation.quotationNumber || "Unnumbered"} · {quotation.convertedToInvoiceId ? "Converted" : quotation.status || "Draft"}</p>
-                    <p className="truncate text-xs text-slate-500">{quotation.invoiceDate || "No date"} · {quotation.description || "No description"}</p>
+                    <p className="truncate text-sm font-semibold">{quotation.quotationName || "Quotation"} · Quotation {guestQuotationNumber(quotation, savedInvoices)} · {quotation.quotationNumber || "Unnumbered"} · {quotation.convertedToInvoiceId ? "Converted" : quotation.status || "Draft"}</p>
+                    <p className="truncate text-xs text-slate-500">Made {formattedDocumentDate(quotation.createdAt || quotation.invoiceDate)} · {quotation.description || "No description"}</p>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     <Button size="sm" variant="outline" onClick={() => editDocumentInWorkflow(quotation)}>View / change</Button>
@@ -1655,7 +1680,7 @@ export default function Invoices() {
                 <span className="font-semibold">{workflowInvoiceMatches.length || workflowGuest.invoice.trim() ? "Create another invoice" : "Assign an invoice"}</span><span className="text-xs font-normal opacity-80">{workflowInvoiceMatches.length || workflowGuest.invoice.trim() ? "Start a separate invoice for this guest" : "Create an invoice for this guest"}</span>
               </Button>
               <Button variant="outline" className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={() => { if (workflowGuest) { createInvoiceForTour(workflowGuest, "", "quotation", true); setWorkflowStep("edit"); } }}>
-                <span className="font-semibold">Create a blank quotation</span><span className="text-xs font-normal">Start a new guest-specific quotation without a preset</span>
+                <span className="font-semibold">Create another quotation</span><span className="text-xs font-normal">Add a new quotation for this guest with a new reference and date</span>
               </Button>
             </div>
           </div>}
@@ -1773,7 +1798,7 @@ export default function Invoices() {
             <div className="invoice-meta-box grid grid-cols-[105px_1fr] self-start text-xs">
               {([
                 [`${documentLabel} Date`, "invoiceDate", "date"],
-                [`${documentLabel} #`, isQuotation ? "quotationNumber" : "invoiceNumber", "text"],
+                [isQuotation ? `Quotation ${guestQuotationNumber(invoice, savedInvoices)} #` : `${documentLabel} #`, isQuotation ? "quotationNumber" : "invoiceNumber", "text"],
                 ["Your Ref", "yourRef", "text"],
                 ["O/Rep", "orderRep", "text"],
                 ["O/Ref", "orderRef", "text"],

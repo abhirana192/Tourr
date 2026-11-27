@@ -15,11 +15,12 @@ describe("meal voucher purchases", () => {
     expect(getMealVoucherCards(purchases)).toHaveLength(9);
   });
 
-  it("writes voucher quantities into DNR while preserving other DNR text", () => {
+  it("writes voucher quantities into DNR without a prefix and preserves other text", () => {
     const dnr = mealVoucherDnr("group note | MV: B1", { B: 2, Y: 1, MP: 2 });
 
-    expect(dnr).toBe("group note | MV: B2 Y1 MP2");
+    expect(dnr).toBe("group note | B2 Y1 MP2");
     expect(mealVoucherPurchasesFromDnr(dnr)).toEqual({ B: 2, Y: 1, MP: 2 });
+    expect(mealVoucherPurchasesFromDnr("group note | MV: B1 Y2")).toEqual({ B: 1, Y: 2, MP: 0 });
   });
 
   it("assigns purchased vouchers to tour dates and uses the tour range for overflow", () => {
@@ -35,6 +36,7 @@ describe("meal voucher purchases", () => {
 
   it("removes stale voucher codes when no codes are purchased", () => {
     expect(mealVoucherDnr("note | MV: B1", { B: 0, Y: 0, MP: 0 })).toBe("note");
+    expect(mealVoucherDnr("note | B1", { B: 0, Y: 0, MP: 0 })).toBe("note");
   });
 
   it("does not count included activities as purchases", () => {

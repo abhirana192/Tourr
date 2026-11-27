@@ -108,9 +108,8 @@ export const saveInvoice: RequestHandler = async (req, res) => {
     res.json(await saveInvoiceToSqlite(invoice));
   } catch (error) {
     console.error("Error saving invoice:", error);
-    const duplicateQuotationName = error instanceof Error && /idx_quotation_name_unique/.test(error.message);
     const conflict = error instanceof Error && /already exists|Only accepted quotations|already been converted|no longer exists|cannot change type|converted quotation cannot be changed/.test(error.message);
-    res.status(conflict || duplicateQuotationName ? 409 : 500).json({ error: duplicateQuotationName ? "A quotation with this name already exists. Choose a unique name." : conflict ? error.message : "Failed to save invoice" });
+    res.status(conflict ? 409 : 500).json({ error: conflict ? error.message : "Failed to save invoice" });
   }
 };
 

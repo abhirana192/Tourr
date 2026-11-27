@@ -100,21 +100,22 @@ export const getMealVoucherIssues = (
   });
 };
 
+const isMealVoucherSummary = (value: string) => /^(?:MV:\s*)?(?:(?:MP|B|Y)\d+\s*)+$/i.test(value.trim());
+
 export const mealVoucherDnr = (dnr: string, purchases: MealVoucherPurchases) => {
-  const baseDnr = dnr.split(/[|;]/).map((part) => part.trim()).filter((part) => !/^MV:/i.test(part)).join(" | ");
+  const baseDnr = dnr.split(/[|;]/).map((part) => part.trim()).filter((part) => !isMealVoucherSummary(part)).join(" | ");
   const summary = (["B", "Y", "MP"] as const)
     .filter((code) => purchases[code] > 0)
     .map((code) => `${code}${purchases[code]}`)
     .join(" ");
-  return [baseDnr, summary ? `MV: ${summary}` : ""].filter(Boolean).join(" | ");
+  return [baseDnr, summary].filter(Boolean).join(" | ");
 };
 
 export const mealVoucherPurchasesFromDnr = (dnr: string): MealVoucherPurchases => {
   const purchases = emptyMealVoucherPurchases();
-  const summary = dnr.split(/[|;]/).map((part) => part.trim()).find((part) => /^MV:/i.test(part));
+  const summary = dnr.split(/[|;]/).map((part) => part.trim()).find(isMealVoucherSummary);
   if (!summary) return purchases;
-  const codes = summary.slice(summary.indexOf(":") + 1);
-  for (const match of codes.matchAll(/\b(MP|B|Y)(\d+)\b/gi)) {
+  for (const match of summary.replace(/^MV:\s*/i, "").matchAll(/\b(MP|B|Y)(\d+)\b/gi)) {
     const code = match[1].toUpperCase() as MealVoucherCode;
     purchases[code] += Number(match[2]);
   }

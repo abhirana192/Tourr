@@ -126,14 +126,9 @@ function generateQuotationNumber(database: SqlJsDatabase) {
   return quotationNumber;
 }
 
-function ensureUniqueQuotationName(database: SqlJsDatabase, value: unknown, ignoredInvoiceId = "") {
+function quotationNameValue(value: unknown) {
   const quotationName = String(value ?? "").trim();
   if (!quotationName) throw new Error("Enter a name for this quotation.");
-  const conflict = queryOne(database,
-    "SELECT id FROM invoices WHERE document_type = 'quotation' AND lower(trim(quotation_name)) = lower(?) AND id <> ? LIMIT 1",
-    [quotationName, ignoredInvoiceId],
-  );
-  if (conflict) throw new Error("A quotation with this name already exists. Choose a unique name.");
   return quotationName;
 }
 
@@ -306,7 +301,7 @@ function initializeSchema(database: SqlJsDatabase) {
   `);
 
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_start_date ON tours(start_date)");
-  database.run("CREATE UNIQUE INDEX IF NOT EXISTS idx_quotation_name_unique ON invoices(lower(trim(quotation_name))) WHERE document_type = 'quotation' AND trim(quotation_name) <> ''");
+  database.run("DROP INDEX IF EXISTS idx_quotation_name_unique");
   database.run("CREATE INDEX IF NOT EXISTS idx_quotation_presets_name ON quotation_presets(name)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_invoice ON tours(invoice)");
   database.run("CREATE INDEX IF NOT EXISTS idx_tours_name ON tours(name)");
@@ -911,7 +906,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
     ? ensureUniqueInvoiceNumber(database, invoice.invoiceNumber, tourId, String(invoice.id))
     : "";
   const quotationName = documentType === "quotation"
-    ? ensureUniqueQuotationName(database, invoice.quotationName, String(invoice.id))
+    ? quotationNameValue(invoice.quotationName)
     : "";
   const quotationNumber = documentType === "quotation"
     ? ensureUniqueQuotationNumber(database, invoice.quotationNumber, String(invoice.id))
