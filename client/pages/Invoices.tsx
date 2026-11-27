@@ -1167,7 +1167,7 @@ export default function Invoices() {
       ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
       ["Total after tax", currency(subtotal + taxAmount), [255, 255, 255] as [number, number, number]],
       ["PAID", currency(amountPaid), [255, 255, 255] as [number, number, number]],
-      ["Balance Due", currency(balanceDue), [132, 204, 22] as [number, number, number]],
+      ["Balance Due", currency(balanceDue), (balanceDue < 0 ? [239, 68, 68] : [132, 204, 22]) as [number, number, number]],
     ] as const;
     totalRows.forEach(([label, value, fill], index) => {
       const rowY = summaryTop + index * (summaryHeight / totalRows.length);
@@ -1951,7 +1951,7 @@ export default function Invoices() {
                   <>
                     <tr className="invoice-total-row"><td>Total after tax</td><td className="text-right">{currency(subtotal + taxAmount)}</td></tr>
                     <tr className="invoice-total-row"><td>PAID</td><td className="text-right">{currency(amountPaid)}</td></tr>
-                    <tr className="invoice-total-row"><td>Balance Due</td><td className="bg-lime-500 text-right">{currency(balanceDue)}</td></tr>
+                    <tr className="invoice-total-row"><td>Balance Due</td><td className={`${balanceDue < 0 ? "bg-red-500 text-white" : "bg-lime-500"} text-right`}>{currency(balanceDue)}</td></tr>
                   </>
                 )}
               </tbody>
