@@ -54,8 +54,8 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, on
     hotelStays: details.hotelStays.map((stay, stayIndex) => stayIndex === index ? { ...stay, hotel } : stay),
   });
 
-  return <details className="no-print mt-2 rounded-md border border-slate-200 bg-slate-50 p-3">
-    <summary className="cursor-pointer text-sm font-bold text-slate-900">Schedule registration details</summary>
+  return <section className="no-print mt-2 rounded-md border border-slate-200 bg-slate-50 p-3">
+    <h3 className="text-sm font-bold text-slate-900">Schedule registration details</h3>
     <p className="mb-3 mt-1 text-xs text-slate-600">These details save to Schedule with the invoice. Quotation details carry over when converted.</p>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label className="text-xs font-semibold">Language<Input className="mt-1 h-8 bg-white text-xs font-normal" value={details.language} onChange={(event) => onChange({ language: event.target.value })} /></label>
@@ -96,5 +96,5 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, on
         onChange({ members });
       }} placeholder={`Guest ${index + 2} name`} />)}
     </div>}
-  </details>;
+  </section>;
 }
