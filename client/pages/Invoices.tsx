@@ -1419,6 +1419,9 @@ export default function Invoices() {
         .invoice-field:hover, .invoice-field:focus { border-color: #aab7c6; background: #f8fafc; }
         .invoice-item-description { display: block; box-sizing: border-box; height: auto; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; resize: vertical; }
         .invoice-print-text { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .invoice-company-block { display: flex; align-items: center; gap: 12px; }
+        .invoice-company-block .invoice-logo { width: 152px; height: 44px; flex: 0 0 152px; object-fit: contain; object-position: left center; }
+        .invoice-company-details { flex: 1; }
         .invoice-cell { border: 1px solid #555; padding: 2px 4px; vertical-align: middle; }
         .invoice-meta-box { border: 1px solid #555; }
         .invoice-meta-label { border-right: 1px solid #555; border-bottom: 1px solid #555; background: white; padding: 4px 8px; }
@@ -1438,8 +1441,12 @@ export default function Invoices() {
           #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
-          .invoice-head { align-items: start; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 2px solid #244b60; }
-          .invoice-head .invoice-logo { width: 96px; height: 48px; }
+          .invoice-head { grid-template-columns: minmax(0, 1fr) 230px !important; align-items: center; gap: 14px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 2px solid #244b60; }
+          .invoice-company-block { display: grid; grid-template-columns: 145px minmax(0, 1fr); align-items: center; gap: 10px; }
+          .invoice-company-block .invoice-logo { width: 145px; height: 44px; }
+          .invoice-company-details { color: #53636c; font-size: 8px; line-height: 1.25; }
+          .invoice-company-details .invoice-field { font-size: 8px; line-height: 1.25; }
+          .invoice-company-details .invoice-company-name { display: block; color: #1d2b36; font-size: 11px; font-weight: 700; }
           .invoice-meta-box { overflow: hidden; border: 1px solid #aebdc7; border-radius: 4px; background: #f8fafb; }
           .invoice-meta-label { border-color: #d7e0e5; background: #edf3f6; color: #405867; padding: 5px 7px; font-size: 8px; letter-spacing: .035em; text-transform: uppercase; }
           .invoice-meta-input { border-bottom: 1px solid #d7e0e5 !important; padding: 5px 7px !important; font-size: 9px; font-weight: 600; }
@@ -1745,10 +1752,10 @@ export default function Invoices() {
       ) : (
         <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-4 ring-blue-400 ring-offset-2" : ""}`}>
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
-            <div className="flex items-start gap-3">
-              <img src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="JiGuang Tour logo" className="invoice-logo mt-1 h-[56px] w-[112px] shrink-0 object-contain object-left-top" />
-              <div className="min-w-0 flex-1">
-                <input aria-label="Company name" value={invoice.companyName} onChange={(event) => updateInvoice("companyName", event.target.value)} className="invoice-field !p-0 text-xl font-extrabold tracking-tight" />
+            <div className="invoice-company-block">
+              <img src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="JiGuang Tour logo" className="invoice-logo h-[44px] w-[152px] object-contain object-left" />
+              <div className="invoice-company-details min-w-0">
+                <input aria-label="Company name" value={invoice.companyName} onChange={(event) => updateInvoice("companyName", event.target.value)} className={`invoice-field invoice-company-name ${invoice.companyName.trim().toLowerCase() === "jiguang tour" ? "no-print" : ""} !p-0 text-xl font-extrabold tracking-tight`} />
                 <input aria-label="Company address" value={invoice.companyAddress} onChange={(event) => updateInvoice("companyAddress", event.target.value)} className="invoice-field !p-0 text-xs" />
                 <input aria-label="Company phone numbers" value={invoice.companyPhones} onChange={(event) => updateInvoice("companyPhones", event.target.value)} className="invoice-field !p-0 text-xs" />
                 <input aria-label="Company email" value={invoice.companyEmail} onChange={(event) => updateInvoice("companyEmail", event.target.value)} className="invoice-field !p-0 text-xs" />
