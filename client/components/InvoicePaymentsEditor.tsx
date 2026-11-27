@@ -170,7 +170,7 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
               <span className="font-semibold tabular-nums text-slate-900">${Number(payment.amount).toFixed(2)}</span>
               <span className="text-slate-600">{payment.date}</span>
               <span className="text-slate-700">{methodName}</span>
-              <span className="text-slate-500">{activityName || "Unassigned"}</span>
+              {activityName && <span className="text-slate-500">{activityName}</span>}
               {payment.receipts.length > 0 && <span className="text-xs text-slate-500">{payment.receipts.length} receipt{payment.receipts.length === 1 ? "" : "s"}</span>}
               {payment.remarks?.trim() && <span className="max-w-full truncate text-xs text-slate-500">{payment.remarks.trim()}</span>}
             </div>
@@ -189,8 +189,8 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
               <label className="text-xs font-medium text-slate-600">Payment method<select className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={payment.method} onChange={(event) => updatePayment(payment.id, { method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
                 {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
               </select></label>
-              <label className="text-xs font-medium text-slate-600">Activity (optional)<select className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={payment.itemId || ""} onChange={(event) => updatePayment(payment.id, { itemId: event.target.value })}>
-                <option value="">No activity assigned</option>
+              <label className="text-xs font-medium text-slate-600">Activity (optional)<select aria-label="Activity (optional)" className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={payment.itemId || ""} onChange={(event) => updatePayment(payment.id, { itemId: event.target.value })}>
+                <option value=""></option>
                 {items.map((item) => <option key={item.id} value={item.id}>{item.description.trim() || "Unnamed activity"}</option>)}
               </select></label>
               <Button type="button" variant="ghost" size="icon" aria-label="Remove payment" className="mt-4 self-start text-slate-500 hover:text-red-600" onClick={() => removePayment(payment.id)}><Trash2 className="h-4 w-4" /></Button>
