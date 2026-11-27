@@ -1431,30 +1431,40 @@ export default function Invoices() {
         .invoice-page input[type=number]::-webkit-inner-spin-button, .invoice-page input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
         @media (max-width: 700px) { .invoice-paper { padding: 14px 10px; } .invoice-head { grid-template-columns: 1fr !important; } }
         @media print {
-          @page { size: letter portrait; margin: .3in; }
+          @page { size: letter portrait; margin: .35in; }
           html, body { width: 100%; margin: 0 !important; background: white !important; }
           body * { visibility: hidden !important; }
           #invoice-paper, #invoice-paper * { visibility: visible !important; }
-          #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; font-size: 10px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+          #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
-          .invoice-meta-box { border-color: #334155; }
-          .invoice-meta-label { border-color: #334155; }
-          .invoice-meta-input { border-bottom: 1px solid #334155 !important; }
+          .invoice-head { align-items: start; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 2px solid #244b60; }
+          .invoice-head svg { width: 48px; height: 48px; }
+          .invoice-meta-box { overflow: hidden; border: 1px solid #aebdc7; border-radius: 4px; background: #f8fafb; }
+          .invoice-meta-label { border-color: #d7e0e5; background: #edf3f6; color: #405867; padding: 5px 7px; font-size: 8px; letter-spacing: .035em; text-transform: uppercase; }
+          .invoice-meta-input { border-bottom: 1px solid #d7e0e5 !important; padding: 5px 7px !important; font-size: 9px; font-weight: 600; }
           .invoice-meta-row:last-child .invoice-meta-label, .invoice-meta-row:last-child .invoice-meta-input { border-bottom: 0 !important; }
+          #invoice-paper > section:first-of-type { margin: 0 0 10px !important; }
+          #invoice-paper > section:first-of-type h2 { margin-bottom: 2px; color: #536a78; font-size: 8px; letter-spacing: .08em; }
+          .invoice-print-text.invoice-print-name { display: inline !important; color: #172d3a; font-size: 12px; letter-spacing: .01em; }
           .invoice-page input[type=date]::-webkit-calendar-picker-indicator { display: none !important; }
           .invoice-item-remove { display: none !important; }
           .invoice-item-description { resize: none !important; }
           .invoice-screen-textarea { display: none !important; }
           .invoice-print-text { display: block !important; }
-          .invoice-print-text.invoice-print-name { display: inline !important; }
-          .invoice-description-print { font-size: 9px; line-height: 1.25; }
-          .invoice-terms-print { font-size: 8px; line-height: 1.15; }
-          .invoice-remarks-print { font-size: 9px; line-height: 1.25; }
+          .invoice-description-print { font-size: 9px; line-height: 1.35; }
+          .invoice-terms-print { font-size: 9px; line-height: 1.3; }
+          .invoice-remarks-print { font-size: 9px; line-height: 1.3; }
+          .invoice-remarks-box { border-color: #b8c6cf !important; border-radius: 3px; padding: 6px !important; }
+          .invoice-terms-box { margin-top: 7px !important; color: #53636c; }
+          .invoice-table { margin-top: 7px; }
           .invoice-table tr { break-inside: avoid; }
-          .invoice-table th { padding: 4px; border-color: #334155; background: #f1f5f9 !important; font-size: 9px; }
-          .invoice-cell, .invoice-table td { border-color: #334155; padding: 2px 4px; }
-          .invoice-total-row td { padding: 4px 6px; }
+          .invoice-table th { padding: 5px 6px; border-color: #aebdc7; background: #eaf1f4 !important; color: #304957; font-size: 8px; letter-spacing: .035em; text-transform: uppercase; }
+          .invoice-table thead tr:first-child th { border-color: #244b60; background: #244b60 !important; color: white; }
+          .invoice-cell, .invoice-table td { border-color: #c5d0d6; padding: 4px 6px; }
+          .invoice-total-row td { border-color: #c5d0d6; padding: 5px 7px; }
+          .invoice-total-row td:first-child { background: #f5f8f9; color: #364e5b; }
+          .invoice-total-row:last-child td { border-top: 1px solid #8ca2ae; background: #e9f2ec; color: #1b4932; font-size: 10px; font-weight: 700; }
         }
       `}</style>
 
@@ -1876,7 +1886,7 @@ export default function Invoices() {
           </table>
 
           <div className="mt-0 grid grid-cols-[1.35fr_1fr]">
-            <label className="border border-slate-600 p-1 text-[9px] font-bold">Remarks:
+            <label className="invoice-remarks-box border border-slate-600 p-1 text-[9px] font-bold">Remarks:
               <textarea value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} className="invoice-field invoice-screen-textarea invoice-remarks mt-1 h-[42px] resize-y align-top font-normal" /><div className="invoice-print-text invoice-remarks-print mt-1">{invoice.remarks}</div>
             </label>
             <table className="invoice-table">
@@ -1896,7 +1906,7 @@ export default function Invoices() {
             </table>
           </div>
 
-          <label className="mt-1 block text-[8px] leading-[1.15] text-slate-700">Booking Payment Policy & Terms:
+          <label className="invoice-terms-box mt-1 block text-[8px] leading-[1.15] text-slate-700">Booking Payment Policy & Terms:
             <textarea value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} className="invoice-field invoice-screen-textarea invoice-terms mt-1 h-[92px] min-h-[92px] resize-y whitespace-pre-wrap text-[8px] leading-[1.15]" /><div className="invoice-print-text invoice-terms-print mt-1">{invoice.terms}</div>
           </label>
         </article>
