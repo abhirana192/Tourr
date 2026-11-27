@@ -41,15 +41,17 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
   const [uploading, setUploading] = useState(false);
   const [savingPaymentId, setSavingPaymentId] = useState("");
   const [expandedPaymentId, setExpandedPaymentId] = useState("");
-  const [savedPaymentIds, setSavedPaymentIds] = useState(() => new Set(payments.map((payment) => payment.id)));
+  const [uploadedPaymentIds, setUploadedPaymentIds] = useState(() => new Set(payments.map((payment) => payment.id)));
+  const [editedPaymentIds, setEditedPaymentIds] = useState(() => new Set<string>());
 
   useEffect(() => {
-    setSavedPaymentIds(new Set(payments.map((payment) => payment.id)));
+    setUploadedPaymentIds(new Set(payments.map((payment) => payment.id)));
+    setEditedPaymentIds(new Set());
     setExpandedPaymentId("");
   }, [invoiceId]);
 
   const updatePayment = (id: string, changes: Partial<InvoicePayment>) => {
-    setSavedPaymentIds((current) => new Set([...current].filter((savedId) => savedId !== id)));
+    setEditedPaymentIds((current) => new Set([...current, id]));
     onChange(payments.map((payment) => payment.id === id ? { ...payment, ...changes } : payment));
   };
 
@@ -72,7 +74,8 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
     setSavingPaymentId(paymentId);
     try {
       if (await onSavePayment()) {
-        setSavedPaymentIds((current) => new Set([...current, paymentId]));
+        setUploadedPaymentIds((current) => new Set([...current, paymentId]));
+        setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== paymentId)));
         setExpandedPaymentId((current) => current === paymentId ? "" : current);
       }
     } finally {
@@ -81,7 +84,8 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
   };
 
   const removePayment = (id: string) => {
-    setSavedPaymentIds((current) => new Set([...current].filter((savedId) => savedId !== id)));
+    setUploadedPaymentIds((current) => new Set([...current].filter((savedId) => savedId !== id)));
+    setEditedPaymentIds((current) => new Set([...current].filter((editedId) => editedId !== id)));
     onChange(payments.filter((payment) => payment.id !== id));
   };
 
@@ -155,10 +159,12 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
     {legacyCredit > 0 && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
     <div className="space-y-2">
       {payments.map((payment) => {
-        const isCompact = savedPaymentIds.has(payment.id) && expandedPaymentId !== payment.id;
+        const isUploaded = uploadedPaymentIds.has(payment.id);
+        const hasUnsavedChanges = editedPaymentIds.has(payment.id);
+        const isCompact = isUploaded && !hasUnsavedChanges && expandedPaymentId !== payment.id;
         const activityName = items.find((item) => item.id === payment.itemId)?.description.trim();
         const methodName = payment.method === "Other" ? payment.otherMethod.trim() || "Other" : payment.method;
-        return <div key={payment.id} className="rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
+        return <div key={payment.id} className={`rounded-lg border bg-white p-3 sm:p-4 ${isUploaded && !isCompact ? "border-sky-300 ring-1 ring-sky-100" : "border-slate-200"}`}>
           {isCompact ? <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span className="font-semibold tabular-nums text-slate-900">${Number(payment.amount).toFixed(2)}</span>
@@ -170,6 +176,13 @@ export function InvoicePaymentsEditor({ invoiceId, items, payments, legacyCredit
             </div>
             <Button type="button" variant="outline" size="sm" onClick={() => setExpandedPaymentId(payment.id)}>Edit</Button>
           </div> : <>
+            <div className={`mb-4 flex flex-wrap items-start justify-between gap-3 rounded-md border-l-4 px-3 py-2.5 ${isUploaded ? "border-l-sky-600 border-y border-r border-sky-200 bg-sky-50" : "border-l-slate-400 border-y border-r border-slate-200 bg-slate-50"}`}>
+              <div>
+                <p className={`text-sm font-semibold ${isUploaded ? "text-sky-950" : "text-slate-900"}`}>{isUploaded ? "Editing uploaded payment" : "New payment"}</p>
+                <p className={`mt-0.5 text-xs ${isUploaded ? "text-sky-800" : "text-slate-500"}`}>{hasUnsavedChanges ? "Changes not saved yet. Save payment to update the uploaded record." : isUploaded ? "This payment is already uploaded. Save to confirm any changes." : "Complete the details and save to upload this payment."}</p>
+              </div>
+              {isUploaded && <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${hasUnsavedChanges ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900"}`}>{hasUnsavedChanges ? "Unsaved changes" : "Uploaded"}</span>}
+            </div>
             <div className="grid gap-3 sm:grid-cols-[minmax(110px,0.7fr)_minmax(140px,0.9fr)_minmax(160px,1fr)_minmax(150px,1fr)_36px]">
               <label className="text-xs font-medium text-slate-600">Amount<Input className="mt-1 h-9 text-sm" type="number" min="0" step="0.01" value={payment.amount || ""} onChange={(event) => updatePayment(payment.id, { amount: Number(event.target.value) || 0 })} /></label>
               <label className="text-xs font-medium text-slate-600">Payment date<Input className="mt-1 h-9 text-sm" type="date" value={payment.date} onChange={(event) => updatePayment(payment.id, { date: event.target.value })} /></label>
