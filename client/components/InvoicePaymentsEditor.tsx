@@ -51,7 +51,7 @@ const paymentRecordedTime = (payment: InvoicePayment) => {
   const recordedAt = payment.history?.find((entry) => entry.action === "created")?.at;
   if (!recordedAt) return "";
   const date = new Date(recordedAt);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h12" });
 };
 
 const receiptType = (file: File) => {
