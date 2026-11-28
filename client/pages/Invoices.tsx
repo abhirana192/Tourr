@@ -1598,13 +1598,13 @@ export default function Invoices() {
           #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
-          .invoice-head { grid-template-columns: minmax(0, 1fr) 280px !important; align-items: center; gap: 18px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid #244b60; }
-          .invoice-company-block { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
-          .invoice-company-block .invoice-logo { width: 200px; height: 60px; flex: 0 0 60px; }
-          .invoice-company-details { width: 100%; color: #53636c; font-size: 9px; line-height: 1.35; }
+          .invoice-head { grid-template-columns: minmax(0, 1fr) 280px !important; align-items: start; gap: 18px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid #244b60; }
+          .invoice-company-block { display: flex; flex-direction: row; align-items: center; gap: 12px; min-width: 0; }
+          .invoice-company-block .invoice-logo { width: 145px; height: 66px; flex: 0 0 145px; }
+          .invoice-company-details { width: auto; min-width: 0; flex: 1; padding-left: 12px; border-left: 1px solid #c5d0d6; color: #53636c; font-size: 9px; line-height: 1.35; }
           .invoice-company-details .invoice-field { font-size: 9px; line-height: 1.35; }
-          .invoice-company-details .invoice-company-name { display: block; color: #1d2b36; font-size: 12px; font-weight: 700; }
-          .invoice-meta-box { overflow: hidden; border: 1px solid #aebdc7; border-radius: 6px; background: #f8fafb; box-shadow: none; }
+          .invoice-company-details .invoice-company-name { display: block; color: #1d2b36; font-size: 14px; font-weight: 700; }
+          .invoice-meta-box { grid-template-columns: 100px minmax(0, 1fr); align-self: start; overflow: hidden; border: 1px solid #aebdc7; border-radius: 6px; background: #f8fafb; box-shadow: none; }
           .invoice-meta-label { border-color: #d7e0e5; background: #edf3f6; color: #405867; padding: 6px 8px; font-size: 8px; letter-spacing: .035em; text-transform: uppercase; }
           .invoice-meta-input { min-height: 31px; border-bottom: 1px solid #d7e0e5 !important; padding: 5px 8px !important; font-size: 9px; font-weight: 600; }
           .invoice-meta-row:last-child .invoice-meta-label, .invoice-meta-row:last-child .invoice-meta-input { border-bottom: 0 !important; }
