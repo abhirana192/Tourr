@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTourPackagePrice } from "./winterPackages";
+import { getTourPackageDisplayName, getTourPackagePrice, TOUR_PACKAGES } from "./winterPackages";
 
 describe("tour package pricing", () => {
   it("looks up rates by package, duration, occupancy, and accommodation", () => {
@@ -11,5 +11,13 @@ describe("tour package pricing", () => {
 
   it("returns zero for an unavailable package configuration", () => {
     expect(getTourPackagePrice("A", "2D1N", "DB", "Discovery Inn")).toBe(0);
+  });
+
+  it("shows only the selected alternative in package names", () => {
+    const packageC = TOUR_PACKAGES.find((tourPackage) => tourPackage.id === "C")!;
+    const packageD = TOUR_PACKAGES.find((tourPackage) => tourPackage.id === "D")!;
+    expect(getTourPackageDisplayName(packageC, "Ice fishing")).toBe("Aurora viewing + Ice fishing");
+    expect(getTourPackageDisplayName(packageC, "Dog sledding")).toBe("Aurora viewing + Dog sledding");
+    expect(getTourPackageDisplayName(packageD, "Ice fishing")).toBe("Aurora viewing + city tour + Ice fishing");
   });
 });

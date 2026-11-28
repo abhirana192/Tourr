@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CreditCard, FilePlus2, Home, Loader2, Mail, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  getTourPackageDisplayName,
   getTourPackagePrice,
   TOUR_PACKAGE_ACCOMMODATIONS,
   TOUR_PACKAGES,
@@ -654,7 +655,7 @@ export default function Invoices() {
     const duration = packageDetails?.durations.find((entry) => entry.id === nextInvoice.winterPackageDurationId);
     const occupancy = TOUR_PACKAGE_OCCUPANCIES.find((entry) => entry.id === nextInvoice.winterPackageOccupancyId);
     const packageLine = [
-      packageDetails ? `${packageDetails.season} Package #${packageDetails.id} · ${packageDetails.name}` : "",
+      packageDetails ? `${packageDetails.season} Package #${packageDetails.id} · ${getTourPackageDisplayName(packageDetails, nextInvoice.winterPackageActivityChoice || "")}` : "",
       duration?.label || "",
       nextInvoice.winterPackageAccommodation || "",
       occupancy?.label || "",
@@ -669,7 +670,8 @@ export default function Invoices() {
     }
     if (packageDetails && duration) {
       const activities = [...packageDetails.activities, ...(nextInvoice.winterPackageActivityChoice ? [nextInvoice.winterPackageActivityChoice] : [])];
-      updateInvoice("description", withGuestCount(`${packageDetails.season} Package #${packageDetails.id} · ${packageDetails.name} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`, Number(nextInvoice.guestCount) || 1));
+      const packageName = getTourPackageDisplayName(packageDetails, nextInvoice.winterPackageActivityChoice || "");
+      updateInvoice("description", withGuestCount(`${packageDetails.season} Package #${packageDetails.id} · ${packageName} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`, Number(nextInvoice.guestCount) || 1));
     }
   };
   const selectTourPackage = (packageId: string) => {
@@ -677,7 +679,7 @@ export default function Invoices() {
     if (!tourPackage) {
       const description = selectedTourPackage
         ? invoice.description.split(/\r?\n/)
-          .filter((line) => !line.startsWith(`${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${selectedTourPackage.name}`) && !line.startsWith("Included activities:"))
+          .filter((line) => !line.startsWith(`${selectedTourPackage.season} Package #${selectedTourPackage.id} · `) && !line.startsWith("Included activities:"))
           .join("\n")
           .trim()
         : invoice.description;
@@ -697,7 +699,8 @@ export default function Invoices() {
     const activityChoice = tourPackage.activityAlternatives?.includes(savedPackage?.winterPackageActivityChoice || "")
       ? savedPackage!.winterPackageActivityChoice!
       : tourPackage.activityAlternatives?.[0] || "";
-    const packageTitle = `${tourPackage.season} Package #${tourPackage.id} · ${tourPackage.name}`;
+    const displayName = getTourPackageDisplayName(tourPackage, activityChoice);
+    const packageTitle = `${tourPackage.season} Package #${tourPackage.id} · ${displayName}`;
     const occupancy = TOUR_PACKAGE_OCCUPANCIES.find((entry) => entry.id === occupancyId);
     const packageLine = [packageTitle, duration.label, accommodation, occupancy?.label || ""].join(" · ");
     const guestCount = Math.max(1, Number(invoice.guestCount) || 1);
@@ -706,7 +709,11 @@ export default function Invoices() {
       ? savedVersion!.items.filter((item) => item.kind === "package" || item.kind === "included-activity")
       : [];
     const packageItems: InvoiceItem[] = savedPackageItems.length
-      ? savedPackageItems.map((item) => ({ ...item, quantity: guestCount }))
+      ? savedPackageItems.map((item) => ({
+          ...item,
+          description: item.kind === "package" ? `${packageTitle} · ${duration.label} · ${accommodation} · ${occupancy?.label || ""}` : item.activityKey === "alternative" ? activityChoice : item.description,
+          quantity: guestCount,
+        }))
       : [{
           id: newId(),
           description: packageLine,
@@ -733,18 +740,21 @@ export default function Invoices() {
       updateTourNights(invoice.tourDetails?.arrivalDate || invoice.periodStart, departureDate);
     }
     const packageDescription = returningToSavedPackage
-      ? savedVersion!.description
+      ? savedVersion!.description.replace(tourPackage.name, displayName)
       : `${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`;
     updateInvoice("description", withGuestCount(packageDescription, guestCount));
     updateInvoice("items", [...packageItems, ...customItems]);
   };
   const updatePackageActivityChoice = (activityChoice: string) => {
     updateInvoice("winterPackageActivityChoice", activityChoice);
-    updateInvoice("items", invoice.items.map((item) =>
-      item.activityKey === "alternative" ? { ...item, description: activityChoice } : item,
-    ));
     if (selectedTourPackage && selectedPackageDuration) {
-      updateInvoice("description", withGuestCount(`${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${selectedTourPackage.name} · ${selectedPackageDuration.label}\nIncluded activities: ${[...selectedTourPackage.activities, activityChoice].join(", ")}`, Number(invoice.guestCount) || 1));
+      const packageTitle = `${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${getTourPackageDisplayName(selectedTourPackage, activityChoice)}`;
+      const occupancy = TOUR_PACKAGE_OCCUPANCIES.find((entry) => entry.id === invoice.winterPackageOccupancyId);
+      const packageLine = [packageTitle, selectedPackageDuration.label, invoice.winterPackageAccommodation || "", occupancy?.label || ""].filter(Boolean).join(" · ");
+      updateInvoice("items", invoice.items.map((item) =>
+        item.kind === "package" ? { ...item, description: packageLine } : item.activityKey === "alternative" ? { ...item, description: activityChoice } : item,
+      ));
+      updateInvoice("description", withGuestCount(`${packageTitle} · ${selectedPackageDuration.label}\nIncluded activities: ${[...selectedTourPackage.activities, activityChoice].join(", ")}`, Number(invoice.guestCount) || 1));
     }
   };
   const updateCustomerNamePart = (part: "last" | "first", value: string) => {
@@ -2115,7 +2125,7 @@ export default function Invoices() {
               <label className="text-xs font-semibold">Package
                 <select aria-label="Choose tour package" className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs font-normal" value={invoice.winterPackageId || ""} onChange={(event) => selectTourPackage(event.target.value)}>
                   <option value="">No package</option>
-                  {TOUR_PACKAGES.map((tourPackage) => <option key={`${tourPackage.season}-${tourPackage.id}`} value={tourPackage.id}>{tourPackage.season} Package #{tourPackage.id} · {tourPackage.name}</option>)}
+                  {TOUR_PACKAGES.map((tourPackage) => <option key={`${tourPackage.season}-${tourPackage.id}`} value={tourPackage.id}>{tourPackage.season} Package #{tourPackage.id} · {getTourPackageDisplayName(tourPackage, tourPackage.id === selectedTourPackage?.id ? invoice.winterPackageActivityChoice || "" : "")}</option>)}
                 </select>
               </label>
               {selectedTourPackage && <label className="text-xs font-semibold">Duration
