@@ -47,6 +47,12 @@ const paymentHistoryTime = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 };
+const paymentRecordedTime = (payment: InvoicePayment) => {
+  const recordedAt = payment.history?.find((entry) => entry.action === "created")?.at;
+  if (!recordedAt) return "";
+  const date = new Date(recordedAt);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+};
 
 const receiptType = (file: File) => {
   const extension = file.name.split(".").pop()?.toLowerCase();
@@ -244,6 +250,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
               </div>
               <div className="space-y-1 text-sm">
                 <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Date</span><span className="text-slate-700">{payment.date}</span></p>
+                {paymentRecordedTime(payment) && <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Time</span><span className="text-slate-700">{paymentRecordedTime(payment)}</span></p>}
                 <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Method</span><span className="text-slate-700">{methodName(payment)}</span></p>
               </div>
               <div className="space-y-1 text-sm text-slate-600">
