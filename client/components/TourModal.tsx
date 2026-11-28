@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { X } from "lucide-react";
 import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS } from "@/lib/tourOptions";
+import { normalizeGroupId } from "../../shared/api";
 
 interface Tour {
   id: string;
@@ -55,11 +56,12 @@ interface TourModalProps {
   isOpen: boolean;
   tour: Tour | null;
   associatedInvoiceNumbers?: string[];
+  existingTours?: Array<Pick<Tour, "id" | "group_id">>;
   onClose: () => void;
   onSubmit: (tour: Omit<Tour, "id" | "invoice">) => void;
 }
 
-export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [], onClose, onSubmit }: TourModalProps) {
+export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [], existingTours = [], onClose, onSubmit }: TourModalProps) {
   const [formData, setFormData] = useState<Omit<Tour, "id" | "invoice">>({
     start_date: "",
     language: "",
@@ -107,6 +109,13 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
   const [leaderFirstName, setLeaderFirstName] = useState("");
   const [leaderLastName, setLeaderLastName] = useState("");
   const [members, setMembers] = useState<string[]>([]);
+  const normalizedGroupId = normalizeGroupId(formData.group_id);
+  const conflictingGroup = normalizedGroupId
+    ? existingTours.find((existingTour) => existingTour.id !== tour?.id && normalizeGroupId(existingTour.group_id || "") === normalizedGroupId)
+    : undefined;
+  const groupIdError = conflictingGroup
+    ? `This matches existing Group ID “${conflictingGroup.group_id}” when punctuation is ignored.`
+    : "";
 
   const activityNameToKey: { [key: string]: string } = {
     "Aurora Viewing": "nlt",
@@ -348,6 +357,10 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       alert("Leader first and last name are required");
       return;
     }
+    if (groupIdError) {
+      alert(groupIdError);
+      return;
+    }
 
     const combinedArrival = combineArrivalDeparture(arrivalDate, arrivalTime, arrivalFlight);
     const combinedDeparture = combineArrivalDeparture(departureDate, departureTime, departureFlight);
@@ -577,8 +590,11 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
                 name="group_id"
                 value={formData.group_id}
                 onChange={handleChange}
+                aria-invalid={Boolean(groupIdError)}
+                aria-describedby={groupIdError ? "schedule-group-id-error" : undefined}
                 className="border border-gray-300 rounded px-3 py-2 w-full"
               />
+              {groupIdError && <p id="schedule-group-id-error" className="mt-1 text-xs font-medium text-red-700">{groupIdError}</p>}
             </div>
 
             {/* DNR */}

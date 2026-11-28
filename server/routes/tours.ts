@@ -81,8 +81,10 @@ export const createTour: RequestHandler = async (req, res) => {
     res.status(201).json({ ...newTour, emailSent: emailResult });
   } catch (error) {
     console.error("Error creating tour:", error);
+    const duplicateGroupId = error instanceof Error && error.message.includes("Group ID already exists");
     const duplicateInvoice = error instanceof Error && error.message === "Invoice number already exists. Enter a unique invoice number.";
-    res.status(duplicateInvoice ? 409 : 500).json({ error: duplicateInvoice ? error.message : "Failed to create tour" });
+    const conflict = duplicateGroupId || duplicateInvoice;
+    res.status(conflict ? 409 : 500).json({ error: conflict ? error.message : "Failed to create tour" });
   }
 };
 
@@ -142,8 +144,10 @@ export const updateTour: RequestHandler = async (req, res) => {
     res.json({ ...updated, emailSent: emailResult });
   } catch (error) {
     console.error("Error updating tour:", error);
+    const duplicateGroupId = error instanceof Error && error.message.includes("Group ID already exists");
     const duplicateInvoice = error instanceof Error && error.message === "Invoice number already exists. Enter a unique invoice number.";
-    res.status(duplicateInvoice ? 409 : 500).json({ error: duplicateInvoice ? error.message : "Failed to update tour" });
+    const conflict = duplicateGroupId || duplicateInvoice;
+    res.status(conflict ? 409 : 500).json({ error: conflict ? error.message : "Failed to update tour" });
   }
 };
 

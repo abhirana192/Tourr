@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
+import { normalizeGroupId } from "../../shared/api";
 import { calculateInvoiceBalanceDue, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import {
   Dialog,
@@ -551,6 +552,13 @@ export default function Invoices() {
   const savedVersion = savedInvoices.find((entry) => entry.id === invoice.id);
   const pendingChanges = invoiceChangeSummary(savedVersion || blankComparisonDocument, invoice);
   const documentSaved = savedVersion ? pendingChanges.length === 0 : invoiceSaved;
+  const normalizedGroupId = normalizeGroupId(invoiceTourDetails.groupId);
+  const conflictingGroup = normalizedGroupId
+    ? tours.find((tour) => tour.id !== invoice.tourId && normalizeGroupId(tour.group_id || "") === normalizedGroupId)
+    : undefined;
+  const groupIdError = conflictingGroup
+    ? `This matches existing Group ID “${conflictingGroup.group_id}” when punctuation is ignored.`
+    : "";
   const documentReference = isQuotation ? invoice.quotationNumber : invoice.invoiceNumber;
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
     (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
@@ -842,6 +850,10 @@ export default function Invoices() {
     }
     if (!isQuotation && !invoice.customerName.trim()) {
       toast.error("Enter the guest name before saving the invoice");
+      return null;
+    }
+    if (groupIdError) {
+      toast.error(groupIdError);
       return null;
     }
     const paymentsToSave = paymentsOverride || payments;
@@ -2135,6 +2147,7 @@ export default function Invoices() {
 
           <InvoiceScheduleDetailsFields
             details={invoiceTourDetails}
+            groupIdError={groupIdError}
             guestCount={Math.max(1, Number(invoice.guestCount) || 1)}
             onChange={updateTourDetails}
             onArrivalDateChange={updateArrivalDate}

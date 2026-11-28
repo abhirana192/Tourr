@@ -44,6 +44,7 @@ export const emptyInvoiceTourDetails = (): InvoiceTourDetails => ({
 type Props = {
   details: InvoiceTourDetails;
   guestCount: number;
+  groupIdError?: string;
   onChange: (changes: Partial<InvoiceTourDetails>) => void;
   onArrivalDateChange: (date: string) => void;
   onDepartureDateChange: (date: string) => void;
@@ -72,7 +73,7 @@ function AgentPicker({ value, onChange, className = "" }: { value: string; onCha
   </div>;
 }
 
-export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
+export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError = "", onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
   const updateHotel = (index: number, hotel: string) => onChange({
     hotelStays: details.hotelStays.map((stay, stayIndex) => stayIndex === index ? { ...stay, hotel } : stay),
   });
@@ -88,7 +89,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, on
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">Language<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.language} onChange={(event) => onChange({ language: event.target.value })} /></label>
           <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Agent<AgentPicker className="mt-2" value={details.agent} onChange={(agent) => onChange({ agent })} /></label>
-          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Group ID<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.groupId} onChange={(event) => onChange({ groupId: event.target.value })} /></label>
+          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Group ID<Input aria-invalid={Boolean(groupIdError)} aria-describedby={groupIdError ? "invoice-group-id-error" : undefined} className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.groupId} onChange={(event) => onChange({ groupId: event.target.value })} />{groupIdError && <span id="invoice-group-id-error" className="mt-1 block text-xs font-medium text-red-700">{groupIdError}</span>}</label>
         </div>
         {guestCount > 1 && <div className="mt-5 border-t border-slate-100 pt-4">
           <h5 className="mb-3 text-sm font-semibold text-slate-800">Other guest names</h5>

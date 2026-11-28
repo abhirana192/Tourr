@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
+import { normalizeGroupId } from "../shared/api";
 import { calculateInvoiceBalanceDue, invoicePaymentTotal, normalizeInvoicePayments, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentReceipt } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
@@ -110,6 +111,18 @@ function ensureUniqueInvoiceNumber(
   );
   if (conflictingTour || conflictingInvoice) throw new Error("Invoice number already exists. Enter a unique invoice number.");
   return invoiceNumber;
+}
+
+function ensureUniqueGroupId(database: SqlJsDatabase, value: unknown, ignoredTourId = "") {
+  const groupId = String(value ?? "").trim();
+  const normalizedGroupId = normalizeGroupId(groupId);
+  if (!normalizedGroupId) return;
+
+  const conflictingTour = queryRows<{ id: string; group_id: string }>(database, "SELECT id, group_id FROM tours WHERE id <> ?", [ignoredTourId])
+    .find((tour) => normalizeGroupId(tour.group_id || "") === normalizedGroupId);
+  if (conflictingTour) {
+    throw new Error(`Group ID already exists. “${conflictingTour.group_id}” is the same when punctuation is ignored.`);
+  }
 }
 
 function generateQuotationNumber(database: SqlJsDatabase) {
@@ -516,6 +529,7 @@ export async function createTour(data: any): Promise<any> {
     created_at: data.created_at || new Date().toISOString(),
   };
   tour.invoice = ensureUniqueInvoiceNumber(database, tour.invoice, tour.id);
+  ensureUniqueGroupId(database, tour.group_id, tour.id);
   const columns = ["id", ...tourColumns, "created_at"];
   database.run(
     `INSERT INTO tours (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
@@ -530,6 +544,7 @@ export async function updateTour(id: string, updates: any) {
   const current = await getTourById(id);
   if (!current) return null;
 
+  if (Object.prototype.hasOwnProperty.call(updates, "group_id")) ensureUniqueGroupId(database, updates.group_id, id);
   const fields = tourColumns.filter((column) => column !== "reservation_number" && Object.prototype.hasOwnProperty.call(updates, column) && updates[column] !== undefined);
   if (fields.length === 0) return current;
 
@@ -1007,6 +1022,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   let tourId = (typeof invoice.tourId === "string" && invoice.tourId) || existing?.tour_id || "";
   const createTour = documentType === "invoice" && !tourId;
   if (createTour) tourId = `invoice-tour-${crypto.randomUUID()}`;
+  ensureUniqueGroupId(database, (invoice.tourDetails as Record<string, unknown> | undefined)?.groupId, tourId);
   const invoiceNumber = documentType === "invoice"
     ? ensureUniqueInvoiceNumber(database, invoice.invoiceNumber, tourId, String(invoice.id))
     : "";

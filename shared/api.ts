@@ -10,3 +10,6 @@
 export interface DemoResponse {
   message: string;
 }
+
+export const normalizeGroupId = (value: string) =>
+  value.normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();

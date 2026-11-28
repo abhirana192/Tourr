@@ -1178,6 +1178,7 @@ export default function Schedule() {
         isOpen={isModalOpen}
         tour={editingTour}
         associatedInvoiceNumbers={editingTour ? getTourInvoiceNumbers(editingTour, savedInvoices) : []}
+        existingTours={safeTours}
         onClose={handleCloseModal}
         onSubmit={
           editingTour
