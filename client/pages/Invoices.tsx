@@ -1574,20 +1574,22 @@ export default function Invoices() {
         .invoice-field:hover, .invoice-field:focus { border-color: #aab7c6; background: #f8fafc; }
         .invoice-item-description { display: block; box-sizing: border-box; height: auto; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; resize: vertical; }
         .invoice-print-text { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
-        .invoice-company-block { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-        .invoice-company-block .invoice-logo { width: 190px; height: 56px; flex: 0 0 56px; object-fit: contain; object-position: left center; }
-        .invoice-company-details { width: 100%; }
+        .invoice-head { grid-template-columns: minmax(0, 1.15fr) minmax(290px, .85fr); align-items: center; gap: 28px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 2px solid #244b60; }
+        .invoice-company-block { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+        .invoice-company-block .invoice-logo { width: 220px; height: 68px; flex: 0 0 68px; object-fit: contain; object-position: left center; }
+        .invoice-company-details { width: 100%; color: #53636c; font-size: 10px; line-height: 1.4; }
+        .invoice-company-details .invoice-company-name { color: #1d2b36; font-size: 20px; line-height: 1.15; }
         .invoice-cell { border: 1px solid #555; padding: 2px 4px; vertical-align: middle; }
-        .invoice-meta-box { border: 1px solid #555; }
-        .invoice-meta-label { border-right: 1px solid #555; border-bottom: 1px solid #555; background: white; padding: 4px 8px; }
-        .invoice-meta-input { border: 0 !important; border-bottom: 1px solid #555 !important; background: white !important; padding: 4px 8px !important; }
+        .invoice-meta-box { overflow: hidden; border: 1px solid #cbd8df; border-radius: 8px; background: #f8fafb; box-shadow: 0 3px 10px rgba(31, 61, 76, .08); }
+        .invoice-meta-label { border-right: 1px solid #d7e0e5; border-bottom: 1px solid #d7e0e5; background: #edf3f6; color: #405867; padding: 7px 9px; font-size: 9px; letter-spacing: .035em; text-transform: uppercase; }
+        .invoice-meta-input { min-height: 34px; border: 0 !important; border-bottom: 1px solid #d7e0e5 !important; background: white !important; padding: 6px 9px !important; color: #1d2b36; font-size: 10px; font-weight: 600; }
         .invoice-meta-row:last-child .invoice-meta-label, .invoice-meta-row:last-child .invoice-meta-input { border-bottom: 0 !important; }
         .invoice-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .invoice-table th { background: #f3f4f6; border: 1px solid #555; padding: 4px; font-size: 10px; text-align: center; }
         .invoice-table td { border: 1px solid #555; padding: 1px 3px; }
         .invoice-total-row td { border: 1px solid #555; padding: 3px 6px; font-weight: 700; }
         .invoice-page input[type=number]::-webkit-inner-spin-button, .invoice-page input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
-        @media (max-width: 700px) { .invoice-paper { padding: 14px 10px; } .invoice-head { grid-template-columns: 1fr !important; } }
+        @media (max-width: 700px) { .invoice-paper { padding: 14px 10px; } .invoice-head { grid-template-columns: 1fr !important; align-items: start; gap: 16px; } }
         @media print {
           @page { size: letter portrait; margin: .35in; }
           html, body { width: 100%; margin: 0 !important; background: white !important; }
@@ -1596,15 +1598,15 @@ export default function Invoices() {
           #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
-          .invoice-head { grid-template-columns: minmax(0, 1fr) 230px !important; align-items: start; gap: 14px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 2px solid #244b60; }
+          .invoice-head { grid-template-columns: minmax(0, 1fr) 280px !important; align-items: center; gap: 18px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid #244b60; }
           .invoice-company-block { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
-          .invoice-company-block .invoice-logo { width: 180px; height: 52px; flex: 0 0 52px; }
-          .invoice-company-details { width: 100%; color: #53636c; font-size: 8px; line-height: 1.25; }
-          .invoice-company-details .invoice-field { font-size: 8px; line-height: 1.25; }
-          .invoice-company-details .invoice-company-name { display: block; color: #1d2b36; font-size: 11px; font-weight: 700; }
-          .invoice-meta-box { overflow: hidden; border: 1px solid #aebdc7; border-radius: 4px; background: #f8fafb; }
-          .invoice-meta-label { border-color: #d7e0e5; background: #edf3f6; color: #405867; padding: 5px 7px; font-size: 8px; letter-spacing: .035em; text-transform: uppercase; }
-          .invoice-meta-input { border-bottom: 1px solid #d7e0e5 !important; padding: 5px 7px !important; font-size: 9px; font-weight: 600; }
+          .invoice-company-block .invoice-logo { width: 200px; height: 60px; flex: 0 0 60px; }
+          .invoice-company-details { width: 100%; color: #53636c; font-size: 9px; line-height: 1.35; }
+          .invoice-company-details .invoice-field { font-size: 9px; line-height: 1.35; }
+          .invoice-company-details .invoice-company-name { display: block; color: #1d2b36; font-size: 12px; font-weight: 700; }
+          .invoice-meta-box { overflow: hidden; border: 1px solid #aebdc7; border-radius: 6px; background: #f8fafb; box-shadow: none; }
+          .invoice-meta-label { border-color: #d7e0e5; background: #edf3f6; color: #405867; padding: 6px 8px; font-size: 8px; letter-spacing: .035em; text-transform: uppercase; }
+          .invoice-meta-input { min-height: 31px; border-bottom: 1px solid #d7e0e5 !important; padding: 5px 8px !important; font-size: 9px; font-weight: 600; }
           .invoice-meta-row:last-child .invoice-meta-label, .invoice-meta-row:last-child .invoice-meta-input { border-bottom: 0 !important; }
           #invoice-paper > section:first-of-type { margin: 0 0 10px !important; }
           #invoice-paper > section:first-of-type h2 { margin-bottom: 2px; color: #536a78; font-size: 8px; letter-spacing: .08em; }
