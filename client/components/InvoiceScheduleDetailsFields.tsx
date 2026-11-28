@@ -49,6 +49,19 @@ type Props = {
   onDepartureDateChange: (date: string) => void;
 };
 
+type HotelPickerProps = { value: string; label: string; onChange: (value: string) => void; className?: string };
+
+function HotelPicker({ value, label, onChange, className = "" }: HotelPickerProps) {
+  return <div className={`flex min-w-0 gap-1 ${className}`}>
+    <Input aria-label={label} className="h-8 min-w-0 flex-1 bg-white text-xs font-normal" value={value} onChange={(event) => onChange(event.target.value)} placeholder="Enter hotel name" />
+    <select aria-label={`Choose ${label.toLowerCase()} from hotel list`} className="h-8 w-[132px] shrink-0 rounded-md border border-input bg-white px-2 text-[11px] font-normal" value="" onChange={(event) => onChange(event.target.value)}>
+      <option value="">Choose from list</option>
+      {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel}>{hotel}</option>)}
+      <option value="Airbnb">Airbnb</option>
+    </select>
+  </div>;
+}
+
 export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
   const updateHotel = (index: number, hotel: string) => onChange({
     hotelStays: details.hotelStays.map((stay, stayIndex) => stayIndex === index ? { ...stay, hotel } : stay),
@@ -69,14 +82,10 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, on
       <label className="text-xs font-semibold">Departure flight date<Input className="mt-1 h-8 bg-white text-xs font-normal" type="date" value={details.departureDate} onChange={(event) => onDepartureDateChange(event.target.value)} /></label>
       <label className="text-xs font-semibold">Departure time<Input className="mt-1 h-8 bg-white text-xs font-normal" type="time" value={details.departureTime} onChange={(event) => onChange({ departureTime: event.target.value })} /></label>
       <label className="text-xs font-semibold">Departure flight number<Input className="mt-1 h-8 bg-white text-xs font-normal" value={details.departureFlight} onChange={(event) => onChange({ departureFlight: event.target.value })} /></label>
-      <label className="text-xs font-semibold">Default hotel<Input list="invoice-hotel-options" className="mt-1 h-8 bg-white text-xs font-normal" value={details.accommodation} onChange={(event) => {
-        const accommodation = event.target.value;
-        onChange({
-          accommodation,
-          hotelStays: details.hotelStays.map((stay) => ({ ...stay, hotel: stay.hotel || accommodation })),
-        });
-      }} placeholder="Select or enter a hotel" /></label>
-      <datalist id="invoice-hotel-options">{PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel} />)}<option value="Airbnb" /></datalist>
+      <label className="text-xs font-semibold">Default hotel<HotelPicker className="mt-1" value={details.accommodation} label="Default hotel" onChange={(accommodation) => onChange({
+        accommodation,
+        hotelStays: details.hotelStays.map((stay) => ({ ...stay, hotel: stay.hotel || accommodation })),
+      })} /></label>
       <label className="text-xs font-semibold">Gears<Input className="mt-1 h-8 bg-white text-xs font-normal" value={details.gears} onChange={(event) => onChange({ gears: event.target.value })} /></label>
       <label className="text-xs font-semibold">Snowshoe<Input className="mt-1 h-8 bg-white text-xs font-normal" value={details.snowshoe} onChange={(event) => onChange({ snowshoe: event.target.value })} /></label>
     </div>
@@ -84,7 +93,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, on
       <h4 className="text-xs font-bold text-slate-800">Hotel stay by night</h4>
       {details.hotelStays.map((stay, index) => <label key={stay.date} className="grid items-center gap-2 text-xs sm:grid-cols-[160px_1fr]">
         <span>{stay.date}</span>
-        <Input list="invoice-hotel-options" className="h-8 text-xs" value={stay.hotel} onChange={(event) => updateHotel(index, event.target.value)} placeholder="Select or enter a hotel" />
+        <HotelPicker value={stay.hotel} label={`Hotel for ${stay.date}`} onChange={(hotel) => updateHotel(index, hotel)} />
       </label>)}
     </div> : <p className="mt-2 text-xs text-slate-500">Set arrival and departure dates to add a hotel for each night.</p>}
     <label className="mt-3 block text-xs font-semibold">Schedule remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-white px-3 py-2 text-xs font-normal" value={details.remarks} onChange={(event) => onChange({ remarks: event.target.value })} /></label>
