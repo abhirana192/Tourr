@@ -1615,10 +1615,12 @@ export default function Invoices() {
               {isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
             </p>
             <p className="mt-1 text-sm text-slate-700">
-              {invoiceSaved ? "Saved. Any changes you make now must be saved again." : isEditingSavedDocument ? "You have unsaved changes. Select Save to keep them." : `Unsaved draft. Select Save ${documentLabel.toLowerCase()} to keep your changes.`}
+              {invoiceSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
             </p>
           </div>
-          {!invoiceSaved && <span className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950">UNSAVED</span>}
+          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${invoiceSaved ? "bg-emerald-200 text-emerald-950" : "bg-amber-200 text-amber-950"}`}>
+            {invoiceSaved ? "NO UNSAVED CHANGES" : "UNSAVED CHANGES"}
+          </span>
         </section>}
       </div>}
 
