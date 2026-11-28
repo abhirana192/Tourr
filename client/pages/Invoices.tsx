@@ -186,20 +186,23 @@ const invoiceChangeSummary = (previous: InvoiceDocument, current: InvoiceDocumen
 
   const previousItems = new Map(previous.items.map((item) => [item.id, item]));
   const currentItems = new Map(current.items.map((item) => [item.id, item]));
+  const matchedPreviousItems = new Set<string>();
+  const previousPackageItem = previous.items.find((item) => item.kind === "package");
   for (const [id, item] of currentItems) {
-    const old = previousItems.get(id);
+    const old = previousItems.get(id) || (item.kind === "package" ? previousPackageItem : undefined);
     const name = item.description.trim() || "Unnamed activity";
     if (!old) {
       if (item.kind === "custom" || item.description.trim() || item.unitPrice !== 0 || item.discount !== 0) changes.push(`Activity added: ${name}`);
       continue;
     }
+    matchedPreviousItems.add(old.id);
     if (old.description !== item.description) changes.push(`Activity changed: ${changeValue(old.description)} → ${changeValue(item.description)}`);
     if (old.quantity !== item.quantity) changes.push(`${name} quantity: ${old.quantity} → ${item.quantity}`);
     if (old.unitPrice !== item.unitPrice) changes.push(`${name} price: ${currency(old.unitPrice)} → ${currency(item.unitPrice)}`);
     if (old.discount !== item.discount) changes.push(`${name} discount: ${currency(old.discount)} → ${currency(item.discount)}`);
   }
   for (const [id, item] of previousItems) {
-    if (!currentItems.has(id) && (item.kind === "custom" || item.description.trim() || item.unitPrice !== 0 || item.discount !== 0)) {
+    if (!matchedPreviousItems.has(id) && (item.kind === "custom" || item.description.trim() || item.unitPrice !== 0 || item.discount !== 0)) {
       changes.push(`Activity removed: ${item.description.trim() || "Unnamed activity"}`);
     }
   }
@@ -545,6 +548,7 @@ export default function Invoices() {
   const isEditingSavedDocument = Boolean(selectedSavedId && savedInvoices.some((entry) => entry.id === selectedSavedId));
   const savedVersion = savedInvoices.find((entry) => entry.id === invoice.id);
   const pendingChanges = invoiceChangeSummary(savedVersion || blankComparisonDocument, invoice);
+  const documentSaved = savedVersion ? pendingChanges.length === 0 : invoiceSaved;
   const documentReference = isQuotation ? invoice.quotationNumber : invoice.invoiceNumber;
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
     (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
@@ -571,7 +575,7 @@ export default function Invoices() {
   });
   const savedQuotations = allSavedDocuments.filter((entry) => entry.documentType === "quotation");
   const savedInvoicesOnly = allSavedDocuments.filter((entry) => entry.documentType === "invoice");
-  const canPrintDocument = Boolean(invoiceSaved && !standalonePresetDraft && !editingPresetId && savedInvoices.some((entry) => entry.id === invoice.id));
+  const canPrintDocument = Boolean(documentSaved && !standalonePresetDraft && !editingPresetId && savedInvoices.some((entry) => entry.id === invoice.id));
   const canEmailDocument = Boolean(canPrintDocument && (isQuotation || tours.some((tour) => tour.id === invoice.tourId)));
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
     if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
@@ -676,24 +680,31 @@ export default function Invoices() {
       updateInvoice("description", withGuestCount(description, Math.max(1, Number(invoice.guestCount) || 1)));
       return;
     }
-    const duration = tourPackage.durations[0];
-    const occupancyId = TOUR_PACKAGE_OCCUPANCIES[0].id;
-    const accommodation = TOUR_PACKAGE_ACCOMMODATIONS[0];
-    const activityChoice = tourPackage.activityAlternatives?.[0] || "";
+    const savedPackage = savedVersion?.winterPackageId === tourPackage.id ? savedVersion : undefined;
+    const duration = tourPackage.durations.find((entry) => entry.id === savedPackage?.winterPackageDurationId) || tourPackage.durations[0];
+    const occupancyId = TOUR_PACKAGE_OCCUPANCIES.find((entry) => entry.id === savedPackage?.winterPackageOccupancyId)?.id || TOUR_PACKAGE_OCCUPANCIES[0].id;
+    const accommodation = TOUR_PACKAGE_ACCOMMODATIONS.find((entry) => entry === savedPackage?.winterPackageAccommodation) || TOUR_PACKAGE_ACCOMMODATIONS[0];
+    const activityChoice = tourPackage.activityAlternatives?.includes(savedPackage?.winterPackageActivityChoice || "")
+      ? savedPackage!.winterPackageActivityChoice!
+      : tourPackage.activityAlternatives?.[0] || "";
     const packageTitle = `${tourPackage.season} Package #${tourPackage.id} · ${tourPackage.name}`;
     const occupancy = TOUR_PACKAGE_OCCUPANCIES.find((entry) => entry.id === occupancyId);
     const packageLine = [packageTitle, duration.label, accommodation, occupancy?.label || ""].join(" · ");
     const guestCount = Math.max(1, Number(invoice.guestCount) || 1);
-    const packageItems: InvoiceItem[] = [
-      {
-        id: newId(),
-        description: packageLine,
-        quantity: guestCount,
-        unitPrice: getTourPackagePrice(tourPackage.id, duration.id, occupancyId, accommodation),
-        discount: 0,
-        kind: "package",
-      },
-    ];
+    const returningToSavedPackage = Boolean(savedPackage && invoice.periodStart === savedVersion!.periodStart);
+    const savedPackageItems = returningToSavedPackage
+      ? savedVersion!.items.filter((item) => item.kind === "package" || item.kind === "included-activity")
+      : [];
+    const packageItems: InvoiceItem[] = savedPackageItems.length
+      ? savedPackageItems.map((item) => ({ ...item, quantity: guestCount }))
+      : [{
+          id: newId(),
+          description: packageLine,
+          quantity: guestCount,
+          unitPrice: getTourPackagePrice(tourPackage.id, duration.id, occupancyId, accommodation),
+          discount: 0,
+          kind: "package",
+        }];
     const customItems = invoice.items.filter((item) =>
       item.kind === "custom" || (!item.kind && item.description.trim()),
     );
@@ -702,11 +713,19 @@ export default function Invoices() {
     updateInvoice("winterPackageAccommodation", accommodation);
     updateInvoice("winterPackageOccupancyId", occupancyId);
     updateInvoice("winterPackageActivityChoice", activityChoice);
-    const departureDate = packageEndDate(invoice.periodStart, duration.id);
+    const departureDate = returningToSavedPackage ? savedVersion!.periodEnd : packageEndDate(invoice.periodStart, duration.id);
     updateInvoice("periodEnd", departureDate);
-    updateTourDetails({ departureDate });
-    updateTourNights(invoice.tourDetails?.arrivalDate || invoice.periodStart, departureDate);
-    updateInvoice("description", withGuestCount(`${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`, guestCount));
+    if (returningToSavedPackage) {
+      const savedDetails = { ...emptyInvoiceTourDetails(), ...savedVersion!.tourDetails };
+      updateTourDetails({ departureDate: savedDetails.departureDate || departureDate, hotelStays: savedDetails.hotelStays });
+    } else {
+      updateTourDetails({ departureDate });
+      updateTourNights(invoice.tourDetails?.arrivalDate || invoice.periodStart, departureDate);
+    }
+    const packageDescription = returningToSavedPackage
+      ? savedVersion!.description
+      : `${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`;
+    updateInvoice("description", withGuestCount(packageDescription, guestCount));
     updateInvoice("items", [...packageItems, ...customItems]);
   };
   const updatePackageActivityChoice = (activityChoice: string) => {
@@ -1728,28 +1747,28 @@ export default function Invoices() {
           {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
             Cancel preset edit
           </Button>}
-          {!standalonePresetDraft && !editingPresetId && isQuotation && invoiceSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
-          {!standalonePresetDraft && !editingPresetId && isQuotation && invoiceSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
+          {!standalonePresetDraft && !editingPresetId && isQuotation && documentSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
+          {!standalonePresetDraft && !editingPresetId && isQuotation && documentSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
           {!editingPresetId && !standalonePresetDraft && <Button variant="outline" onClick={() => void saveInvoice()} disabled={saving}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
           </Button>}
           <Button variant="outline" onClick={handlePrint} disabled={!canPrintDocument} title={!canPrintDocument ? `Save the ${documentLabel.toLowerCase()} before printing or saving as PDF` : undefined}>
             <Printer /> Print / Save PDF
           </Button>
-          {!editingPresetId && !standalonePresetDraft && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!invoiceSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
+          {!editingPresetId && !standalonePresetDraft && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!documentSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
             <Mail /> Email {documentLabel.toLowerCase()}
           </Button>}
         </div>
-        {!loading && <section className={`mx-auto mt-2 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${invoiceSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
+        {!loading && <section className={`mx-auto mt-2 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${documentSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
           <div>
-            <p className={`text-xs font-semibold uppercase tracking-wide ${invoiceSaved ? "text-emerald-800" : "text-amber-900"}`}>
+            <p className={`text-xs font-semibold uppercase tracking-wide ${documentSaved ? "text-emerald-800" : "text-amber-900"}`}>
               {isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
             </p>
             <p className="mt-1 text-sm text-slate-700">
-              {invoiceSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
+              {documentSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
             </p>
           </div>
-          {invoiceSaved
+          {documentSaved
             ? <span className="rounded-full bg-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-950">NO UNSAVED CHANGES</span>
             : <button type="button" onClick={() => setChangeReviewOpen(true)} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950 underline decoration-amber-700 underline-offset-2 hover:bg-amber-300">UNSAVED CHANGES · REVIEW</button>}
         </section>}
@@ -1889,7 +1908,7 @@ export default function Invoices() {
           {workflowStep === "edit" && <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
             <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
               <p className="font-semibold">Editing {documentLabel.toLowerCase()} · Save before closing.</p>
-              <p className="mt-1 text-xs">{invoiceSaved ? "Your document is currently saved; further edits will need saving again." : "This draft has unsaved changes."}</p>
+              <p className="mt-1 text-xs">{documentSaved ? "Your document is currently saved; further edits will need saving again." : "This draft has unsaved changes."}</p>
             </div>
             {!editingPresetId && isQuotation && <label className="block text-sm font-medium">Quotation name<Input className="mt-1" value={invoice.quotationName || ""} onChange={(event) => updateInvoice("quotationName", event.target.value)} placeholder="Give this quotation a unique name" /></label>}
             {!editingPresetId && <div className="grid gap-3 sm:grid-cols-2">

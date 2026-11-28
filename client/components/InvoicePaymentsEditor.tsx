@@ -168,14 +168,9 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
       if (await onSavePayment(nextPayments, previousPayment ? "Payment entry updated" : "Payment entry saved")) {
         savedPayments.current = new Map(nextPayments.map((entry) => [entry.id, entry]));
         setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== paymentId)));
-        if (previousPayment) {
-          setPaymentDraft(savedPayment);
-          setEditReason("");
-        } else {
-          setPaymentDraft(null);
-          setEditReason("");
-          setActivePaymentId("");
-        }
+        setPaymentDraft(null);
+        setEditReason("");
+        setActivePaymentId("");
       }
     } finally {
       setSavingPaymentId("");
