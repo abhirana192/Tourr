@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/input";
+import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
 import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS } from "@/lib/tourOptions";
 
 export type HotelStay = { date: string; hotel: string };
@@ -53,16 +54,25 @@ type Props = {
 type HotelPickerProps = { value: string; label: string; onChange: (value: string) => void; className?: string };
 
 function HotelPicker({ value, label, onChange, className = "" }: HotelPickerProps) {
-  return <Input aria-label={label} list="invoice-hotel-suggestions" className={`h-10 min-w-0 rounded-lg bg-white text-sm font-normal ${className}`} value={value} onChange={(event) => onChange(event.target.value)} placeholder="Enter or choose hotel" />;
+  return <InlineSuggestionInput
+    label={label}
+    value={value}
+    onChange={onChange}
+    placeholder="Enter or choose hotel"
+    className={className}
+    suggestions={[...PREDEFINED_ACCOMMODATIONS.map((hotel) => ({ value: hotel })), { value: "Airbnb" }]}
+  />;
 }
 
 function AgentPicker({ value, onChange, className = "" }: { value: string; onChange: (value: string) => void; className?: string }) {
-  return <>
-    <Input aria-label="Agent code or name" list="invoice-agent-suggestions" className={`h-10 rounded-lg bg-white text-sm font-normal ${className}`} value={value} onChange={(event) => onChange(event.target.value)} placeholder="Enter or choose agent" />
-    <datalist id="invoice-agent-suggestions">
-      {PREDEFINED_AGENTS.map((agent) => <option key={agent.code} value={agent.code} label={`${agent.name} (${agent.code})`} />)}
-    </datalist>
-  </>;
+  return <InlineSuggestionInput
+    label="Agent code or name"
+    value={value}
+    onChange={onChange}
+    placeholder="Enter or choose agent"
+    className={className}
+    suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: `${agent.name} (${agent.code})` }))}
+  />;
 }
 
 export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError = "", onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
@@ -122,10 +132,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
         <label className="block text-sm font-medium text-slate-700">Default hotel<HotelPicker className="mt-2" value={details.accommodation} label="Default hotel" onChange={(accommodation) => onChange({
           accommodation,
           hotelStays: details.hotelStays.map((stay) => ({ ...stay, hotel: accommodation })),
-        })} /><datalist id="invoice-hotel-suggestions">
-          {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel} />)}
-          <option value="Airbnb" />
-        </datalist><span className="mt-2 block text-xs font-normal leading-relaxed text-slate-500">Changing the default updates every night; each night can still be edited below.</span></label>
+        })} /><span className="mt-2 block text-xs font-normal leading-relaxed text-slate-500">Changing the default updates every night; each night can still be edited below.</span></label>
         {details.hotelStays.length ? <div className="mt-5 border-t border-slate-100 pt-4">
           <h5 className="mb-3 text-sm font-semibold text-slate-800">Hotel stay by night</h5>
           <div className="grid gap-4">

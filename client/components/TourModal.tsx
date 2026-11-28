@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
 import { X } from "lucide-react";
 import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS } from "@/lib/tourOptions";
 import { normalizeGroupId } from "../../shared/api";
@@ -594,21 +595,15 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Agent
               </label>
-              <>
-                <Input
-                  type="text"
-                  name="agent"
-                  list="agent-suggestions"
-                  placeholder="Select or enter agent"
-                  value={formData.agent}
-                  onChange={handleChange}
-                  className="border border-gray-300 rounded px-3 py-2 w-full"
-                  required
-                />
-                <datalist id="agent-suggestions">
-                  {PREDEFINED_AGENTS.map((agent) => <option key={agent.code} value={agent.code} label={`${agent.code} - ${agent.name}`} />)}
-                </datalist>
-              </>
+              <InlineSuggestionInput
+                label="Agent"
+                value={formData.agent}
+                onChange={(agent) => setFormData((current) => ({ ...current, agent }))}
+                suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: `${agent.code} - ${agent.name}` }))}
+                placeholder="Select or enter agent"
+                required
+                className="mt-2"
+              />
             </div>
 
             {/* ARRIVAL */}
@@ -676,19 +671,14 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Default Hotel (fills empty nights)
               </label>
-              <Input
-                type="text"
-                name="accommodation"
-                list="hotel-suggestions"
-                placeholder="Select or enter default hotel"
+              <InlineSuggestionInput
+                label="Default hotel"
                 value={formData.accommodation}
-                onChange={handleChange}
-                className="border border-gray-300 rounded px-3 py-2 w-full"
+                onChange={(accommodation) => setFormData((current) => ({ ...current, accommodation }))}
+                suggestions={[...PREDEFINED_ACCOMMODATIONS.map((hotel) => ({ value: hotel })), { value: "Airbnb" }]}
+                placeholder="Select or enter default hotel"
+                className="mt-2"
               />
-              <datalist id="hotel-suggestions">
-                {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel} />)}
-                <option value="Airbnb" />
-              </datalist>
             </div>
 
             {/* HOTEL STAYS */}
@@ -698,13 +688,12 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
                 {hotelStays.length > 0 ? hotelStays.map((stay, index) => (
                   <div key={stay.date} className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr] sm:items-center">
                     <div className="text-sm font-medium text-gray-700">Night of {new Date(`${stay.date}T00:00:00`).toLocaleDateString()}</div>
-                    <Input
-                      type="text"
-                      list="hotel-suggestions"
+                    <InlineSuggestionInput
+                      label={`Hotel for ${stay.date}`}
                       value={stay.hotel}
-                      onChange={(event) => setHotelStays((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, hotel: event.target.value } : item))}
+                      onChange={(hotel) => setHotelStays((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, hotel } : item))}
+                      suggestions={[...PREDEFINED_ACCOMMODATIONS.map((hotel) => ({ value: hotel })), { value: "Airbnb" }]}
                       placeholder="Select or enter hotel"
-                      className="w-full"
                     />
                   </div>
                 )) : (
