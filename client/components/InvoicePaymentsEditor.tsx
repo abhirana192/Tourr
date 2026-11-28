@@ -106,6 +106,14 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
     setActivePaymentId("");
   };
 
+  const undoPaymentChanges = (paymentId: string) => {
+    const savedPayment = savedPayments.current.get(paymentId);
+    if (!savedPayment) return;
+    setPaymentDraft(savedPayment);
+    setEditReason("");
+    setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== paymentId)));
+  };
+
   const addPayment = () => {
     const payment: InvoicePayment = {
       id: crypto.randomUUID(),
@@ -223,7 +231,9 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
 
   const activePayment = paymentDraft?.id === activePaymentId ? paymentDraft : null;
   const activePaymentHistory = activePayment?.history || [];
-  const activePaymentIsSaved = Boolean(activePayment && savedPayments.current.has(activePayment.id));
+  const savedActivePayment = activePayment ? savedPayments.current.get(activePayment.id) : undefined;
+  const activePaymentIsSaved = Boolean(savedActivePayment);
+  const activePaymentHasUnsavedChanges = Boolean(activePayment && (!savedActivePayment || paymentHistoryChanges(savedActivePayment, activePayment).length > 0 || (savedActivePayment.remarks || "") !== (activePayment.remarks || "")));
 
   return <>
     <section className="no-print mt-5 space-y-5 rounded-xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">
@@ -274,6 +284,10 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
             <DialogTitle>{activePaymentIsSaved ? "Edit payment or refund" : "Add payment or refund"}</DialogTitle>
             <DialogDescription>Positive amounts are payments. Enter a negative amount for a refund.</DialogDescription>
           </DialogHeader>
+          {activePaymentHasUnsavedChanges && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950">
+            <p>{activePaymentIsSaved ? "Unsaved changes. They have not been saved yet." : "New payment draft. It has not been saved yet."}</p>
+            {activePaymentIsSaved && <Button type="button" variant="outline" className="h-8 border-amber-400 bg-white px-3 text-xs text-amber-950 hover:bg-amber-100" onClick={() => undoPaymentChanges(activePayment.id)}>Undo changes</Button>}
+          </div>}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">Amount<Input className="mt-2 h-11 rounded-lg text-base" type="number" step="0.01" value={activePayment.amount || ""} onChange={(event) => updatePayment(activePayment.id, { amount: Number(event.target.value) || 0 })} placeholder="0.00" /></label>
             <label className="text-sm font-medium text-slate-700">Payment date<Input className="mt-2 h-11 rounded-lg text-sm" type="date" value={activePayment.date} onChange={(event) => updatePayment(activePayment.id, { date: event.target.value })} /></label>
@@ -327,7 +341,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
           </section>
           <DialogFooter className="gap-2 sm:gap-2">
             {activePaymentIsSaved && <Button type="button" variant="outline" className="sm:mr-auto" onClick={() => setPendingDeletionId(activePayment.id)} disabled={Boolean(savingPaymentId)}>Delete entry</Button>}
-            <Button type="button" variant="outline" onClick={closePaymentDialog} disabled={Boolean(savingPaymentId)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={closePaymentDialog} disabled={Boolean(savingPaymentId)}>{activePaymentHasUnsavedChanges ? "Go back & discard" : "Go back"}</Button>
             <Button type="button" onClick={() => void savePayment(activePayment.id)} disabled={uploading || Boolean(savingPaymentId) || !activePayment.amount || !activePayment.date || (activePayment.method === "Other" && !activePayment.otherMethod.trim())}>
               {savingPaymentId === activePayment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {activePaymentIsSaved ? "Save changes" : "Save payment"}
             </Button>
