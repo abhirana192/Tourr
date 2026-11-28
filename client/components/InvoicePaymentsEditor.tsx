@@ -248,7 +248,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
       <Button type="button" variant="outline" onClick={addPayment} className="h-11 rounded-lg border-dashed px-4 text-sm font-semibold text-slate-700 hover:border-slate-400 hover:bg-white"><Plus className="h-4 w-4" /> Add payment or refund</Button>
     </section>
     <Dialog open={Boolean(activePayment)} onOpenChange={(open) => { if (!open) closePaymentDialog(); }}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-2xl">
         {activePayment && <>
           <DialogHeader>
             <DialogTitle>{activePaymentIsSaved ? "Edit payment or refund" : "Add payment or refund"}</DialogTitle>

@@ -1728,7 +1728,7 @@ export default function Invoices() {
       </div>}
 
       <Dialog open={changeReviewOpen} onOpenChange={setChangeReviewOpen}>
-        <DialogContent className="max-h-[80vh] max-w-xl overflow-y-auto">
+        <DialogContent className="max-h-[80vh] max-w-xl">
           <DialogHeader>
             <DialogTitle>Review changes to this {documentLabel.toLowerCase()}</DialogTitle>
             <DialogDescription>
@@ -1743,7 +1743,7 @@ export default function Invoices() {
       </Dialog>
 
       <Dialog open={workflowOpen} onOpenChange={(open) => { if (!open) closeGuestWorkflow(); }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-2xl">
           <DialogHeader>
             <DialogTitle>{workflowStep === "guest" ? "Step 1 · Choose a guest" : workflowStep === "action" ? `Step 2 · What would you like to do with ${tourCustomerName(workflowGuest || ({} as Tour))}?` : workflowStep === "presets" ? "Quotation preset library" : workflowStep === "preview" ? `Preset · ${presetPreview?.name || "Details"}` : workflowStep === "invoices" ? "Existing invoices for this guest" : `Edit ${documentLabel.toLowerCase()} · ${workflowGuest ? tourCustomerName(workflowGuest) : invoice.customerName}`}</DialogTitle>
             <DialogDescription>
@@ -1900,7 +1900,7 @@ export default function Invoices() {
       </Dialog>
 
       <Dialog open={savedDocumentsDialog !== null} onOpenChange={(open) => { if (!open) setSavedDocumentsDialog(null); }}>
-        <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-5xl">
           <DialogHeader>
             <DialogTitle>{savedDocumentsDialog === "quotations" ? "All saved quotations" : "All saved invoices"}</DialogTitle>
             <DialogDescription>Browse {savedDocumentsDialog === "quotations" ? "saved quotations" : "saved invoices"}, ordered by most recently saved or edited.</DialogDescription>
