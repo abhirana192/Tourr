@@ -5,7 +5,7 @@ import path from "path";
 import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
 import { normalizeGroupId } from "../shared/api";
-import { calculateInvoiceBalanceDue, invoicePaymentTotal, normalizeInvoicePayments, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentReceipt } from "../shared/invoicePayments";
+import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, normalizeInvoicePayments, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentReceipt } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, "Tour Manager")
@@ -788,7 +788,8 @@ function invoiceTax(invoice: Record<string, any>) {
 }
 
 function invoiceBalanceDue(invoice: Record<string, any>) {
-  return calculateInvoiceBalanceDue(invoiceSubtotal(invoice) + invoiceTax(invoice), invoice.paymentCredit, normalizeInvoicePayments(invoice.payments, invoice.independentRefunds));
+  const totalAfterTax = calculateInvoiceTotalAfterTax(invoiceSubtotal(invoice), invoiceTax(invoice), invoice.tips);
+  return calculateInvoiceBalanceDue(totalAfterTax, invoice.paymentCredit, normalizeInvoicePayments(invoice.payments, invoice.independentRefunds));
 }
 
 function syncTourActivitiesFromInvoice(database: SqlJsDatabase, tourId: string, invoice: Record<string, unknown>, updatedAt: string) {
@@ -1054,6 +1055,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
     ...invoice,
     ...savedPaymentDetails,
     gst: invoiceTax(invoice),
+    tips: Math.max(0, Number(invoice.tips) || 0),
     tourId,
     documentType,
     invoiceNumber,

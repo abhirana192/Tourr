@@ -109,5 +109,8 @@ export const invoicePaymentTotal = (payments: unknown) => {
   }, 0);
 };
 
+export const calculateInvoiceTotalAfterTax = (subtotal: number, tax: number, tips: unknown) =>
+  subtotal + tax + Math.max(0, Number(tips) || 0);
+
 export const calculateInvoiceBalanceDue = (totalAfterTax: number, paymentCredit: unknown, payments: unknown) =>
   totalAfterTax - (Number(paymentCredit) || 0) - invoicePaymentTotal(payments);

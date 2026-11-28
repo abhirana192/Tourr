@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateInvoiceBalanceDue, invoicePaymentTotal, normalizeInvoicePayments, type InvoicePayment } from "./invoicePayments";
+import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, normalizeInvoicePayments, type InvoicePayment } from "./invoicePayments";
 
 const payments: InvoicePayment[] = [
   { id: "p1", amount: 50, date: "2026-06-20", method: "Cash", otherMethod: "", receipts: [] },
@@ -10,6 +10,11 @@ const payments: InvoicePayment[] = [
 describe("invoice payments", () => {
   it("totals signed payment and refund entries", () => {
     expect(invoicePaymentTotal([...payments, { ...payments[0], id: "r1", amount: -20 }])).toBe(55);
+  });
+
+  it("adds tips after tax and clamps negative tips to zero", () => {
+    expect(calculateInvoiceTotalAfterTax(100, 5, 12.5)).toBe(117.5);
+    expect(calculateInvoiceTotalAfterTax(100, 5, -12.5)).toBe(105);
   });
 
   it("subtracts signed entries from the invoice total", () => {

@@ -14,7 +14,7 @@ import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, 
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
 import { normalizeGroupId } from "../../shared/api";
-import { calculateInvoiceBalanceDue, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
+import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import {
   Dialog,
   DialogContent,
@@ -80,6 +80,7 @@ type InvoiceDocument = {
   periodEnd: string;
   items: InvoiceItem[];
   gst: number;
+  tips: number;
   paymentCredit: number;
   payments?: InvoicePayment[];
   remarks: string;
@@ -148,6 +149,7 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
   periodEnd: "",
   items: [{ id: newId(), description: "", quantity: 1, unitPrice: 0, discount: 0 }],
   gst: 0,
+  tips: 0,
   paymentCredit: 0,
   payments: [],
   remarks: "",
@@ -179,11 +181,13 @@ const invoiceChangeSummary = (previous: InvoiceDocument, current: InvoiceDocumen
     ["companyName", "Company name"], ["companyAddress", "Company address"], ["companyPhones", "Company phones"], ["companyEmail", "Company email"], ["gstNumber", "GST number"],
     ["customerName", "Guest name"], ["customerLastName", "Last name"], ["customerFirstName", "First name"], ["customerEmail", "Guest email"], ["guestCount", "Guest count"],
     ["winterPackageId", "Tour package"], ["winterPackageDurationId", "Package duration"], ["winterPackageAccommodation", "Package accommodation"], ["winterPackageOccupancyId", "Occupancy"], ["winterPackageActivityChoice", "Included activity"],
-    ["description", "Tour description"], ["periodStart", "Arrival date"], ["periodEnd", "Departure date"], ["gst", "Tax amount"], ["paymentCredit", "Prior credit"],
+    ["description", "Tour description"], ["periodStart", "Arrival date"], ["periodEnd", "Departure date"], ["gst", "Tax amount"], ["tips", "Tips"], ["paymentCredit", "Prior credit"],
     ["remarks", "Invoice remarks"], ["terms", "Terms and conditions"], ["status", "Document status"],
   ];
   for (const [key, label] of basicFields) {
-    if (previous[key] !== current[key]) changes.push(`${label}: ${changeValue(previous[key])} → ${changeValue(current[key])}`);
+    const previousValue = key === "tips" ? Number(previous.tips) || 0 : previous[key];
+    const currentValue = key === "tips" ? Number(current.tips) || 0 : current[key];
+    if (previousValue !== currentValue) changes.push(`${label}: ${changeValue(previousValue)} → ${changeValue(currentValue)}`);
   }
 
   const previousItems = new Map(previous.items.map((item) => [item.id, item]));
@@ -534,9 +538,11 @@ export default function Invoices() {
 
   const subtotal = useMemo(() => invoiceSubtotal(invoice.items), [invoice.items]);
   const taxAmount = useMemo(() => invoiceTax(invoice.items), [invoice.items]);
+  const tipsAmount = Math.max(0, Number(invoice.tips) || 0);
+  const totalAfterTax = calculateInvoiceTotalAfterTax(subtotal, taxAmount, tipsAmount);
   const payments = invoice.payments || [];
   const amountPaid = (Number(invoice.paymentCredit) || 0) + invoicePaymentTotal(payments);
-  const balanceDue = calculateInvoiceBalanceDue(subtotal + taxAmount, invoice.paymentCredit, payments);
+  const balanceDue = calculateInvoiceBalanceDue(totalAfterTax, invoice.paymentCredit, payments);
   const billToNameParts = splitCustomerNameFields
     ? { lastName: invoice.customerLastName || "", firstName: invoice.customerFirstName || "" }
     : personNameParts(invoice.customerName);
@@ -784,6 +790,7 @@ export default function Invoices() {
       tourId: tour.id,
       invoiceNumber: documentType === "invoice" ? invoiceNumber : "",
       paymentCredit: 0,
+      tips: 0,
       payments: [],
       customerName: tourCustomerName(tour),
       customerFirstName: tour.leader_first_name || personNameParts(tourCustomerName(tour)).firstName,
@@ -873,7 +880,7 @@ export default function Invoices() {
     }
     setSaving(true);
     try {
-      const documentToSave = { ...invoice, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount };
+      const documentToSave = { ...invoice, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: tipsAmount };
       const response = await fetch("/api/invoices", {
         method: "POST",
         headers: sessionHeaders(),
@@ -937,7 +944,7 @@ export default function Invoices() {
       const response = await fetch("/api/quotation-presets", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify({ id: editingPresetId || newId(), name, document: { ...invoice, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount } }),
+        body: JSON.stringify({ id: editingPresetId || newId(), name, document: { ...invoice, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: tipsAmount } }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save quotation preset");
@@ -1302,18 +1309,20 @@ export default function Invoices() {
     const summaryTop = y;
     const remarkWidth = contentWidth * 0.54;
     const totalsWidth = contentWidth - remarkWidth;
-    const summaryHeight = 66;
+    const summaryHeight = 78;
     cell(margin, summaryTop, remarkWidth, summaryHeight);
     text("Remarks:", margin + 4, summaryTop + 11, remarkWidth - 8, 7.5, true);
     text(invoice.remarks, margin + 4, summaryTop + 22, remarkWidth - 8, 7);
     const totalRows = isQuotation ? [
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
       ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
-      ["Estimated Total", currency(subtotal + taxAmount), [132, 204, 22] as [number, number, number]],
+      ["Tips", currency(tipsAmount), [255, 255, 255] as [number, number, number]],
+      ["Estimated Total", currency(totalAfterTax), [132, 204, 22] as [number, number, number]],
     ] as const : [
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
       ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
-      ["Total after tax", currency(subtotal + taxAmount), [255, 255, 255] as [number, number, number]],
+      ["Tips", currency(tipsAmount), [255, 255, 255] as [number, number, number]],
+      ["Total including tips", currency(totalAfterTax), [255, 255, 255] as [number, number, number]],
       ["PAID", currency(amountPaid), [255, 255, 255] as [number, number, number]],
       ["Balance Due", currency(balanceDue), (balanceDue < 0 ? [239, 68, 68] : [132, 204, 22]) as [number, number, number]],
     ] as const;
@@ -2009,8 +2018,11 @@ export default function Invoices() {
               <Button type="button" variant="outline" size="sm" onClick={addItem}><Plus className="h-4 w-4" /> Add activity</Button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="text-sm font-medium">GST (5%)<div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 font-normal">{currency(taxAmount)}</div></div>
-              <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(subtotal + taxAmount)}</div>
+              <div className="space-y-2">
+                <div className="text-sm font-medium">GST (5%)<div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 font-normal">{currency(taxAmount)}</div></div>
+                <label className="block text-sm font-medium">Tips<Input aria-label="Tips amount" type="number" min="0" step="0.01" className="mt-1 bg-white font-normal" value={invoice.tips ?? 0} onChange={(event) => updateInvoice("tips", Math.max(0, invoiceNumberValue(event.currentTarget)))} /></label>
+              </div>
+              <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(totalAfterTax)}</div>
             </div>
             <label className="block text-sm font-medium">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} /></label>
             <label className="block text-sm font-medium">Booking payment policy and terms<textarea className="mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} /></label>
@@ -2212,11 +2224,12 @@ export default function Invoices() {
               <tbody>
                 <tr className="invoice-total-row"><td>Sub Total</td><td className="w-[38%] text-right">{currency(subtotal)}</td></tr>
                 <tr className="invoice-total-row"><td>GST (5%)</td><td className="text-right">{currency(taxAmount)}</td></tr>
+                <tr className="invoice-total-row"><td>Tips</td><td className="text-right"><input aria-label="Tips amount in totals" type="number" min="0" step="0.01" value={invoice.tips ?? 0} onChange={(event) => updateInvoice("tips", Math.max(0, invoiceNumberValue(event.currentTarget)))} className="invoice-field no-print text-right" /><span className="invoice-print-text">{currency(tipsAmount)}</span></td></tr>
                 {isQuotation ? (
-                  <tr className="invoice-total-row"><td>Estimated Total</td><td className="bg-lime-500 text-right">{currency(subtotal + taxAmount)}</td></tr>
+                  <tr className="invoice-total-row"><td>Estimated Total</td><td className="bg-lime-500 text-right">{currency(totalAfterTax)}</td></tr>
                 ) : (
                   <>
-                    <tr className="invoice-total-row"><td>Total after tax</td><td className="text-right">{currency(subtotal + taxAmount)}</td></tr>
+                    <tr className="invoice-total-row"><td>Total including tips</td><td className="text-right">{currency(totalAfterTax)}</td></tr>
                     <tr className="invoice-total-row"><td>PAID</td><td className="text-right">{currency(amountPaid)}</td></tr>
                     <tr className="invoice-total-row"><td>Balance Due</td><td className={`${balanceDue < 0 ? "bg-red-500 text-white" : "bg-lime-500"} text-right`}>{currency(balanceDue)}</td></tr>
                   </>
