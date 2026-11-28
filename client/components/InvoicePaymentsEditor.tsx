@@ -122,7 +122,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
     const previousPayment = savedPayments.current.get(paymentId);
     const changes = paymentHistoryChanges(previousPayment, payment);
     const reason = editReason.trim();
-    const hasChanges = changes.length > 0 || Boolean(previousPayment && previousPayment.remarks !== payment.remarks) || Boolean(reason);
+    const hasChanges = changes.length > 0;
     const historyEntry: InvoicePaymentHistoryEntry | null = hasChanges ? {
       id: crypto.randomUUID(),
       action: previousPayment ? "updated" : "created",
@@ -305,7 +305,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{activePaymentHistory.length} {activePaymentHistory.length === 1 ? "event" : "events"}</span>
             </div>
             {activePaymentHistory.length ? <ol className="space-y-3 border-l-2 border-slate-200 pl-4">
-              {[...activePaymentHistory].reverse().map((entry) => <li key={entry.id} className="relative">
+              {[...activePaymentHistory].sort((left, right) => new Date(right.at).getTime() - new Date(left.at).getTime()).map((entry) => <li key={entry.id} className="relative">
                 <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-4 ring-white" />
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="text-sm font-semibold text-slate-800">{entry.action === "created" ? "Payment recorded" : "Payment updated"}</span>

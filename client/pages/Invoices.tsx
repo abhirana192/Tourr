@@ -1927,7 +1927,7 @@ export default function Invoices() {
       {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : !documentStarted ? (
         <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Create a quotation or invoice, or search for an existing guest or saved quotation.</div>
       ) : (
-        <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-4 ring-blue-400 ring-offset-2" : ""}`}>
+        <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-1 ring-blue-400 ring-offset-1" : ""}`}>
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
             <div className="invoice-company-block">
               <img src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="JiGuang Tour logo" className="invoice-logo h-[56px] w-[190px] object-contain object-left" />
