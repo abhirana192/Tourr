@@ -1567,9 +1567,9 @@ export default function Invoices() {
   const removeItem = (id: string) => updateInvoice("items", invoice.items.filter((item) => item.id !== id));
 
   return (
-    <main className="invoice-page min-h-[calc(100vh-72px)] bg-slate-100 px-4 py-3">
+    <main className="invoice-page min-h-[calc(100vh-72px)] bg-slate-100 p-4">
       <style>{`
-        .invoice-paper { width: min(100%, 960px); margin: 0 auto; padding: 12px 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
+        .invoice-paper { width: min(100%, 960px); margin: 0 auto; padding: 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
         .invoice-field { min-width: 0; width: 100%; border: 1px solid transparent; background: transparent; padding: 1px 3px; color: inherit; font: inherit; outline: none; }
         .invoice-field:hover, .invoice-field:focus { border-color: #aab7c6; background: #f8fafc; }
         .invoice-item-description { display: block; box-sizing: border-box; height: auto; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; resize: vertical; }
@@ -1589,7 +1589,7 @@ export default function Invoices() {
         .invoice-table td { border: 1px solid #555; padding: 1px 3px; }
         .invoice-total-row td { border: 1px solid #555; padding: 3px 6px; font-weight: 700; }
         .invoice-page input[type=number]::-webkit-inner-spin-button, .invoice-page input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
-        @media (max-width: 700px) { .invoice-paper { padding: 14px 10px; } .invoice-head { grid-template-columns: 1fr !important; align-items: start; gap: 16px; } }
+        @media (max-width: 700px) { .invoice-paper { padding: 16px; } .invoice-head { grid-template-columns: 1fr !important; align-items: start; gap: 16px; } }
         @media print {
           @page { size: letter portrait; margin: .35in; }
           html, body { width: 100%; margin: 0 !important; background: white !important; }
