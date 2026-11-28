@@ -1586,40 +1586,41 @@ export default function Invoices() {
             </div> : <p className="mt-2 rounded-md bg-slate-50 p-3 text-sm text-slate-500">Enter a guest name, date, group number, invoice number, or quotation name or number to search.</p>}
           </section>}
 
-          {documentStarted && <div className="flex flex-wrap items-center gap-2">
-            {isQuotation && !standalonePresetDraft && !editingPresetId && <label className="min-w-56 flex-1 text-xs font-semibold text-slate-700">Quotation name
-              <Input className="mt-1 h-9 bg-white text-sm font-normal" value={invoice.quotationName || ""} onChange={(event) => updateInvoice("quotationName", event.target.value)} placeholder="Give this quotation a unique name" />
-            </label>}
-            {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
-              Cancel preset edit
-            </Button>}
-            {!standalonePresetDraft && !editingPresetId && isQuotation && invoiceSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
-            {!standalonePresetDraft && !editingPresetId && isQuotation && invoiceSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
-            {!editingPresetId && !standalonePresetDraft && <Button variant="outline" onClick={() => void saveInvoice()} disabled={saving}>
-              {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
-            </Button>}
-            <Button variant="outline" onClick={handlePrint} disabled={!canPrintDocument} title={!canPrintDocument ? `Save the ${documentLabel.toLowerCase()} before printing or saving as PDF` : undefined}>
-              <Printer /> Print / Save PDF
-            </Button>
-            {!editingPresetId && !standalonePresetDraft && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!invoiceSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
-              <Mail /> Email {documentLabel.toLowerCase()}
-            </Button>}
-          </div>}
         </div>
       </div>
 
-      {!loading && documentStarted && <section className={`invoice-toolbar mx-auto mb-3 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${invoiceSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
-        <div>
-          <p className={`text-xs font-semibold uppercase tracking-wide ${invoiceSaved ? "text-emerald-800" : "text-amber-900"}`}>
-            {isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
-          </p>
-          <p className="mt-1 text-sm text-slate-700">
-            {invoiceSaved ? "Saved. Any changes you make now must be saved again." : isEditingSavedDocument ? "You have unsaved changes. Select Save to keep them." : `Unsaved draft. Select Save ${documentLabel.toLowerCase()} to keep your changes.`}
-          </p>
+      {documentStarted && <div className="invoice-toolbar sticky top-0 z-40 mx-auto mb-3 max-w-[1100px] bg-slate-100/95 py-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
+          {isQuotation && !standalonePresetDraft && !editingPresetId && <label className="min-w-56 flex-1 text-xs font-semibold text-slate-700">Quotation name
+            <Input className="mt-1 h-9 bg-white text-sm font-normal" value={invoice.quotationName || ""} onChange={(event) => updateInvoice("quotationName", event.target.value)} placeholder="Give this quotation a unique name" />
+          </label>}
+          {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
+            Cancel preset edit
+          </Button>}
+          {!standalonePresetDraft && !editingPresetId && isQuotation && invoiceSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
+          {!standalonePresetDraft && !editingPresetId && isQuotation && invoiceSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
+          {!editingPresetId && !standalonePresetDraft && <Button variant="outline" onClick={() => void saveInvoice()} disabled={saving}>
+            {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
+          </Button>}
+          <Button variant="outline" onClick={handlePrint} disabled={!canPrintDocument} title={!canPrintDocument ? `Save the ${documentLabel.toLowerCase()} before printing or saving as PDF` : undefined}>
+            <Printer /> Print / Save PDF
+          </Button>
+          {!editingPresetId && !standalonePresetDraft && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!invoiceSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
+            <Mail /> Email {documentLabel.toLowerCase()}
+          </Button>}
         </div>
-        {!invoiceSaved && <span className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950">UNSAVED</span>}
-      </section>}
-
+        {!loading && <section className={`mx-auto mt-2 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${invoiceSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
+          <div>
+            <p className={`text-xs font-semibold uppercase tracking-wide ${invoiceSaved ? "text-emerald-800" : "text-amber-900"}`}>
+              {isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
+            </p>
+            <p className="mt-1 text-sm text-slate-700">
+              {invoiceSaved ? "Saved. Any changes you make now must be saved again." : isEditingSavedDocument ? "You have unsaved changes. Select Save to keep them." : `Unsaved draft. Select Save ${documentLabel.toLowerCase()} to keep your changes.`}
+            </p>
+          </div>
+          {!invoiceSaved && <span className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950">UNSAVED</span>}
+        </section>}
+      </div>}
 
       <Dialog open={workflowOpen} onOpenChange={(open) => { if (!open) closeGuestWorkflow(); }}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
