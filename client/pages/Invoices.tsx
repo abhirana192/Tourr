@@ -163,6 +163,101 @@ const invoiceSubtotal = (items: InvoiceItem[]) => items.reduce(
   0,
 );
 
+const changeValue = (value: unknown) => {
+  const text = String(value ?? "").replace(/\\s+/g, " ").trim();
+  if (!text) return "(blank)";
+  return text.length > 80 ? `${text.slice(0, 77)}…` : text;
+};
+
+const invoiceChangeSummary = (previous: InvoiceDocument, current: InvoiceDocument) => {
+  const changes: string[] = [];
+  const basicFields: Array<[keyof InvoiceDocument, string]> = [
+    ["quotationName", "Quotation name"], ["quotationNumber", "Quotation number"], ["invoiceNumber", "Invoice number"],
+    ["invoiceDate", "Document date"], ["yourRef", "Your reference"], ["orderRep", "Order representative"], ["orderRef", "Order reference"],
+    ["companyName", "Company name"], ["companyAddress", "Company address"], ["companyPhones", "Company phones"], ["companyEmail", "Company email"], ["gstNumber", "GST number"],
+    ["customerName", "Guest name"], ["customerLastName", "Last name"], ["customerFirstName", "First name"], ["customerEmail", "Guest email"], ["guestCount", "Guest count"],
+    ["winterPackageId", "Tour package"], ["winterPackageDurationId", "Package duration"], ["winterPackageAccommodation", "Package accommodation"], ["winterPackageOccupancyId", "Occupancy"], ["winterPackageActivityChoice", "Included activity"],
+    ["description", "Tour description"], ["periodStart", "Arrival date"], ["periodEnd", "Departure date"], ["gst", "Tax amount"], ["paymentCredit", "Prior credit"],
+    ["remarks", "Invoice remarks"], ["terms", "Terms and conditions"], ["status", "Document status"],
+  ];
+  for (const [key, label] of basicFields) {
+    if (previous[key] !== current[key]) changes.push(`${label}: ${changeValue(previous[key])} → ${changeValue(current[key])}`);
+  }
+
+  const previousItems = new Map(previous.items.map((item) => [item.id, item]));
+  const currentItems = new Map(current.items.map((item) => [item.id, item]));
+  for (const [id, item] of currentItems) {
+    const old = previousItems.get(id);
+    const name = item.description.trim() || "Unnamed activity";
+    if (!old) {
+      if (item.kind === "custom" || item.description.trim() || item.unitPrice !== 0 || item.discount !== 0) changes.push(`Activity added: ${name}`);
+      continue;
+    }
+    if (old.description !== item.description) changes.push(`Activity changed: ${changeValue(old.description)} → ${changeValue(item.description)}`);
+    if (old.quantity !== item.quantity) changes.push(`${name} quantity: ${old.quantity} → ${item.quantity}`);
+    if (old.unitPrice !== item.unitPrice) changes.push(`${name} price: ${currency(old.unitPrice)} → ${currency(item.unitPrice)}`);
+    if (old.discount !== item.discount) changes.push(`${name} discount: ${currency(old.discount)} → ${currency(item.discount)}`);
+  }
+  for (const [id, item] of previousItems) {
+    if (!currentItems.has(id) && (item.kind === "custom" || item.description.trim() || item.unitPrice !== 0 || item.discount !== 0)) {
+      changes.push(`Activity removed: ${item.description.trim() || "Unnamed activity"}`);
+    }
+  }
+
+  const previousPayments = new Map((previous.payments || []).map((payment) => [payment.id, payment]));
+  const currentPayments = new Map((current.payments || []).map((payment) => [payment.id, payment]));
+  const describePayment = (payment: InvoicePayment) => `${Number(payment.amount) < 0 ? "Refund" : "Payment"} ${currency(Math.abs(Number(payment.amount) || 0))}`;
+  for (const [id, payment] of currentPayments) {
+    const old = previousPayments.get(id);
+    if (!old) {
+      changes.push(`Entry added: ${describePayment(payment)} · ${payment.date} · ${payment.method === "Other" ? payment.otherMethod || "Other" : payment.method}`);
+      continue;
+    }
+    if (old.amount !== payment.amount) changes.push(`Payment/refund amount: ${describePayment(old)} → ${describePayment(payment)}`);
+    if (old.date !== payment.date) changes.push(`Payment/refund date: ${changeValue(old.date)} → ${changeValue(payment.date)}`);
+    const oldMethod = old.method === "Other" ? old.otherMethod || "Other" : old.method;
+    const newMethod = payment.method === "Other" ? payment.otherMethod || "Other" : payment.method;
+    if (oldMethod !== newMethod) changes.push(`Payment/refund method: ${changeValue(oldMethod)} → ${changeValue(newMethod)}`);
+    if ((old.remarks || "") !== (payment.remarks || "")) changes.push(`Payment/refund remarks: ${changeValue(old.remarks)} → ${changeValue(payment.remarks)}`);
+    const oldReceipts = (old.receipts || []).map((receipt) => receipt.name).sort();
+    const newReceipts = (payment.receipts || []).map((receipt) => receipt.name).sort();
+    if (oldReceipts.join("\\n") !== newReceipts.join("\\n")) changes.push(`Receipts changed for ${describePayment(payment)}`);
+  }
+  for (const [id, payment] of previousPayments) {
+    if (!currentPayments.has(id)) changes.push(`Entry removed: ${describePayment(payment)} · ${payment.date}`);
+  }
+
+  const previousDetails = { ...emptyInvoiceTourDetails(), ...previous.tourDetails };
+  const currentDetails = { ...emptyInvoiceTourDetails(), ...current.tourDetails };
+  const detailLabels: Partial<Record<keyof InvoiceTourDetails, string>> = {
+    language: "Schedule language", groupId: "Schedule group ID", dnr: "DNR", agent: "Agent",
+    arrivalDate: "Arrival flight date", arrivalTime: "Arrival time", arrivalFlight: "Arrival flight number",
+    departureDate: "Departure flight date", departureTime: "Departure time", departureFlight: "Departure flight number",
+    accommodation: "Default hotel", gears: "Gears", snowshoe: "Snowshoe", remarks: "Schedule remarks",
+  };
+  for (const [key, label] of Object.entries(detailLabels) as Array<[keyof InvoiceTourDetails, string]>) {
+    if (previousDetails[key] !== currentDetails[key]) changes.push(`${label}: ${changeValue(previousDetails[key])} → ${changeValue(currentDetails[key])}`);
+  }
+  const previousHotels = new Map(previousDetails.hotelStays.map((stay) => [stay.date, stay.hotel]));
+  const currentHotels = new Map(currentDetails.hotelStays.map((stay) => [stay.date, stay.hotel]));
+  for (const [date, hotel] of currentHotels) {
+    if (!previousHotels.has(date)) changes.push(`Hotel added for ${date}: ${changeValue(hotel)}`);
+    else if (previousHotels.get(date) !== hotel) changes.push(`Hotel for ${date}: ${changeValue(previousHotels.get(date))} → ${changeValue(hotel)}`);
+  }
+  for (const date of previousHotels.keys()) {
+    if (!currentHotels.has(date)) changes.push(`Hotel removed for ${date}`);
+  }
+  currentDetails.members.forEach((member, index) => {
+    const old = previousDetails.members[index] || "";
+    if (old !== member) changes.push(`Guest ${index + 2} name: ${changeValue(old)} → ${changeValue(member)}`);
+  });
+  previousDetails.members.slice(currentDetails.members.length).forEach((member, index) => {
+    if (member) changes.push(`Guest ${currentDetails.members.length + index + 2} removed: ${changeValue(member)}`);
+  });
+
+  return changes;
+};
+
 const INVOICE_ACTIVITY_OPTIONS = Array.from(new Map([
   ...TOUR_PACKAGES.flatMap((tourPackage) => [...tourPackage.activities, ...(tourPackage.activityAlternatives || [])]),
   "Snowmobile",
@@ -329,6 +424,7 @@ const sessionHeaders = (): HeadersInit => {
 
 export default function Invoices() {
   const [invoice, setInvoice] = useState<InvoiceDocument>(createEmptyInvoice);
+  const blankComparisonDocument = useMemo(() => createEmptyInvoice(invoice.documentType), [invoice.documentType]);
   const [documentStarted, setDocumentStarted] = useState(false);
   const [splitCustomerNameFields, setSplitCustomerNameFields] = useState(false);
   const invoicePaperRef = useRef<HTMLElement | null>(null);
@@ -363,6 +459,7 @@ export default function Invoices() {
   const [selectedSavedId, setSelectedSavedId] = useState("");
   const [selectedGuestId, setSelectedGuestId] = useState("");
   const [invoiceSaved, setInvoiceSaved] = useState(false);
+  const [changeReviewOpen, setChangeReviewOpen] = useState(false);
   const [tourSearch, setTourSearch] = useState("");
   const [deleteInvoiceId, setDeleteInvoiceId] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -443,6 +540,8 @@ export default function Invoices() {
   const selectedTourPackage = TOUR_PACKAGES.find((entry) => entry.id === invoice.winterPackageId);
   const selectedPackageDuration = selectedTourPackage?.durations.find((entry) => entry.id === invoice.winterPackageDurationId);
   const isEditingSavedDocument = Boolean(selectedSavedId && savedInvoices.some((entry) => entry.id === selectedSavedId));
+  const savedVersion = savedInvoices.find((entry) => entry.id === invoice.id);
+  const pendingChanges = invoiceChangeSummary(savedVersion || blankComparisonDocument, invoice);
   const documentReference = isQuotation ? invoice.quotationNumber : invoice.invoiceNumber;
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
     (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
@@ -1618,11 +1717,26 @@ export default function Invoices() {
               {invoiceSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
             </p>
           </div>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${invoiceSaved ? "bg-emerald-200 text-emerald-950" : "bg-amber-200 text-amber-950"}`}>
-            {invoiceSaved ? "NO UNSAVED CHANGES" : "UNSAVED CHANGES"}
-          </span>
+          {invoiceSaved
+            ? <span className="rounded-full bg-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-950">NO UNSAVED CHANGES</span>
+            : <button type="button" onClick={() => setChangeReviewOpen(true)} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950 underline decoration-amber-700 underline-offset-2 hover:bg-amber-300">UNSAVED CHANGES · REVIEW</button>}
         </section>}
       </div>}
+
+      <Dialog open={changeReviewOpen} onOpenChange={setChangeReviewOpen}>
+        <DialogContent className="max-h-[80vh] max-w-xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Review changes to this {documentLabel.toLowerCase()}</DialogTitle>
+            <DialogDescription>
+              {savedVersion ? "This list compares your current document with its last saved version." : "This is a new draft, compared with a blank document. Review these details before saving."}
+            </DialogDescription>
+          </DialogHeader>
+          {pendingChanges.length ? <ul className="max-h-[50vh] list-disc space-y-2 overflow-y-auto rounded-md border bg-slate-50 p-4 pl-8 text-sm text-slate-700">
+            {pendingChanges.map((change, index) => <li key={`${index}-${change}`}>{change}</li>)}
+          </ul> : <p className="rounded-md border bg-slate-50 p-4 text-sm text-slate-600">No document changes were detected against the comparison version.</p>}
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setChangeReviewOpen(false)}>Close review</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={workflowOpen} onOpenChange={(open) => { if (!open) closeGuestWorkflow(); }}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
