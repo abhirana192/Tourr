@@ -464,6 +464,7 @@ export default function Invoices() {
   const [invoiceSaved, setInvoiceSaved] = useState(false);
   const [changeReviewOpen, setChangeReviewOpen] = useState(false);
   const [undoAllChangesOpen, setUndoAllChangesOpen] = useState(false);
+  const [leaveWithUnsavedChangesOpen, setLeaveWithUnsavedChangesOpen] = useState(false);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [newActivityKey, setNewActivityKey] = useState("");
   const [customActivityName, setCustomActivityName] = useState("");
@@ -1468,6 +1469,14 @@ export default function Invoices() {
     setTourSearch("");
   };
 
+  const requestHome = () => {
+    if (documentStarted && !documentSaved) {
+      setLeaveWithUnsavedChangesOpen(true);
+      return;
+    }
+    returnHome();
+  };
+
   const closeGuestWorkflow = () => {
     setWorkflowOpen(false);
     setWorkflowGuest(null);
@@ -1691,7 +1700,7 @@ export default function Invoices() {
               <p className="mt-1 text-sm text-slate-600">Create a quotation or invoice directly, or choose a scheduled guest.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={returnHome}><Home /> Home</Button>
+              <Button variant="outline" onClick={requestHome}><Home /> Home</Button>
               {!editingPresetId && !standalonePresetDraft && <>
                 <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("quotations"); }}><Search /> All quotations</Button>
                 <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("invoices"); }}><Search /> All invoices</Button>
@@ -1762,6 +1771,7 @@ export default function Invoices() {
           {!editingPresetId && !standalonePresetDraft && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!documentSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
             <Mail /> Email {documentLabel.toLowerCase()}
           </Button>}
+          {isEditingSavedDocument && !documentSaved && <Button type="button" variant="outline" onClick={() => setUndoAllChangesOpen(true)} className="ml-auto border-amber-400 text-amber-950 hover:bg-amber-100">Undo all changes</Button>}
         </div>
         {!loading && <section className={`mx-auto mt-2 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${documentSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
           <div>
@@ -1773,7 +1783,6 @@ export default function Invoices() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {isEditingSavedDocument && !documentSaved && <Button type="button" variant="outline" size="sm" onClick={() => setUndoAllChangesOpen(true)} className="border-amber-400 text-amber-950 hover:bg-amber-100">Undo all changes</Button>}
             {documentSaved
               ? <span className="rounded-full bg-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-950">NO UNSAVED CHANGES</span>
               : <button type="button" onClick={() => setChangeReviewOpen(true)} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950 underline decoration-amber-700 underline-offset-2 hover:bg-amber-300">UNSAVED CHANGES · REVIEW</button>}
@@ -1808,6 +1817,19 @@ export default function Invoices() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={leaveWithUnsavedChangesOpen} onOpenChange={setLeaveWithUnsavedChangesOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+            <AlertDialogDescription>Your {documentLabel.toLowerCase()} has unsaved changes. If you leave now, they will not be stored.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Stay and keep editing</AlertDialogCancel>
+            <AlertDialogAction onClick={returnHome} className="bg-red-600 text-white hover:bg-red-700">Leave without saving</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={undoAllChangesOpen} onOpenChange={setUndoAllChangesOpen}>
         <AlertDialogContent>
@@ -1985,7 +2007,7 @@ export default function Invoices() {
 
           <DialogFooter className="flex-row justify-between sm:justify-between">
             {workflowStep === "guest" ? <Button variant="outline" onClick={closeGuestWorkflow}>Cancel</Button> : <Button variant="outline" onClick={goBackInWorkflow}>Back</Button>}
-            <Button variant="ghost" onClick={returnHome}><Home /> Home</Button>
+            <Button variant="ghost" onClick={requestHome}><Home /> Home</Button>
             {workflowStep === "edit" && <Button onClick={() => void saveInvoice()} disabled={saving}>
               {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
             </Button>}
@@ -2249,7 +2271,7 @@ export default function Invoices() {
             <p className="rounded-md bg-blue-50 p-3 text-xs text-blue-900">The {documentLabel.toLowerCase()} is saved before sending, and its PDF is attached to the email.</p>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={returnHome} disabled={sending}><Home /> Home</Button>
+            <Button variant="ghost" onClick={requestHome} disabled={sending}><Home /> Home</Button>
             <Button variant="outline" onClick={() => setEmailOpen(false)} disabled={sending}>Cancel</Button>
             <Button onClick={sendInvoice} disabled={!canEmailDocument || sending}>{sending ? <Loader2 className="animate-spin" /> : <Mail />} Send {documentLabel.toLowerCase()}</Button>
           </DialogFooter>
