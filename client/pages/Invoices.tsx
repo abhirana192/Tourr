@@ -460,6 +460,9 @@ export default function Invoices() {
   const [selectedGuestId, setSelectedGuestId] = useState("");
   const [invoiceSaved, setInvoiceSaved] = useState(false);
   const [changeReviewOpen, setChangeReviewOpen] = useState(false);
+  const [activityPickerOpen, setActivityPickerOpen] = useState(false);
+  const [newActivityKey, setNewActivityKey] = useState("");
+  const [customActivityName, setCustomActivityName] = useState("");
   const [tourSearch, setTourSearch] = useState("");
   const [deleteInvoiceId, setDeleteInvoiceId] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -1534,7 +1537,26 @@ export default function Invoices() {
   };
 
   const visibleInvoiceItems = invoice.items.filter((item) => item.kind !== "included-activity");
-  const addItem = () => updateInvoice("items", [...invoice.items, { id: newId(), description: "", quantity: Math.max(1, Number(invoice.guestCount) || 1), unitPrice: 0, discount: 0, kind: "custom" }]);
+  const addItem = () => {
+    setNewActivityKey("");
+    setCustomActivityName("");
+    setActivityPickerOpen(true);
+  };
+  const confirmAddItem = () => {
+    const isCustom = newActivityKey === CUSTOM_ACTIVITY_VALUE;
+    const description = isCustom ? customActivityName.trim() : newActivityKey;
+    if (!description) return;
+    updateInvoice("items", [...invoice.items, {
+      id: newId(),
+      description,
+      quantity: Math.max(1, Number(invoice.guestCount) || 1),
+      unitPrice: 0,
+      discount: 0,
+      kind: "custom",
+      activityKey: isCustom ? "custom" : newActivityKey,
+    }]);
+    setActivityPickerOpen(false);
+  };
   const updateItem = (id: string, key: keyof InvoiceItem, value: string | number) =>
     updateInvoice("items", invoice.items.map((item) => item.id === id ? { ...item, [key]: value } : item));
   const updateActivityItem = (id: string, activityKey: string) =>
@@ -1549,18 +1571,24 @@ export default function Invoices() {
   );
   const renderActivityInput = (item: InvoiceItem) => <>
     <div className="no-print">
-      {item.kind === "custom" ? <div className="flex min-w-0 gap-1">
-        <select aria-label="Choose or enter an activity" value={item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || ""} onChange={(event) => updateActivityItem(item.id, event.target.value)} className="invoice-field min-w-0 flex-1 rounded border border-slate-300 bg-white text-xs">
-          <option value="">Choose an activity</option>
-          <optgroup label="Tour activities">
-            {TOUR_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
-          </optgroup>
-          <optgroup label="Meal vouchers">
-            {MEAL_VOUCHER_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
-          </optgroup>
-          <option value={CUSTOM_ACTIVITY_VALUE}>Custom activity…</option>
-        </select>
-        {item.activityKey === "custom" && <textarea aria-label="Custom activity name" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description min-w-0 flex-1 text-xs" placeholder="Type activity" />}
+      {item.kind === "custom" ? <div className="grid min-w-0 gap-2 py-1">
+        <label className="block min-w-0">
+          <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-slate-500">Choose activity</span>
+          <select aria-label="Choose or enter an activity" value={item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || ""} onChange={(event) => updateActivityItem(item.id, event.target.value)} className="invoice-field h-8 rounded border !border-slate-300 bg-white px-2 text-xs">
+            <option value="">Select an activity</option>
+            <optgroup label="Tour activities">
+              {TOUR_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+            </optgroup>
+            <optgroup label="Meal vouchers">
+              {MEAL_VOUCHER_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+            </optgroup>
+            <option value={CUSTOM_ACTIVITY_VALUE}>Custom activity…</option>
+          </select>
+        </label>
+        {item.activityKey === "custom" && <label className="block min-w-0">
+          <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-slate-500">Custom activity name</span>
+          <textarea aria-label="Custom activity name" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description rounded border !border-slate-300 bg-white px-2 py-1 text-xs" placeholder="Type activity" />
+        </label>}
       </div> : <textarea aria-label="Item description" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description text-xs" placeholder="Item description" />}
     </div>
     {item.description.trim() && <span className="invoice-print-text invoice-item-print-text">{item.description}</span>}
@@ -1726,6 +1754,34 @@ export default function Invoices() {
             : <button type="button" onClick={() => setChangeReviewOpen(true)} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950 underline decoration-amber-700 underline-offset-2 hover:bg-amber-300">UNSAVED CHANGES · REVIEW</button>}
         </section>}
       </div>}
+
+      <Dialog open={activityPickerOpen} onOpenChange={setActivityPickerOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Choose an activity</DialogTitle>
+            <DialogDescription>A new invoice line will be added after you choose an activity.</DialogDescription>
+          </DialogHeader>
+          <label className="block text-sm font-medium text-slate-700">Activity
+            <select aria-label="Choose invoice activity" value={newActivityKey} onChange={(event) => setNewActivityKey(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm">
+              <option value="">Select an activity</option>
+              <optgroup label="Tour activities">
+                {TOUR_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+              </optgroup>
+              <optgroup label="Meal vouchers">
+                {MEAL_VOUCHER_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+              </optgroup>
+              <option value={CUSTOM_ACTIVITY_VALUE}>Custom activity…</option>
+            </select>
+          </label>
+          {newActivityKey === CUSTOM_ACTIVITY_VALUE && <label className="block text-sm font-medium text-slate-700">Custom activity name
+            <Input className="mt-2" value={customActivityName} onChange={(event) => setCustomActivityName(event.target.value)} placeholder="Enter activity name" />
+          </label>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setActivityPickerOpen(false)}>Cancel</Button>
+            <Button type="button" onClick={confirmAddItem} disabled={!newActivityKey || (newActivityKey === CUSTOM_ACTIVITY_VALUE && !customActivityName.trim())}><Plus className="h-4 w-4" /> Add activity</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={changeReviewOpen} onOpenChange={setChangeReviewOpen}>
         <DialogContent className="max-h-[80vh] max-w-xl">
