@@ -1591,21 +1591,21 @@ export default function Invoices() {
         .invoice-page input[type=number]::-webkit-inner-spin-button, .invoice-page input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
         @media (max-width: 700px) { .invoice-paper { padding: 16px; } .invoice-head { grid-template-columns: 1fr !important; align-items: start; gap: 16px; } }
         @media print {
-          @page { size: letter portrait; margin: .35in; }
+          @page { size: letter portrait; margin: .2in .35in .35in; }
           html, body { width: 100%; margin: 0 !important; background: white !important; }
           body * { visibility: hidden !important; }
           #invoice-paper, #invoice-paper * { visibility: visible !important; }
           #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
-          .invoice-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; grid-template-rows: auto auto; align-items: start; column-gap: 28px; row-gap: 8px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid #244b60; }
-          .invoice-company-block { display: contents; }
-          .invoice-company-block .invoice-logo { grid-column: 1 / -1; grid-row: 1; justify-self: center; width: 190px; height: 56px; }
-          .invoice-company-details { grid-column: 1; grid-row: 2; width: 100%; min-width: 0; color: #53636c; font-size: 9px; line-height: 1.35; }
+          .invoice-head { grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr) !important; align-items: start; column-gap: 24px; row-gap: 0; margin-top: 0; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid #244b60; }
+          .invoice-company-block { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+          .invoice-company-block .invoice-logo { width: 190px; height: 56px; flex: 0 0 56px; object-position: left center; }
+          .invoice-company-details { width: 100%; min-width: 0; color: #53636c; font-size: 9px; line-height: 1.35; }
           .invoice-company-details .invoice-field { font-size: 9px; line-height: 1.35; }
           .invoice-company-details .invoice-company-name { display: block; color: #1d2b36; font-size: 14px; font-weight: 700; }
           .invoice-company-details > div { white-space: nowrap; }
-          .invoice-meta-box { grid-column: 2; grid-row: 2; grid-template-columns: 94px minmax(0, 1fr); align-self: start; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+          .invoice-meta-box { grid-column: 2; grid-row: auto; grid-template-columns: 94px minmax(0, 1fr); align-self: start; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
           .invoice-meta-label { border-right: 0; border-color: #e1e7eb; background: transparent; color: #52616a; padding: 4px 6px 4px 0; font-size: 7.5px; letter-spacing: .035em; text-transform: uppercase; }
           .invoice-meta-input { min-height: 25px; border-bottom: 1px solid #e1e7eb !important; padding: 3px 7px !important; font-size: 9px; font-weight: 600; }
           .invoice-meta-row:last-child .invoice-meta-label, .invoice-meta-row:last-child .invoice-meta-input { border-bottom: 0 !important; }
