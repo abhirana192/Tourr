@@ -606,6 +606,21 @@ export default function Invoices() {
       ...(current.documentType === "quotation" && current.status !== "draft" ? { status: "draft" as const } : {}),
     }));
   };
+  const updateItemsAndActivityDescription = (
+    items: InvoiceItem[],
+    description = invoice.description,
+    guestCount = Math.max(1, Number(invoice.guestCount) || 1),
+  ) => {
+    const activities = [...new Set(items
+      .filter((item) => item.kind !== "package" && item.kind !== "included-activity")
+      .map((item) => item.description.trim())
+      .filter(Boolean))];
+    const descriptionLines = description.split(/\r?\n/)
+      .filter((line) => !/^Activities:\s*/i.test(line) && !/^Guests:\s*/i.test(line));
+    if (activities.length) descriptionLines.push(`Activities: ${activities.join(", ")}`);
+    updateInvoice("items", items);
+    updateInvoice("description", withGuestCount(descriptionLines.join("\n"), guestCount));
+  };
   const updateTourDetails = (changes: Partial<InvoiceTourDetails>) => {
     if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
       toast.error("A converted quotation cannot be changed");
@@ -640,10 +655,9 @@ export default function Invoices() {
   };
   const updateGuestCount = (guestCount: number) => {
     updateInvoice("guestCount", guestCount);
-    updateInvoice("description", withGuestCount(invoice.description, guestCount));
-    updateInvoice("items", invoice.items.map((item) =>
+    updateItemsAndActivityDescription(invoice.items.map((item) =>
       item.kind === "package" || item.kind === "included-activity" ? { ...item, quantity: guestCount } : item,
-    ));
+    ), invoice.description, guestCount);
     updateTourDetails({ members: Array.from({ length: Math.max(0, guestCount - 1) }, (_, index) => invoice.tourDetails?.members?.[index] || "") });
   };
   const updatePackageConfiguration = (
@@ -667,7 +681,7 @@ export default function Invoices() {
       occupancy?.label || "",
     ].filter(Boolean).join(" · ");
     updateInvoice(key, value);
-    updateInvoice("items", invoice.items.map((item) => item.kind === "package" ? { ...item, description: packageLine, unitPrice } : item));
+    const nextItems = invoice.items.map((item) => item.kind === "package" ? { ...item, description: packageLine, unitPrice } : item);
     if (key === "winterPackageDurationId") {
       const departureDate = packageEndDate(nextInvoice.periodStart, value);
       updateInvoice("periodEnd", departureDate);
@@ -677,7 +691,7 @@ export default function Invoices() {
     if (packageDetails && duration) {
       const activities = [...packageDetails.activities, ...(nextInvoice.winterPackageActivityChoice ? [nextInvoice.winterPackageActivityChoice] : [])];
       const packageName = getTourPackageDisplayName(packageDetails, nextInvoice.winterPackageActivityChoice || "");
-      updateInvoice("description", withGuestCount(`${packageDetails.season} Package #${packageDetails.id} · ${packageName} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`, Number(nextInvoice.guestCount) || 1));
+      updateItemsAndActivityDescription(nextItems, withGuestCount(`${packageDetails.season} Package #${packageDetails.id} · ${packageName} · ${duration.label}\nIncluded activities: ${activities.join(", ")}`, Number(nextInvoice.guestCount) || 1));
     }
   };
   const selectTourPackage = (packageId: string) => {
@@ -689,13 +703,20 @@ export default function Invoices() {
           .join("\n")
           .trim()
         : invoice.description;
+      const selectedPackagePrefix = selectedTourPackage ? `${selectedTourPackage.season} Package #${selectedTourPackage.id} · ` : "";
+      const linkedTour = tours.find((tour) => tour.id === invoice.tourId);
       updateInvoice("winterPackageId", "");
       updateInvoice("winterPackageDurationId", "");
       updateInvoice("winterPackageAccommodation", "");
       updateInvoice("winterPackageOccupancyId", "");
       updateInvoice("winterPackageActivityChoice", "");
-      updateInvoice("items", invoice.items.filter((item) => item.kind !== "package" && item.kind !== "included-activity"));
-      updateInvoice("description", withGuestCount(description, Math.max(1, Number(invoice.guestCount) || 1)));
+      const remainingItems = invoice.items.filter((item) => {
+        const legacyPackageLine = selectedPackagePrefix && item.description.startsWith(selectedPackagePrefix);
+        const isTourDescription = item.description.trim() === (linkedTour?.name || "").trim() || item.description.trim() === "Tour package";
+        const generatedTourLine = !item.kind && isTourDescription && !item.unitPrice && !item.discount;
+        return item.kind !== "package" && item.kind !== "included-activity" && !legacyPackageLine && !generatedTourLine;
+      });
+      updateItemsAndActivityDescription(remainingItems, withGuestCount(description, Math.max(1, Number(invoice.guestCount) || 1)));
       return;
     }
     const savedPackage = savedVersion?.winterPackageId === tourPackage.id ? savedVersion : undefined;
@@ -748,8 +769,7 @@ export default function Invoices() {
     const packageDescription = returningToSavedPackage
       ? savedVersion!.description.replace(tourPackage.name, displayName)
       : `${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`;
-    updateInvoice("description", withGuestCount(packageDescription, guestCount));
-    updateInvoice("items", [...packageItems, ...customItems]);
+    updateItemsAndActivityDescription([...packageItems, ...customItems], withGuestCount(packageDescription, guestCount), guestCount);
   };
   const updatePackageActivityChoice = (activityChoice: string) => {
     updateInvoice("winterPackageActivityChoice", activityChoice);
@@ -757,10 +777,9 @@ export default function Invoices() {
       const packageTitle = `${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${getTourPackageDisplayName(selectedTourPackage, activityChoice)}`;
       const occupancy = TOUR_PACKAGE_OCCUPANCIES.find((entry) => entry.id === invoice.winterPackageOccupancyId);
       const packageLine = [packageTitle, selectedPackageDuration.label, invoice.winterPackageAccommodation || "", occupancy?.label || ""].filter(Boolean).join(" · ");
-      updateInvoice("items", invoice.items.map((item) =>
+      updateItemsAndActivityDescription(invoice.items.map((item) =>
         item.kind === "package" ? { ...item, description: packageLine } : item.activityKey === "alternative" ? { ...item, description: activityChoice } : item,
-      ));
-      updateInvoice("description", withGuestCount(`${packageTitle} · ${selectedPackageDuration.label}\nIncluded activities: ${[...selectedTourPackage.activities, activityChoice].join(", ")}`, Number(invoice.guestCount) || 1));
+      ), withGuestCount(`${packageTitle} · ${selectedPackageDuration.label}\nIncluded activities: ${[...selectedTourPackage.activities, activityChoice].join(", ")}`, Number(invoice.guestCount) || 1));
     }
   };
   const updateCustomerNamePart = (part: "last" | "first", value: string) => {
@@ -1606,7 +1625,7 @@ export default function Invoices() {
     const isCustom = newActivityKey === CUSTOM_ACTIVITY_VALUE;
     const description = isCustom ? customActivityName.trim() : newActivityKey;
     if (!description) return;
-    updateInvoice("items", [...invoice.items, {
+    const newItem: InvoiceItem = {
       id: newId(),
       description,
       quantity: Math.max(1, Number(invoice.guestCount) || 1),
@@ -1614,13 +1633,18 @@ export default function Invoices() {
       discount: 0,
       kind: "custom",
       activityKey: isCustom ? "custom" : newActivityKey,
-    }]);
+    };
+    const emptyItemIndex = invoice.items.findIndex((item) => !item.description.trim() && !item.unitPrice && !item.discount);
+    const nextItems = emptyItemIndex < 0
+      ? [...invoice.items, newItem]
+      : invoice.items.map((item, index) => index === emptyItemIndex ? newItem : item);
+    updateItemsAndActivityDescription(nextItems);
     setActivityPickerOpen(false);
   };
   const updateItem = (id: string, key: keyof InvoiceItem, value: string | number) =>
-    updateInvoice("items", invoice.items.map((item) => item.id === id ? { ...item, [key]: value } : item));
+    updateItemsAndActivityDescription(invoice.items.map((item) => item.id === id ? { ...item, [key]: value } : item));
   const updateActivityItem = (id: string, activityKey: string) =>
-    updateInvoice("items", invoice.items.map((item) => item.id === id ? {
+    updateItemsAndActivityDescription(invoice.items.map((item) => item.id === id ? {
       ...item,
       activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
       description: activityKey === CUSTOM_ACTIVITY_VALUE ? "" : activityKey,
@@ -1653,7 +1677,7 @@ export default function Invoices() {
     </div>
     {item.description.trim() && <span className="invoice-print-text invoice-item-print-text">{item.description}</span>}
   </>;
-  const removeItem = (id: string) => updateInvoice("items", invoice.items.filter((item) => item.id !== id));
+  const removeItem = (id: string) => updateItemsAndActivityDescription(invoice.items.filter((item) => item.id !== id));
 
   return (
     <main className="invoice-page min-h-[calc(100vh-72px)] bg-slate-100 p-4">
