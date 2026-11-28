@@ -84,8 +84,8 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, on
       <label className="text-xs font-semibold">Departure flight number<Input className="mt-1 h-8 bg-white text-xs font-normal" value={details.departureFlight} onChange={(event) => onChange({ departureFlight: event.target.value })} /></label>
       <label className="text-xs font-semibold">Default hotel<HotelPicker className="mt-1" value={details.accommodation} label="Default hotel" onChange={(accommodation) => onChange({
         accommodation,
-        hotelStays: details.hotelStays.map((stay) => ({ ...stay, hotel: stay.hotel || accommodation })),
-      })} /></label>
+        hotelStays: details.hotelStays.map((stay) => ({ ...stay, hotel: accommodation })),
+      })} /><span className="mt-1 block text-[10px] font-normal text-slate-500">Changing this updates every night below; you can edit nights individually.</span></label>
       <label className="text-xs font-semibold">Gears<Input className="mt-1 h-8 bg-white text-xs font-normal" value={details.gears} onChange={(event) => onChange({ gears: event.target.value })} /></label>
       <label className="text-xs font-semibold">Snowshoe<Input className="mt-1 h-8 bg-white text-xs font-normal" value={details.snowshoe} onChange={(event) => onChange({ snowshoe: event.target.value })} /></label>
     </div>
