@@ -244,7 +244,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
   const activePaymentHasUnsavedChanges = Boolean(activePayment && (!savedActivePayment || paymentHistoryChanges(savedActivePayment, activePayment).length > 0 || (savedActivePayment.remarks || "") !== (activePayment.remarks || "")));
 
   return <>
-    <section className="no-print mt-5 space-y-5 rounded-xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">
+    <section id="invoice-payments" className="no-print mt-5 scroll-mt-28 space-y-5 rounded-xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold tracking-tight text-slate-900">Payments &amp; refunds</h3>

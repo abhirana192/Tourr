@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FilePlus2, Home, Loader2, Mail, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
+import { CreditCard, FilePlus2, Home, Loader2, Mail, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   getTourPackagePrice,
@@ -463,6 +463,7 @@ export default function Invoices() {
   const [selectedGuestId, setSelectedGuestId] = useState("");
   const [invoiceSaved, setInvoiceSaved] = useState(false);
   const [changeReviewOpen, setChangeReviewOpen] = useState(false);
+  const [undoAllChangesOpen, setUndoAllChangesOpen] = useState(false);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [newActivityKey, setNewActivityKey] = useState("");
   const [customActivityName, setCustomActivityName] = useState("");
@@ -1752,6 +1753,9 @@ export default function Invoices() {
           {!editingPresetId && !standalonePresetDraft && <Button variant="outline" onClick={() => void saveInvoice()} disabled={saving}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
           </Button>}
+          {!isQuotation && !editingPresetId && !standalonePresetDraft && <Button variant="outline" onClick={() => document.getElementById("invoice-payments")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+            <CreditCard /> Payments
+          </Button>}
           <Button variant="outline" onClick={handlePrint} disabled={!canPrintDocument} title={!canPrintDocument ? `Save the ${documentLabel.toLowerCase()} before printing or saving as PDF` : undefined}>
             <Printer /> Print / Save PDF
           </Button>
@@ -1768,9 +1772,12 @@ export default function Invoices() {
               {documentSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
             </p>
           </div>
-          {documentSaved
-            ? <span className="rounded-full bg-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-950">NO UNSAVED CHANGES</span>
-            : <button type="button" onClick={() => setChangeReviewOpen(true)} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950 underline decoration-amber-700 underline-offset-2 hover:bg-amber-300">UNSAVED CHANGES · REVIEW</button>}
+          <div className="flex flex-wrap items-center gap-2">
+            {isEditingSavedDocument && !documentSaved && <Button type="button" variant="outline" size="sm" onClick={() => setUndoAllChangesOpen(true)} className="border-amber-400 text-amber-950 hover:bg-amber-100">Undo all changes</Button>}
+            {documentSaved
+              ? <span className="rounded-full bg-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-950">NO UNSAVED CHANGES</span>
+              : <button type="button" onClick={() => setChangeReviewOpen(true)} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950 underline decoration-amber-700 underline-offset-2 hover:bg-amber-300">UNSAVED CHANGES · REVIEW</button>}
+          </div>
         </section>}
       </div>}
 
@@ -1801,6 +1808,19 @@ export default function Invoices() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={undoAllChangesOpen} onOpenChange={setUndoAllChangesOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Undo all unsaved changes?</AlertDialogTitle>
+            <AlertDialogDescription>This restores the invoice to its last saved version and discards every unsaved edit.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction onClick={(event) => { event.preventDefault(); if (savedVersion) { setInvoice(savedVersion); setInvoiceSaved(true); } setUndoAllChangesOpen(false); }} className="bg-amber-700 text-white hover:bg-amber-800">Undo all changes</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={changeReviewOpen} onOpenChange={setChangeReviewOpen}>
         <DialogContent className="max-h-[80vh] max-w-xl">
