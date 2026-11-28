@@ -28,7 +28,6 @@ const paymentHistoryChanges = (previous: InvoicePayment | undefined, current: In
     ["Amount", formatAmount(Number(current.amount) || 0)],
     ["Date", current.date || "—"],
     ["Method", methodName(current)],
-    ["Internal remarks", current.remarks?.trim() || "—"],
     ["Receipts", current.receipts.map((receipt) => `${receipt.id}:${receipt.name}:${receipt.size}`).join(", ") || "None"],
   ];
   if (!previous) return fields.map(([label, value]) => `${label}: ${value}`);
@@ -36,7 +35,6 @@ const paymentHistoryChanges = (previous: InvoicePayment | undefined, current: In
     ["Amount", formatAmount(Number(previous.amount) || 0)],
     ["Date", previous.date || "—"],
     ["Method", methodName(previous)],
-    ["Internal remarks", previous.remarks?.trim() || "—"],
     ["Receipts", previous.receipts.map((receipt) => `${receipt.id}:${receipt.name}:${receipt.size}`).join(", ") || "None"],
   ]);
   return fields.flatMap(([label, value]) => {
@@ -69,6 +67,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
   const [savingPaymentId, setSavingPaymentId] = useState("");
   const [activePaymentId, setActivePaymentId] = useState("");
   const [paymentDraft, setPaymentDraft] = useState<InvoicePayment | null>(null);
+  const [editReason, setEditReason] = useState("");
   const savedPayments = useRef(new Map(payments.map((payment) => [payment.id, payment])));
   const [editedPaymentIds, setEditedPaymentIds] = useState(() => new Set<string>());
   const [pendingDeletionId, setPendingDeletionId] = useState("");
@@ -77,6 +76,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
     setEditedPaymentIds(new Set());
     setActivePaymentId("");
     setPaymentDraft(null);
+    setEditReason("");
     savedPayments.current = new Map(payments.map((payment) => [payment.id, payment]));
   }, [invoiceId]);
 
@@ -87,12 +87,14 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
 
   const editPayment = (payment: InvoicePayment) => {
     setPaymentDraft(payment);
+    setEditReason("");
     setActivePaymentId(payment.id);
   };
 
   const closePaymentDialog = () => {
     if (activePaymentId) setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== activePaymentId)));
     setPaymentDraft(null);
+    setEditReason("");
     setActivePaymentId("");
   };
 
@@ -107,6 +109,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
       receipts: [],
     };
     setPaymentDraft(payment);
+    setEditReason("");
     setEditedPaymentIds((current) => new Set([...current, payment.id]));
     setActivePaymentId(payment.id);
   };
@@ -116,11 +119,14 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
     if (!payment) return;
     const previousPayment = savedPayments.current.get(paymentId);
     const changes = paymentHistoryChanges(previousPayment, payment);
-    const historyEntry: InvoicePaymentHistoryEntry | null = changes.length ? {
+    const reason = editReason.trim();
+    const hasChanges = changes.length > 0 || Boolean(previousPayment && previousPayment.remarks !== payment.remarks) || Boolean(reason);
+    const historyEntry: InvoicePaymentHistoryEntry | null = hasChanges ? {
       id: crypto.randomUUID(),
       action: previousPayment ? "updated" : "created",
       at: new Date().toISOString(),
       changes,
+      ...(reason ? { reason } : {}),
     } : null;
     const savedPayment = { ...payment, history: historyEntry ? [...(payment.history || []), historyEntry] : payment.history || [] };
     const nextPayments = previousPayment
@@ -133,8 +139,10 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
         setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== paymentId)));
         if (previousPayment) {
           setPaymentDraft(savedPayment);
+          setEditReason("");
         } else {
           setPaymentDraft(null);
+          setEditReason("");
           setActivePaymentId("");
         }
       }
@@ -262,6 +270,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
             </select></label>
             {activePayment.method === "Other" && <label className="text-sm font-medium text-slate-700 sm:col-span-2">Specify payment method<Input className="mt-2 h-11 rounded-lg text-sm" value={activePayment.otherMethod} onChange={(event) => updatePayment(activePayment.id, { otherMethod: event.target.value })} placeholder="Enter payment method" /></label>}
             <label className="text-sm font-medium text-slate-700 sm:col-span-2">Internal remarks<textarea className="mt-2 min-h-24 w-full rounded-lg border border-input bg-background px-3 py-3 text-sm font-normal" maxLength={1000} value={activePayment.remarks || ""} onChange={(event) => updatePayment(activePayment.id, { remarks: event.target.value })} placeholder="Optional internal note" /></label>
+            {activePaymentIsSaved && <label className="text-sm font-medium text-slate-700 sm:col-span-2">Reason for this change <span className="font-normal text-slate-500">(optional)</span><textarea className="mt-2 min-h-20 w-full rounded-lg border border-input bg-background px-3 py-3 text-sm font-normal" maxLength={500} value={editReason} onChange={(event) => setEditReason(event.target.value)} placeholder="Why is this payment being changed?" /></label>}
           </div>
           <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -297,7 +306,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
                   <span className="text-sm font-semibold text-slate-800">{entry.action === "created" ? "Payment recorded" : "Payment updated"}</span>
                   <time className="text-xs text-slate-500">{paymentHistoryTime(entry.at)}</time>
                 </div>
-                <ul className="mt-1 space-y-0.5 text-xs leading-relaxed text-slate-600">{entry.changes.map((change, index) => <li key={`${entry.id}-${index}`}>{change}</li>)}</ul>
+                {(entry.changes.some((change) => !change.startsWith("Internal remarks:")) || entry.reason) && <ul className="mt-1 space-y-0.5 text-xs leading-relaxed text-slate-600">{entry.changes.filter((change) => !change.startsWith("Internal remarks:")).map((change, index) => <li key={`${entry.id}-${index}`}>{change}</li>)}{entry.reason && <li>Reason: {entry.reason}</li>}</ul>}
               </li>)}
             </ol> : <p className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-500">History will appear after this entry is saved.</p>}
           </section>
