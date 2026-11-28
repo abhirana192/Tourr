@@ -53,24 +53,16 @@ type Props = {
 type HotelPickerProps = { value: string; label: string; onChange: (value: string) => void; className?: string };
 
 function HotelPicker({ value, label, onChange, className = "" }: HotelPickerProps) {
-  return <div className={`flex min-w-0 gap-1 ${className}`}>
-    <Input aria-label={label} className="h-10 min-w-0 flex-1 rounded-lg bg-white text-sm font-normal" value={value} onChange={(event) => onChange(event.target.value)} placeholder="Enter hotel name" />
-    <select aria-label={`Choose ${label.toLowerCase()} from hotel list`} className="h-10 w-[144px] shrink-0 rounded-lg border border-input bg-white px-3 text-xs font-normal" value="" onChange={(event) => onChange(event.target.value)}>
-      <option value="">Choose from list</option>
-      {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel}>{hotel}</option>)}
-      <option value="Airbnb">Airbnb</option>
-    </select>
-  </div>;
+  return <Input aria-label={label} list="invoice-hotel-suggestions" className={`h-10 min-w-0 rounded-lg bg-white text-sm font-normal ${className}`} value={value} onChange={(event) => onChange(event.target.value)} placeholder="Enter or choose hotel" />;
 }
 
 function AgentPicker({ value, onChange, className = "" }: { value: string; onChange: (value: string) => void; className?: string }) {
-  return <div className={`flex min-w-0 gap-2 ${className}`}>
-    <Input aria-label="Agent code or name" className="h-10 min-w-0 flex-1 rounded-lg bg-white text-sm font-normal" value={value} onChange={(event) => onChange(event.target.value)} placeholder="Enter agent code or name" />
-    <select aria-label="Choose agent" className="h-10 w-[150px] shrink-0 rounded-lg border border-input bg-white px-3 text-xs font-normal sm:w-[220px] sm:text-sm" value="" onChange={(event) => onChange(event.target.value)}>
-      <option value="">Choose agent</option>
-      {PREDEFINED_AGENTS.map((agent) => <option key={agent.code} value={agent.code}>{agent.name} ({agent.code})</option>)}
-    </select>
-  </div>;
+  return <>
+    <Input aria-label="Agent code or name" list="invoice-agent-suggestions" className={`h-10 rounded-lg bg-white text-sm font-normal ${className}`} value={value} onChange={(event) => onChange(event.target.value)} placeholder="Enter or choose agent" />
+    <datalist id="invoice-agent-suggestions">
+      {PREDEFINED_AGENTS.map((agent) => <option key={agent.code} value={agent.code} label={`${agent.name} (${agent.code})`} />)}
+    </datalist>
+  </>;
 }
 
 export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError = "", onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
@@ -130,7 +122,10 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
         <label className="block text-sm font-medium text-slate-700">Default hotel<HotelPicker className="mt-2" value={details.accommodation} label="Default hotel" onChange={(accommodation) => onChange({
           accommodation,
           hotelStays: details.hotelStays.map((stay) => ({ ...stay, hotel: accommodation })),
-        })} /><span className="mt-2 block text-xs font-normal leading-relaxed text-slate-500">Changing the default updates every night; each night can still be edited below.</span></label>
+        })} /><datalist id="invoice-hotel-suggestions">
+          {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel} />)}
+          <option value="Airbnb" />
+        </datalist><span className="mt-2 block text-xs font-normal leading-relaxed text-slate-500">Changing the default updates every night; each night can still be edited below.</span></label>
         {details.hotelStays.length ? <div className="mt-5 border-t border-slate-100 pt-4">
           <h5 className="mb-3 text-sm font-semibold text-slate-800">Hotel stay by night</h5>
           <div className="grid gap-4">
