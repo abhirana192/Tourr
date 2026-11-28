@@ -53,7 +53,7 @@ export function InlineSuggestionInput({ value, label, suggestions, onChange, pla
         aria-expanded={open}
         aria-controls={listId}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => { setOpen(true); inputRef.current?.focus(); }}
         className="absolute inset-y-1 right-1 flex w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800"
       >
         <ChevronDown className="h-4 w-4" />
