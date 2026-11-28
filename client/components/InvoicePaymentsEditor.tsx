@@ -47,18 +47,22 @@ const paymentHistoryTime = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 };
+const latestPaymentHistoryEntry = (payment: InvoicePayment) => payment.history?.reduce(
+  (latest, entry) => {
+    const timestamp = Date.parse(entry.at);
+    return Number.isNaN(timestamp) || (latest && timestamp <= Date.parse(latest.at)) ? latest : entry;
+  },
+  undefined as InvoicePaymentHistoryEntry | undefined,
+);
 const paymentRecordedTime = (payment: InvoicePayment) => {
-  const recordedAt = payment.history?.find((entry) => entry.action === "created")?.at;
-  if (!recordedAt) return "";
-  const date = new Date(recordedAt);
+  const latestEntry = latestPaymentHistoryEntry(payment);
+  if (!latestEntry) return "";
+  const date = new Date(latestEntry.at);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h12" });
 };
 const paymentActivityTime = (payment: InvoicePayment) => {
-  const historyTime = payment.history?.reduce((latest, entry) => {
-    const timestamp = Date.parse(entry.at);
-    return Number.isNaN(timestamp) ? latest : Math.max(latest, timestamp);
-  }, 0) || 0;
-  return historyTime || Date.parse(payment.date) || 0;
+  const latestEntry = latestPaymentHistoryEntry(payment);
+  return (latestEntry ? Date.parse(latestEntry.at) : 0) || Date.parse(payment.date) || 0;
 };
 
 const receiptType = (file: File) => {
@@ -268,7 +272,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
               </div>
               <div className="space-y-1 text-sm">
                 <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Date</span><span className="text-slate-700">{payment.date}</span></p>
-                {paymentRecordedTime(payment) && <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Time</span><span className="text-slate-700">{paymentRecordedTime(payment)}</span></p>}
+                {paymentRecordedTime(payment) && <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">{latestPaymentHistoryEntry(payment)?.action === "updated" ? "Updated" : "Time"}</span><span className="text-slate-700">{paymentRecordedTime(payment)}</span></p>}
                 <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Method</span><span className="text-slate-700">{methodName(payment)}</span></p>
               </div>
               <div className="space-y-1 text-sm text-slate-600">
