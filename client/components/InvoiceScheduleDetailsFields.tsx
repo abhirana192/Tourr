@@ -62,6 +62,16 @@ function HotelPicker({ value, label, onChange, className = "" }: HotelPickerProp
   </div>;
 }
 
+function AgentPicker({ value, onChange, className = "" }: { value: string; onChange: (value: string) => void; className?: string }) {
+  return <div className={`flex min-w-0 gap-2 ${className}`}>
+    <Input aria-label="Agent code or name" className="h-10 min-w-0 flex-1 rounded-lg bg-white text-sm font-normal" value={value} onChange={(event) => onChange(event.target.value)} placeholder="Enter agent code or name" />
+    <select aria-label="Choose agent" className="h-10 w-[150px] shrink-0 rounded-lg border border-input bg-white px-3 text-xs font-normal sm:w-[220px] sm:text-sm" value="" onChange={(event) => onChange(event.target.value)}>
+      <option value="">Choose agent</option>
+      {PREDEFINED_AGENTS.map((agent) => <option key={agent.code} value={agent.code}>{agent.name} ({agent.code})</option>)}
+    </select>
+  </div>;
+}
+
 export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
   const updateHotel = (index: number, hotel: string) => onChange({
     hotelStays: details.hotelStays.map((stay, stayIndex) => stayIndex === index ? { ...stay, hotel } : stay),
@@ -73,12 +83,11 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, on
       <p className="mt-2 text-sm leading-relaxed text-slate-600">These details save to Schedule with the invoice. Quotation details carry over when converted.</p>
     </div>
     <div className="grid gap-5 lg:grid-cols-2">
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
         <h4 className="mb-4 text-sm font-semibold text-slate-900">1. Group setup</h4>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">Language<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.language} onChange={(event) => onChange({ language: event.target.value })} /></label>
-          <label className="text-sm font-medium text-slate-700">Agent<Input list="invoice-agent-options" className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.agent} onChange={(event) => onChange({ agent: event.target.value })} placeholder="Agent code or name" /></label>
-          <datalist id="invoice-agent-options">{PREDEFINED_AGENTS.map((agent) => <option key={agent.code} value={agent.code}>{agent.name}</option>)}</datalist>
+          <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Agent<AgentPicker className="mt-2" value={details.agent} onChange={(agent) => onChange({ agent })} /></label>
           <label className="text-sm font-medium text-slate-700 sm:col-span-2">Group ID<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.groupId} onChange={(event) => onChange({ groupId: event.target.value })} /></label>
         </div>
         {guestCount > 1 && <div className="mt-5 border-t border-slate-100 pt-4">
@@ -95,7 +104,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, on
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
         <h4 className="mb-4 text-sm font-semibold text-slate-900">2. Flights &amp; travel dates</h4>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-4">
           <div className="rounded-lg bg-slate-50/80 p-4">
             <h5 className="mb-3 text-sm font-semibold text-slate-800">Arrival</h5>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -123,7 +132,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, onChange, on
         })} /><span className="mt-2 block text-xs font-normal leading-relaxed text-slate-500">Changing the default updates every night; each night can still be edited below.</span></label>
         {details.hotelStays.length ? <div className="mt-5 border-t border-slate-100 pt-4">
           <h5 className="mb-3 text-sm font-semibold text-slate-800">Hotel stay by night</h5>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             {details.hotelStays.map((stay, index) => <label key={stay.date} className="grid items-center gap-3 text-sm sm:grid-cols-[120px_1fr]">
               <span className="font-medium text-slate-600">{stay.date}</span>
               <HotelPicker value={stay.hotel} label={`Hotel for ${stay.date}`} onChange={(hotel) => updateHotel(index, hotel)} />

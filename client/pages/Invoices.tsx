@@ -807,7 +807,7 @@ export default function Invoices() {
     scrollToInvoicePaper();
   };
 
-  const saveInvoice = async ({ successMessage, keepEditing = false }: { successMessage?: string; keepEditing?: boolean } = {}) => {
+  const saveInvoice = async ({ successMessage, keepEditing = false, paymentsOverride }: { successMessage?: string; keepEditing?: boolean; paymentsOverride?: InvoicePayment[] } = {}) => {
     if (isQuotation && !(invoice.quotationName || "").trim()) {
       toast.error("Enter a unique name for this quotation before saving");
       return null;
@@ -820,13 +820,14 @@ export default function Invoices() {
       toast.error("Enter the guest name before saving the invoice");
       return null;
     }
-    if (!isQuotation && payments.some((payment) => !Number.isFinite(Number(payment.amount)) || Number(payment.amount) === 0 || !payment.date || (payment.method === "Other" && !payment.otherMethod.trim()))) {
+    const paymentsToSave = paymentsOverride || payments;
+    if (!isQuotation && paymentsToSave.some((payment) => !Number.isFinite(Number(payment.amount)) || Number(payment.amount) === 0 || !payment.date || (payment.method === "Other" && !payment.otherMethod.trim()))) {
       toast.error("Complete each non-zero payment or refund amount, date, and method before saving");
       return null;
     }
     setSaving(true);
     try {
-      const documentToSave = { ...invoice, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount };
+      const documentToSave = { ...invoice, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount };
       const response = await fetch("/api/invoices", {
         method: "POST",
         headers: sessionHeaders(),
@@ -2093,7 +2094,7 @@ export default function Invoices() {
             payments={payments}
             legacyCredit={Number(invoice.paymentCredit) || 0}
             onChange={(nextPayments) => updateInvoice("payments", nextPayments)}
-            onSavePayment={async (successMessage) => Boolean(await saveInvoice({ successMessage, keepEditing: true }))}
+            onSavePayment={async (paymentsOverride, successMessage) => Boolean(await saveInvoice({ successMessage, keepEditing: true, paymentsOverride }))}
           />}
         </article>
       )}

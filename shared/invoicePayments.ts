@@ -10,6 +10,13 @@ export type InvoicePaymentReceipt = {
   dataUrl?: string;
 };
 
+export type InvoicePaymentHistoryEntry = {
+  id: string;
+  action: "created" | "updated";
+  at: string;
+  changes: string[];
+};
+
 export type InvoicePayment = {
   id: string;
   amount: number;
@@ -18,6 +25,22 @@ export type InvoicePayment = {
   otherMethod: string;
   remarks?: string;
   receipts: InvoicePaymentReceipt[];
+  history?: InvoicePaymentHistoryEntry[];
+};
+
+const normalizeInvoicePaymentHistory = (value: unknown): InvoicePaymentHistoryEntry[] => {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry): InvoicePaymentHistoryEntry[] => {
+    if (!entry || typeof entry !== "object") return [];
+    const history = entry as Record<string, unknown>;
+    if (!((history.action === "created" || history.action === "updated") && typeof history.at === "string" && Array.isArray(history.changes))) return [];
+    return [{
+      id: String(history.id || ""),
+      action: history.action,
+      at: history.at,
+      changes: history.changes.filter((change): change is string => typeof change === "string"),
+    }];
+  });
 };
 
 export const normalizeInvoicePayments = (payments: unknown, independentRefunds: unknown = []): InvoicePayment[] => {
@@ -34,6 +57,7 @@ export const normalizeInvoicePayments = (payments: unknown, independentRefunds: 
         otherMethod: String(payment.otherMethod || ""),
         remarks: String(payment.remarks || ""),
         receipts: Array.isArray(payment.receipts) ? payment.receipts as InvoicePaymentReceipt[] : [],
+        history: normalizeInvoicePaymentHistory(payment.history),
       });
       if (Array.isArray(payment.refunds)) {
         payment.refunds.forEach((value) => {

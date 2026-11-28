@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Download, FilePlus2, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { invoicePaymentTotal, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentMethod, type InvoicePaymentReceipt } from "../../shared/invoicePayments";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { invoicePaymentTotal, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentHistoryEntry, type InvoicePaymentMethod, type InvoicePaymentReceipt } from "../../shared/invoicePayments";
 
 type Props = {
   invoiceId: string;
   payments: InvoicePayment[];
   legacyCredit?: number;
   onChange: (payments: InvoicePayment[]) => void;
-  onSavePayment: (successMessage: string) => Promise<boolean>;
+  onSavePayment: (payments: InvoicePayment[], successMessage: string) => Promise<boolean>;
 };
 
 const localDate = () => {
@@ -21,6 +22,32 @@ const localDate = () => {
 };
 
 const formatAmount = (amount: number) => `${amount < 0 ? "-" : ""}$${Math.abs(amount).toFixed(2)}`;
+const methodName = (payment: InvoicePayment) => payment.method === "Other" ? payment.otherMethod.trim() || "Other" : payment.method;
+const paymentHistoryChanges = (previous: InvoicePayment | undefined, current: InvoicePayment) => {
+  const fields: Array<[string, string]> = [
+    ["Amount", formatAmount(Number(current.amount) || 0)],
+    ["Date", current.date || "—"],
+    ["Method", methodName(current)],
+    ["Internal remarks", current.remarks?.trim() || "—"],
+    ["Receipts", current.receipts.map((receipt) => `${receipt.id}:${receipt.name}:${receipt.size}`).join(", ") || "None"],
+  ];
+  if (!previous) return fields.map(([label, value]) => `${label}: ${value}`);
+  const previousValues = new Map([
+    ["Amount", formatAmount(Number(previous.amount) || 0)],
+    ["Date", previous.date || "—"],
+    ["Method", methodName(previous)],
+    ["Internal remarks", previous.remarks?.trim() || "—"],
+    ["Receipts", previous.receipts.map((receipt) => `${receipt.id}:${receipt.name}:${receipt.size}`).join(", ") || "None"],
+  ]);
+  return fields.flatMap(([label, value]) => {
+    const oldValue = previousValues.get(label);
+    return oldValue === value ? [] : [`${label}: ${oldValue} → ${value}`];
+  });
+};
+const paymentHistoryTime = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+};
 
 const receiptType = (file: File) => {
   const extension = file.name.split(".").pop()?.toLowerCase();
@@ -40,20 +67,33 @@ const fileToDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
 export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, onChange, onSavePayment }: Props) {
   const [uploading, setUploading] = useState(false);
   const [savingPaymentId, setSavingPaymentId] = useState("");
-  const [expandedPaymentId, setExpandedPaymentId] = useState("");
-  const [uploadedPaymentIds, setUploadedPaymentIds] = useState(() => new Set(payments.map((payment) => payment.id)));
+  const [activePaymentId, setActivePaymentId] = useState("");
+  const [paymentDraft, setPaymentDraft] = useState<InvoicePayment | null>(null);
+  const savedPayments = useRef(new Map(payments.map((payment) => [payment.id, payment])));
   const [editedPaymentIds, setEditedPaymentIds] = useState(() => new Set<string>());
   const [pendingDeletionId, setPendingDeletionId] = useState("");
 
   useEffect(() => {
-    setUploadedPaymentIds(new Set(payments.map((payment) => payment.id)));
     setEditedPaymentIds(new Set());
-    setExpandedPaymentId("");
+    setActivePaymentId("");
+    setPaymentDraft(null);
+    savedPayments.current = new Map(payments.map((payment) => [payment.id, payment]));
   }, [invoiceId]);
 
   const updatePayment = (id: string, changes: Partial<InvoicePayment>) => {
     setEditedPaymentIds((current) => new Set([...current, id]));
-    onChange(payments.map((payment) => payment.id === id ? { ...payment, ...changes } : payment));
+    setPaymentDraft((current) => current?.id === id ? { ...current, ...changes } : current);
+  };
+
+  const editPayment = (payment: InvoicePayment) => {
+    setPaymentDraft(payment);
+    setActivePaymentId(payment.id);
+  };
+
+  const closePaymentDialog = () => {
+    if (activePaymentId) setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== activePaymentId)));
+    setPaymentDraft(null);
+    setActivePaymentId("");
   };
 
   const addPayment = () => {
@@ -66,17 +106,37 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
       remarks: "",
       receipts: [],
     };
-    onChange([...payments, payment]);
-    setExpandedPaymentId(payment.id);
+    setPaymentDraft(payment);
+    setEditedPaymentIds((current) => new Set([...current, payment.id]));
+    setActivePaymentId(payment.id);
   };
 
   const savePayment = async (paymentId: string) => {
+    const payment = paymentDraft?.id === paymentId ? paymentDraft : null;
+    if (!payment) return;
+    const previousPayment = savedPayments.current.get(paymentId);
+    const changes = paymentHistoryChanges(previousPayment, payment);
+    const historyEntry: InvoicePaymentHistoryEntry | null = changes.length ? {
+      id: crypto.randomUUID(),
+      action: previousPayment ? "updated" : "created",
+      at: new Date().toISOString(),
+      changes,
+    } : null;
+    const savedPayment = { ...payment, history: historyEntry ? [...(payment.history || []), historyEntry] : payment.history || [] };
+    const nextPayments = previousPayment
+      ? payments.map((entry) => entry.id === paymentId ? savedPayment : entry)
+      : [...payments, savedPayment];
     setSavingPaymentId(paymentId);
     try {
-      if (await onSavePayment("Payment entry saved")) {
-        setUploadedPaymentIds((current) => new Set([...current, paymentId]));
+      if (await onSavePayment(nextPayments, previousPayment ? "Payment entry updated" : "Payment entry saved")) {
+        savedPayments.current = new Map(nextPayments.map((entry) => [entry.id, entry]));
         setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== paymentId)));
-        setExpandedPaymentId((current) => current === paymentId ? "" : current);
+        if (previousPayment) {
+          setPaymentDraft(savedPayment);
+        } else {
+          setPaymentDraft(null);
+          setActivePaymentId("");
+        }
       }
     } finally {
       setSavingPaymentId("");
@@ -84,9 +144,11 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
   };
 
   const removePayment = () => {
-    setUploadedPaymentIds((current) => new Set([...current].filter((id) => id !== pendingDeletionId)));
     setEditedPaymentIds((current) => new Set([...current].filter((id) => id !== pendingDeletionId)));
     onChange(payments.filter((payment) => payment.id !== pendingDeletionId));
+    savedPayments.current.delete(pendingDeletionId);
+    setPaymentDraft(null);
+    setActivePaymentId("");
     setPendingDeletionId("");
   };
 
@@ -94,7 +156,8 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
     if (!files?.length) return;
     setUploading(true);
     try {
-      let sizeTotal = payments.reduce((sum, entry) => sum + entry.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
+      const receiptEntries = paymentDraft && !payments.some((entry) => entry.id === paymentDraft.id) ? [...payments, paymentDraft] : payments;
+      let sizeTotal = receiptEntries.reduce((sum, entry) => sum + entry.receipts.reduce((receiptSum, receipt) => receiptSum + receipt.size, 0), 0);
       const receipts = [...currentReceipts];
       for (const file of Array.from(files)) {
         const type = receiptType(file);
@@ -139,83 +202,115 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
     }
   };
 
+  const activePayment = paymentDraft?.id === activePaymentId ? paymentDraft : null;
+  const activePaymentHistory = activePayment?.history || [];
+  const activePaymentIsSaved = Boolean(activePayment && savedPayments.current.has(activePayment.id));
+
   return <>
-    <section className="no-print mt-3 space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+    <section className="no-print mt-5 space-y-5 rounded-xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">Payments</h3>
-          <p className="mt-1 text-xs text-slate-500">Enter a positive amount for a payment or a negative amount for a refund. Remarks are for internal records.</p>
+          <h3 className="text-lg font-bold tracking-tight text-slate-900">Payments &amp; refunds</h3>
+          <p className="mt-1 max-w-xl text-sm leading-relaxed text-slate-600">Enter positive amounts for payments and negative amounts for refunds. Remarks are kept internal.</p>
         </div>
-        <div className="rounded-md bg-emerald-50 px-3 py-1.5 text-right">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-800">Net paid</span>
-          <span className="text-sm font-semibold tabular-nums text-emerald-950">{formatAmount(invoicePaymentTotal(payments) + legacyCredit)}</span>
+        <div className="min-w-36 rounded-xl border border-emerald-100 bg-white px-4 py-2.5 text-right shadow-sm">
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Net paid</span>
+          <span className="text-lg font-bold tabular-nums text-emerald-950">{formatAmount(invoicePaymentTotal(payments) + legacyCredit)}</span>
         </div>
       </div>
-      {legacyCredit > 0 && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
-      <div className="space-y-2">
+      {legacyCredit > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
+      <div className="space-y-3">
         {payments.map((payment) => {
-          const isUploaded = uploadedPaymentIds.has(payment.id);
           const hasUnsavedChanges = editedPaymentIds.has(payment.id);
-          const isCompact = isUploaded && expandedPaymentId !== payment.id;
-          const methodName = payment.method === "Other" ? payment.otherMethod.trim() || "Other" : payment.method;
-          const amountClass = Number(payment.amount) < 0 ? "font-semibold tabular-nums text-rose-700" : "font-semibold tabular-nums text-slate-900";
-          return <div key={payment.id} className={`rounded-lg border p-3 sm:p-4 ${hasUnsavedChanges ? "border-amber-300 bg-amber-50/40" : isUploaded && !isCompact ? "border-sky-300 bg-white ring-1 ring-sky-100" : "border-slate-200 bg-white"}`}>
-            {isCompact ? <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                <span className={amountClass}>{formatAmount(Number(payment.amount) || 0)}</span>
-                {Number(payment.amount) < 0 && <span className="text-rose-700">Refund</span>}
-                <span className="text-slate-600">{payment.date}</span>
-                <span className="text-slate-700">{methodName}</span>
-                {payment.receipts.length > 0 && <span className="text-xs text-slate-500">{payment.receipts.length} receipt{payment.receipts.length === 1 ? "" : "s"}</span>}
-                {payment.remarks?.trim() && <span className="max-w-full truncate text-xs text-slate-500">{payment.remarks.trim()}</span>}
-                {hasUnsavedChanges && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Unsaved changes</span>}
+          const isRefund = Number(payment.amount) < 0;
+          return <div key={payment.id} className={`rounded-xl border p-4 shadow-sm sm:p-5 ${hasUnsavedChanges ? "border-amber-300 bg-amber-50/50" : "border-slate-200 bg-white"}`}>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(150px,0.8fr)_minmax(150px,0.8fr)_minmax(180px,1fr)_auto] lg:items-center">
+              <div>
+                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${isRefund ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{isRefund ? "Refund" : "Payment"}</span>
+                <p className={`mt-1 text-xl font-semibold tabular-nums ${isRefund ? "text-rose-700" : "text-slate-900"}`}>{formatAmount(Number(payment.amount) || 0)}</p>
               </div>
-              <div className="flex shrink-0 gap-2">
-                {hasUnsavedChanges && <Button type="button" size="sm" disabled={Boolean(savingPaymentId)} onClick={() => void savePayment(payment.id)}>{savingPaymentId === payment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save changes</Button>}
-                <Button type="button" variant="outline" size="sm" onClick={() => setExpandedPaymentId(payment.id)}>{hasUnsavedChanges ? "Continue editing" : "Edit"}</Button>
+              <div className="space-y-1 text-sm">
+                <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Date</span><span className="text-slate-700">{payment.date}</span></p>
+                <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Method</span><span className="text-slate-700">{methodName(payment)}</span></p>
               </div>
-            </div> : <>
-              <div className={`mb-4 flex flex-wrap items-start justify-between gap-3 rounded-md border-l-4 px-3 py-2.5 ${isUploaded ? "border-l-sky-600 border-y border-r border-sky-200 bg-sky-50" : "border-l-slate-400 border-y border-r border-slate-200 bg-slate-50"}`}>
-                <div>
-                  <p className={`text-sm font-semibold ${isUploaded ? "text-sky-950" : "text-slate-900"}`}>{isUploaded ? "Editing saved entry" : "New payment or refund"}</p>
-                  <p className={`mt-0.5 text-xs ${isUploaded ? "text-sky-800" : "text-slate-500"}`}>{hasUnsavedChanges ? "Changes not saved yet. Save this entry to update the record." : isUploaded ? "This entry is already saved. Save to confirm any changes." : "Complete the details and save this entry."}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {isUploaded && <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${hasUnsavedChanges ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900"}`}>{hasUnsavedChanges ? "Unsaved changes" : "Saved"}</span>}
-                  {isUploaded && <Button type="button" variant="outline" size="sm" disabled={Boolean(savingPaymentId)} onClick={() => setExpandedPaymentId("")}>Back</Button>}
-                </div>
+              <div className="space-y-1 text-sm text-slate-600">
+                {payment.receipts.length > 0 && <p>{payment.receipts.length} receipt{payment.receipts.length === 1 ? "" : "s"}</p>}
+                {payment.remarks?.trim() && <p className="max-w-full truncate text-slate-500">{payment.remarks.trim()}</p>}
+                {hasUnsavedChanges && <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">Unsaved changes</span>}
               </div>
-              <div className="grid gap-3 sm:grid-cols-[minmax(110px,0.7fr)_minmax(140px,0.9fr)_minmax(160px,1fr)_36px]">
-                <label className="text-xs font-medium text-slate-600">Amount (negative = refund)<Input className="mt-1 h-9 text-sm" type="number" step="0.01" value={payment.amount || ""} onChange={(event) => updatePayment(payment.id, { amount: Number(event.target.value) || 0 })} /></label>
-                <label className="text-xs font-medium text-slate-600">Date<Input className="mt-1 h-9 text-sm" type="date" value={payment.date} onChange={(event) => updatePayment(payment.id, { date: event.target.value })} /></label>
-                <label className="text-xs font-medium text-slate-600">Payment method<select className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={payment.method} onChange={(event) => updatePayment(payment.id, { method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
-                  {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
-                </select></label>
-                <Button type="button" variant="ghost" size="icon" aria-label="Remove payment or refund" className="mt-4 self-start text-slate-500 hover:text-red-600" onClick={() => setPendingDeletionId(payment.id)}><Trash2 className="h-4 w-4" /></Button>
-              </div>
-              {payment.method === "Other" && <label className="mt-3 block max-w-sm text-xs font-medium text-slate-600">Specify method<Input className="mt-1 h-9 text-sm" value={payment.otherMethod} onChange={(event) => updatePayment(payment.id, { otherMethod: event.target.value })} placeholder="Enter payment method" /></label>}
-              <label className="mt-3 block text-xs font-medium text-slate-600">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal" maxLength={1000} value={payment.remarks || ""} onChange={(event) => updatePayment(payment.id, { remarks: event.target.value })} placeholder="Optional internal note" /></label>
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
-                  <FilePlus2 className="h-4 w-4" /> {uploading ? "Adding receipt…" : "Attach receipt"}
-                  <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple disabled={uploading} onChange={(event) => { void addReceipts(event.currentTarget.files, payment.receipts, (receipts) => updatePayment(payment.id, { receipts })); event.currentTarget.value = ""; }} />
-                </label>
-                <span className="text-xs text-slate-500">JPG, PNG or PDF</span>
-                {payment.receipts.map((receipt) => <span key={receipt.id} className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700">
-                  <button type="button" className="max-w-48 truncate font-medium underline underline-offset-2" onClick={() => void openReceipt(receipt)}>{receipt.name}</button>
-                  <button type="button" aria-label={`Remove receipt ${receipt.name}`} className="text-slate-500 hover:text-red-600" onClick={() => updatePayment(payment.id, { receipts: payment.receipts.filter((entry) => entry.id !== receipt.id) })}><Trash2 className="h-3.5 w-3.5" /></button>
-                  {!receipt.dataUrl && <Download className="h-3.5 w-3.5 text-slate-400" />}
-                </span>)}
-                <Button type="button" size="sm" className="ml-auto" disabled={uploading || Boolean(savingPaymentId)} onClick={() => void savePayment(payment.id)}>
-                  {savingPaymentId === payment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save entry
-                </Button>
-              </div>
-            </>}
+              <Button type="button" variant="outline" onClick={() => editPayment(payment)} className="h-10 rounded-lg px-4">
+                {hasUnsavedChanges ? "Review changes" : "Edit payment"}
+              </Button>
+            </div>
           </div>;
         })}
       </div>
-      <Button type="button" variant="outline" size="sm" onClick={addPayment}><Plus className="h-4 w-4" /> Add payment</Button>
+      <Button type="button" variant="outline" onClick={addPayment} className="h-11 rounded-lg border-dashed px-4 text-sm font-semibold text-slate-700 hover:border-slate-400 hover:bg-white"><Plus className="h-4 w-4" /> Add payment or refund</Button>
     </section>
+    <Dialog open={Boolean(activePayment)} onOpenChange={(open) => { if (!open) closePaymentDialog(); }}>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        {activePayment && <>
+          <DialogHeader>
+            <DialogTitle>{activePaymentIsSaved ? "Edit payment or refund" : "Add payment or refund"}</DialogTitle>
+            <DialogDescription>Positive amounts are payments. Enter a negative amount for a refund.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium text-slate-700">Amount<Input className="mt-2 h-11 rounded-lg text-base" type="number" step="0.01" value={activePayment.amount || ""} onChange={(event) => updatePayment(activePayment.id, { amount: Number(event.target.value) || 0 })} placeholder="0.00" /></label>
+            <label className="text-sm font-medium text-slate-700">Payment date<Input className="mt-2 h-11 rounded-lg text-sm" type="date" value={activePayment.date} onChange={(event) => updatePayment(activePayment.id, { date: event.target.value })} /></label>
+            <label className="text-sm font-medium text-slate-700 sm:col-span-2">Payment method<select className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" value={activePayment.method} onChange={(event) => updatePayment(activePayment.id, { method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
+              {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
+            </select></label>
+            {activePayment.method === "Other" && <label className="text-sm font-medium text-slate-700 sm:col-span-2">Specify payment method<Input className="mt-2 h-11 rounded-lg text-sm" value={activePayment.otherMethod} onChange={(event) => updatePayment(activePayment.id, { otherMethod: event.target.value })} placeholder="Enter payment method" /></label>}
+            <label className="text-sm font-medium text-slate-700 sm:col-span-2">Internal remarks<textarea className="mt-2 min-h-24 w-full rounded-lg border border-input bg-background px-3 py-3 text-sm font-normal" maxLength={1000} value={activePayment.remarks || ""} onChange={(event) => updatePayment(activePayment.id, { remarks: event.target.value })} placeholder="Optional internal note" /></label>
+          </div>
+          <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Receipt attachments</h3>
+                <p className="mt-1 text-xs text-slate-500">JPG, PNG, or PDF · up to 5 MB per file</p>
+              </div>
+              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                <FilePlus2 className="h-4 w-4" /> {uploading ? "Adding…" : "Attach files"}
+                <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple disabled={uploading} onChange={(event) => { void addReceipts(event.currentTarget.files, activePayment.receipts, (receipts) => updatePayment(activePayment.id, { receipts })); event.currentTarget.value = ""; }} />
+              </label>
+            </div>
+            {activePayment.receipts.length ? <div className="flex flex-wrap gap-2">
+              {activePayment.receipts.map((receipt) => <span key={receipt.id} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                <button type="button" className="max-w-48 truncate font-medium underline underline-offset-2" onClick={() => void openReceipt(receipt)}>{receipt.name}</button>
+                <button type="button" aria-label={`Remove receipt ${receipt.name}`} className="text-slate-500 hover:text-red-600" onClick={() => updatePayment(activePayment.id, { receipts: activePayment.receipts.filter((entry) => entry.id !== receipt.id) })}><Trash2 className="h-4 w-4" /></button>
+                {!receipt.dataUrl && <Download className="h-4 w-4 text-slate-400" />}
+              </span>)}
+            </div> : <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-4 text-center text-sm text-slate-500">No receipts attached</p>}
+          </section>
+          <section className="rounded-xl border border-slate-200 p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Payment history</h3>
+                <p className="mt-1 text-xs text-slate-500">Creation and saved edits are recorded with local time.</p>
+              </div>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{activePaymentHistory.length} {activePaymentHistory.length === 1 ? "event" : "events"}</span>
+            </div>
+            {activePaymentHistory.length ? <ol className="space-y-3 border-l-2 border-slate-200 pl-4">
+              {[...activePaymentHistory].reverse().map((entry) => <li key={entry.id} className="relative">
+                <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-4 ring-white" />
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="text-sm font-semibold text-slate-800">{entry.action === "created" ? "Payment recorded" : "Payment updated"}</span>
+                  <time className="text-xs text-slate-500">{paymentHistoryTime(entry.at)}</time>
+                </div>
+                <ul className="mt-1 space-y-0.5 text-xs leading-relaxed text-slate-600">{entry.changes.map((change, index) => <li key={`${entry.id}-${index}`}>{change}</li>)}</ul>
+              </li>)}
+            </ol> : <p className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-500">History will appear after this entry is saved.</p>}
+          </section>
+          <DialogFooter className="gap-2 sm:gap-2">
+            {activePaymentIsSaved && <Button type="button" variant="outline" className="sm:mr-auto" onClick={() => setPendingDeletionId(activePayment.id)} disabled={Boolean(savingPaymentId)}>Delete entry</Button>}
+            <Button type="button" variant="outline" onClick={closePaymentDialog} disabled={Boolean(savingPaymentId)}>Cancel</Button>
+            <Button type="button" onClick={() => void savePayment(activePayment.id)} disabled={uploading || Boolean(savingPaymentId) || !activePayment.amount || !activePayment.date || (activePayment.method === "Other" && !activePayment.otherMethod.trim())}>
+              {savingPaymentId === activePayment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {activePaymentIsSaved ? "Save changes" : "Save payment"}
+            </Button>
+          </DialogFooter>
+        </>}
+      </DialogContent>
+    </Dialog>
     <AlertDialog open={Boolean(pendingDeletionId)} onOpenChange={(open) => { if (!open) setPendingDeletionId(""); }}>
       <AlertDialogContent>
         <AlertDialogHeader>

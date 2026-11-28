@@ -41,4 +41,10 @@ describe("invoice payments", () => {
     expect(normalized[2]).toMatchObject({ date: "2026-06-23", method: "Other", otherMethod: "Wire", remarks: "Returned" });
     expect(invoicePaymentTotal(normalized)).toBe(20);
   });
+
+  it("preserves saved payment audit history while normalizing entries", () => {
+    const history = [{ id: "history-1", action: "updated", at: "2026-06-24T10:30:00.000Z", changes: ["Amount: $50.00 → $75.00"] }];
+    const [normalized] = normalizeInvoicePayments([{ ...payments[0], history }]);
+    expect(normalized.history).toEqual(history);
+  });
 });
