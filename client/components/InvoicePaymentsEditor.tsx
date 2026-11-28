@@ -79,6 +79,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
   const savedPayments = useRef(new Map(payments.map((payment) => [payment.id, payment])));
   const [editedPaymentIds, setEditedPaymentIds] = useState(() => new Set<string>());
   const [pendingDeletionId, setPendingDeletionId] = useState("");
+  const paymentDialogTitleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     setEditedPaymentIds(new Set());
@@ -278,13 +279,13 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
       <Button type="button" variant="outline" onClick={addPayment} className="h-11 rounded-lg border-dashed px-4 text-sm font-semibold text-slate-700 hover:border-slate-400 hover:bg-white"><Plus className="h-4 w-4" /> Add payment or refund</Button>
     </section>
     <Dialog open={Boolean(activePayment)} onOpenChange={(open) => { if (!open) closePaymentDialog(); }}>
-      <DialogContent className="w-[calc(100vw_-_2rem)] max-h-[90vh] max-w-2xl p-4 sm:p-6">
+      <DialogContent className="w-[calc(100vw_-_2rem)] max-h-[90vh] max-w-2xl p-4 sm:p-6" onOpenAutoFocus={(event) => { event.preventDefault(); paymentDialogTitleRef.current?.focus(); }}>
         {activePayment && <>
           <DialogHeader className="pr-10">
-            <DialogTitle>{activePaymentIsSaved ? "Edit payment or refund" : "Add payment or refund"}</DialogTitle>
+            <DialogTitle ref={paymentDialogTitleRef} tabIndex={-1} className="focus:outline-none">{activePaymentIsSaved ? "Edit payment or refund" : "Add payment or refund"}</DialogTitle>
             <DialogDescription>Positive amounts are payments. Enter a negative amount for a refund.</DialogDescription>
           </DialogHeader>
-          {activePaymentHasUnsavedChanges && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950">
+          {activePaymentHasUnsavedChanges && <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 pr-12 text-sm text-amber-950 shadow-sm">
             <p>{activePaymentIsSaved ? "Unsaved changes. They have not been saved yet." : "New payment draft. It has not been saved yet."}</p>
             {activePaymentIsSaved && <Button type="button" variant="outline" className="h-8 border-amber-400 bg-white px-3 text-xs text-amber-950 hover:bg-amber-100" onClick={() => undoPaymentChanges(activePayment.id)}>Undo changes</Button>}
           </div>}
@@ -339,7 +340,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
               </li>)}
             </ol> : <p className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-500">History will appear after this entry is saved.</p>}
           </section>
-          <DialogFooter className="gap-2 sm:gap-2">
+          <DialogFooter className="sticky bottom-0 z-10 gap-2 border-t border-slate-200 bg-background/95 py-3 backdrop-blur sm:gap-2">
             {activePaymentIsSaved && <Button type="button" variant="outline" className="sm:mr-auto" onClick={() => setPendingDeletionId(activePayment.id)} disabled={Boolean(savingPaymentId)}>Delete entry</Button>}
             <Button type="button" variant="outline" onClick={closePaymentDialog} disabled={Boolean(savingPaymentId)}>{activePaymentHasUnsavedChanges ? "Go back & discard" : "Go back"}</Button>
             <Button type="button" onClick={() => void savePayment(activePayment.id)} disabled={uploading || Boolean(savingPaymentId) || !activePayment.amount || !activePayment.date || (activePayment.method === "Other" && !activePayment.otherMethod.trim())}>
