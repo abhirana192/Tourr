@@ -261,9 +261,9 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
       <Button type="button" variant="outline" onClick={addPayment} className="h-11 rounded-lg border-dashed px-4 text-sm font-semibold text-slate-700 hover:border-slate-400 hover:bg-white"><Plus className="h-4 w-4" /> Add payment or refund</Button>
     </section>
     <Dialog open={Boolean(activePayment)} onOpenChange={(open) => { if (!open) closePaymentDialog(); }}>
-      <DialogContent className="max-h-[90vh] max-w-2xl">
+      <DialogContent className="w-[calc(100vw_-_2rem)] max-h-[90vh] max-w-2xl p-4 sm:p-6">
         {activePayment && <>
-          <DialogHeader>
+          <DialogHeader className="pr-10">
             <DialogTitle>{activePaymentIsSaved ? "Edit payment or refund" : "Add payment or refund"}</DialogTitle>
             <DialogDescription>Positive amounts are payments. Enter a negative amount for a refund.</DialogDescription>
           </DialogHeader>
@@ -310,7 +310,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="text-sm font-semibold text-slate-800">{entry.action === "created" ? "Payment recorded" : "Payment updated"}</span>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-xs text-slate-500">{entry.userName || entry.userEmail || "Unknown user"}{entry.userName && entry.userEmail ? ` · ${entry.userEmail}` : ""}</span>
+                    <span className="text-xs text-slate-500">{entry.userName || "Unknown user"}</span>
                     <time className="text-xs text-slate-500">{paymentHistoryTime(entry.at)}</time>
                   </div>
                 </div>
