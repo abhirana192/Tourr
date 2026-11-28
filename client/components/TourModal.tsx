@@ -95,9 +95,6 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
     members: "",
   });
 
-  const [agentType, setAgentType] = useState<"predefined" | "other">("predefined");
-  const [accommodationType, setAccommodationType] = useState<"predefined" | "airbnb" | "other">("predefined");
-  const [customAccommodation, setCustomAccommodation] = useState("");
   const [hotelStays, setHotelStays] = useState<HotelStay[]>([]);
   const [arrivalDate, setArrivalDate] = useState<string>("");
   const [arrivalTime, setArrivalTime] = useState<string>("");
@@ -239,22 +236,6 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       const leaderNameParts = (rest.leader || "").trim().split(/\s+/);
       setLeaderFirstName(rest.leader_first_name || leaderNameParts[0] || "");
       setLeaderLastName(rest.leader_last_name || leaderNameParts.slice(1).join(" "));
-      const isPredefined = PREDEFINED_AGENTS.some(a => a.code === rest.agent);
-      setAgentType(isPredefined ? "predefined" : "other");
-
-      const savedAccommodation = rest.accommodation || "";
-      const airbnbMatch = savedAccommodation.match(/^Airbnb(?:\s*[-:]\s*(.*))?$/i);
-      if (PREDEFINED_ACCOMMODATIONS.includes(savedAccommodation)) {
-        setAccommodationType("predefined");
-        setCustomAccommodation("");
-      } else if (airbnbMatch) {
-        setAccommodationType("airbnb");
-        setCustomAccommodation(airbnbMatch[1] || "");
-      } else {
-        setAccommodationType("other");
-        setCustomAccommodation(savedAccommodation);
-      }
-
       const arrivalParsed = parseArrivalDeparture(rest.arrival);
       setArrivalDate(arrivalParsed.date);
       setArrivalTime(arrivalParsed.time);
@@ -313,9 +294,6 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       setLeaderFirstName("");
       setLeaderLastName("");
       setMembers([]);
-      setAgentType("predefined");
-      setAccommodationType("predefined");
-      setCustomAccommodation("");
       setHotelStays([]);
       setArrivalDate("");
       setArrivalTime("");
@@ -616,43 +594,21 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Agent
               </label>
-              <div className="space-y-2">
-                <select
+              <>
+                <Input
+                  type="text"
                   name="agent"
-                  value={agentType === "other" ? "OTHER" : formData.agent}
-                  onChange={(e) => {
-                    if (e.target.value === "OTHER") {
-                      setAgentType("other");
-                      setFormData(prev => ({ ...prev, agent: "" }));
-                    } else {
-                      setAgentType("predefined");
-                      setFormData(prev => ({ ...prev, agent: e.target.value }));
-                    }
-                  }}
+                  list="agent-suggestions"
+                  placeholder="Select or enter agent"
+                  value={formData.agent}
+                  onChange={handleChange}
                   className="border border-gray-300 rounded px-3 py-2 w-full"
                   required
-                >
-                  <option value="">-- Select Agent --</option>
-                  {PREDEFINED_AGENTS.map((agent) => (
-                    <option key={agent.code} value={agent.code}>
-                      {agent.code} - {agent.name}
-                    </option>
-                  ))}
-                  <option value="OTHER">Other</option>
-                </select>
-
-                {agentType === "other" && (
-                  <Input
-                    type="text"
-                    name="agent"
-                    placeholder="Enter agent name"
-                    value={formData.agent}
-                    onChange={handleChange}
-                    className="border border-gray-300 rounded px-3 py-2 w-full"
-                    required
-                  />
-                )}
-              </div>
+                />
+                <datalist id="agent-suggestions">
+                  {PREDEFINED_AGENTS.map((agent) => <option key={agent.code} value={agent.code} label={`${agent.code} - ${agent.name}`} />)}
+                </datalist>
+              </>
             </div>
 
             {/* ARRIVAL */}
@@ -720,54 +676,19 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Default Hotel (fills empty nights)
               </label>
-              <div className="space-y-2">
-                <select
-                  value={accommodationType === "airbnb" ? "AIRBNB" : accommodationType === "other" ? "OTHER" : formData.accommodation}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === "AIRBNB") {
-                      setAccommodationType("airbnb");
-                      setCustomAccommodation("");
-                      setFormData((prev) => ({ ...prev, accommodation: "Airbnb" }));
-                    } else if (value === "OTHER") {
-                      setAccommodationType("other");
-                      setCustomAccommodation("");
-                      setFormData((prev) => ({ ...prev, accommodation: "" }));
-                    } else {
-                      setAccommodationType("predefined");
-                      setCustomAccommodation("");
-                      setFormData((prev) => ({ ...prev, accommodation: value }));
-                    }
-                  }}
-                  className="border border-gray-300 rounded px-3 py-2 w-full"
-                >
-                  <option value="">-- Select Accommodation --</option>
-                  {PREDEFINED_ACCOMMODATIONS.map((hotel) => (
-                    <option key={hotel} value={hotel}>{hotel}</option>
-                  ))}
-                  <option value="AIRBNB">Airbnb</option>
-                  <option value="OTHER">Other</option>
-                </select>
-
-                {(accommodationType === "airbnb" || accommodationType === "other") && (
-                  <Input
-                    type="text"
-                    name="accommodation"
-                    placeholder={accommodationType === "airbnb" ? "Enter Airbnb name or address" : "Enter accommodation name"}
-                    value={customAccommodation}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setCustomAccommodation(value);
-                      setFormData((prev) => ({
-                        ...prev,
-                        accommodation: accommodationType === "airbnb" ? `Airbnb - ${value}` : value,
-                      }));
-                    }}
-                    className="border border-gray-300 rounded px-3 py-2 w-full"
-                    required
-                  />
-                )}
-              </div>
+              <Input
+                type="text"
+                name="accommodation"
+                list="hotel-suggestions"
+                placeholder="Select or enter default hotel"
+                value={formData.accommodation}
+                onChange={handleChange}
+                className="border border-gray-300 rounded px-3 py-2 w-full"
+              />
+              <datalist id="hotel-suggestions">
+                {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel} />)}
+                <option value="Airbnb" />
+              </datalist>
             </div>
 
             {/* HOTEL STAYS */}
@@ -777,34 +698,14 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
                 {hotelStays.length > 0 ? hotelStays.map((stay, index) => (
                   <div key={stay.date} className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr] sm:items-center">
                     <div className="text-sm font-medium text-gray-700">Night of {new Date(`${stay.date}T00:00:00`).toLocaleDateString()}</div>
-                    {(() => {
-                      const isAirbnb = /^Airbnb(?:\s*[-:]\s*)?/i.test(stay.hotel);
-                      const choice = PREDEFINED_ACCOMMODATIONS.includes(stay.hotel) ? stay.hotel : isAirbnb ? "AIRBNB" : stay.hotel ? "OTHER" : "";
-                      const updateHotel = (hotel: string) => setHotelStays((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, hotel } : item));
-                      return (
-                        <div className="space-y-1.5">
-                          <select
-                            value={choice}
-                            onChange={(event) => updateHotel(event.target.value === "AIRBNB" ? "Airbnb" : event.target.value === "OTHER" ? "" : event.target.value)}
-                            className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm"
-                          >
-                            <option value="">Not set</option>
-                            {PREDEFINED_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel}>{hotel}</option>)}
-                            <option value="AIRBNB">Airbnb</option>
-                            <option value="OTHER">Other</option>
-                          </select>
-                          {(choice === "AIRBNB" || choice === "OTHER") && (
-                            <Input
-                              type="text"
-                              value={isAirbnb ? stay.hotel.replace(/^Airbnb(?:\s*[-:]\s*)?/i, "") : stay.hotel}
-                              onChange={(event) => updateHotel(choice === "AIRBNB" ? `Airbnb - ${event.target.value}` : event.target.value)}
-                              placeholder={choice === "AIRBNB" ? "Enter Airbnb name or address" : "Enter hotel name"}
-                              className="w-full"
-                            />
-                          )}
-                        </div>
-                      );
-                    })()}
+                    <Input
+                      type="text"
+                      list="hotel-suggestions"
+                      value={stay.hotel}
+                      onChange={(event) => setHotelStays((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, hotel: event.target.value } : item))}
+                      placeholder="Select or enter hotel"
+                      className="w-full"
+                    />
                   </div>
                 )) : (
                   <p className="text-sm text-gray-500">Set arrival and departure dates to enter a hotel for each night.</p>
