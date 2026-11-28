@@ -62,8 +62,9 @@ const paymentRecordedTime = (payment: InvoicePayment) => {
 };
 const paymentActivityTime = (payment: InvoicePayment) => {
   const latestEntry = latestPaymentHistoryEntry(payment);
-  return (latestEntry ? Date.parse(latestEntry.at) : 0) || Date.parse(payment.date) || 0;
+  return (latestEntry ? Date.parse(latestEntry.at) : 0) || 0;
 };
+const paymentDateTime = (payment: InvoicePayment) => Date.parse(payment.date) || 0;
 
 const receiptType = (file: File) => {
   const extension = file.name.split(".").pop()?.toLowerCase();
@@ -256,7 +257,7 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
       </div>
       {legacyCredit > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
       <div className="space-y-3">
-        {[...payments].sort((left, right) => paymentActivityTime(right) - paymentActivityTime(left)).map((payment) => {
+        {[...payments].sort((left, right) => paymentDateTime(right) - paymentDateTime(left) || paymentActivityTime(right) - paymentActivityTime(left)).map((payment) => {
           const hasUnsavedChanges = editedPaymentIds.has(payment.id);
           const isRefund = Number(payment.amount) < 0;
           return <div key={payment.id} className={`rounded-xl border p-4 shadow-sm sm:p-5 ${hasUnsavedChanges ? "border-amber-300 bg-amber-50/50" : "border-slate-200 bg-white"}`}>
