@@ -5,6 +5,7 @@ import path from "path";
 import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
 import { normalizeGroupId } from "../shared/api";
+import { nextInvoiceNumber } from "../shared/invoiceNumbers";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, normalizeInvoicePayments, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentReceipt } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
@@ -111,6 +112,14 @@ function ensureUniqueInvoiceNumber(
   );
   if (conflictingTour || conflictingInvoice) throw new Error("Invoice number already exists. Enter a unique invoice number.");
   return invoiceNumber;
+}
+
+function generateNextInvoiceNumber(database: SqlJsDatabase) {
+  const existingNumbers = [
+    ...queryRows<{ invoice_number: string }>(database, "SELECT invoice_number FROM invoices WHERE document_type = 'invoice'").map((row) => row.invoice_number),
+    ...queryRows<{ invoice: string }>(database, "SELECT invoice FROM tours WHERE trim(invoice) <> ''").map((row) => row.invoice),
+  ];
+  return nextInvoiceNumber(existingNumbers);
 }
 
 function ensureUniqueGroupId(database: SqlJsDatabase, value: unknown, ignoredTourId = "") {
@@ -1017,7 +1026,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   const database = await getDatabase();
   const now = new Date().toISOString();
   const documentType = invoice.documentType === "quotation" ? "quotation" : "invoice";
-  const existing = queryOne<{ tour_id: string; created_at: string; document_type: string; document_json: string }>(database, "SELECT tour_id, created_at, document_type, document_json FROM invoices WHERE id = ?", [invoice.id]);
+  const existing = queryOne<{ tour_id: string; created_at: string; document_type: string; document_json: string; invoice_number: string }>(database, "SELECT tour_id, created_at, document_type, document_json, invoice_number FROM invoices WHERE id = ?", [invoice.id]);
   if (existing && existing.document_type !== documentType) throw new Error("A saved document cannot change type.");
   if (existing?.document_type === "quotation" && JSON.parse(existing.document_json).convertedToInvoiceId) throw new Error("A converted quotation cannot be changed.");
   let tourId = (typeof invoice.tourId === "string" && invoice.tourId) || existing?.tour_id || "";
@@ -1025,7 +1034,7 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
   if (createTour) tourId = `invoice-tour-${crypto.randomUUID()}`;
   ensureUniqueGroupId(database, (invoice.tourDetails as Record<string, unknown> | undefined)?.groupId, tourId);
   const invoiceNumber = documentType === "invoice"
-    ? ensureUniqueInvoiceNumber(database, invoice.invoiceNumber, tourId, String(invoice.id))
+    ? ensureUniqueInvoiceNumber(database, existing?.invoice_number || generateNextInvoiceNumber(database), tourId, String(invoice.id))
     : "";
   const quotationName = documentType === "quotation"
     ? quotationNameValue(invoice.quotationName)

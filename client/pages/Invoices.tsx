@@ -790,7 +790,7 @@ export default function Invoices() {
     updateInvoice("customerName", (splitCustomerNameFields ? [lastName, firstName] : [firstName, lastName]).filter((name) => name.trim()).join(" "));
   };
 
-  const createInvoiceForTour = (tour: Tour, invoiceNumber = tour.invoice || "", documentType: "invoice" | "quotation" = "invoice", inDialog = false) => {
+  const createInvoiceForTour = (tour: Tour, documentType: "invoice" | "quotation" = "invoice", inDialog = false) => {
     setDocumentStarted(!inDialog);
     setSplitCustomerNameFields(true);
 
@@ -807,7 +807,7 @@ export default function Invoices() {
       convertedFromQuotationId: undefined,
       convertedToInvoiceId: undefined,
       tourId: tour.id,
-      invoiceNumber: documentType === "invoice" ? invoiceNumber : "",
+      invoiceNumber: "",
       paymentCredit: 0,
       tips: 0,
       payments: [],
@@ -878,10 +878,6 @@ export default function Invoices() {
   const saveInvoice = async ({ successMessage, keepEditing = false, paymentsOverride }: { successMessage?: string; keepEditing?: boolean; paymentsOverride?: InvoicePayment[] } = {}) => {
     if (isQuotation && !(invoice.quotationName || "").trim()) {
       toast.error("Enter a unique name for this quotation before saving");
-      return null;
-    }
-    if (!isQuotation && !invoice.invoiceNumber.trim()) {
-      toast.error("Enter a unique invoice number before saving");
       return null;
     }
     if (!isQuotation && !invoice.customerName.trim()) {
@@ -1119,7 +1115,7 @@ export default function Invoices() {
       setWorkflowGuest(tours.find((tour) => tour.id === quotation.tourId) || null);
       setWorkflowStep("edit");
     }
-    toast.info("Quotation copied to an invoice draft. Enter a unique invoice number and save it.");
+    toast.info("Quotation copied to an invoice draft. An invoice number will be assigned when you save it.");
   };
 
   const markQuotationAccepted = async (quotation: InvoiceDocument) => {
@@ -1993,10 +1989,10 @@ export default function Invoices() {
               </div>
             </section>}
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={() => { if (workflowGuest) { createInvoiceForTour(workflowGuest, workflowGuest.invoice || "", "invoice", true); setWorkflowStep("edit"); } }}>
+              <Button className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={() => { if (workflowGuest) { createInvoiceForTour(workflowGuest, "invoice", true); setWorkflowStep("edit"); } }}>
                 <span className="font-semibold">{workflowInvoiceMatches.length || workflowGuest.invoice.trim() ? "Create another invoice" : "Assign an invoice"}</span><span className="text-xs font-normal opacity-80">{workflowInvoiceMatches.length || workflowGuest.invoice.trim() ? "Start a separate invoice for this guest" : "Create an invoice for this guest"}</span>
               </Button>
-              <Button variant="outline" className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={() => { if (workflowGuest) { createInvoiceForTour(workflowGuest, "", "quotation", true); setWorkflowStep("edit"); } }}>
+              <Button variant="outline" className="h-auto min-h-20 flex-col items-start whitespace-normal p-3 text-left" onClick={() => { if (workflowGuest) { createInvoiceForTour(workflowGuest, "quotation", true); setWorkflowStep("edit"); } }}>
                 <span className="font-semibold">Create another quotation</span><span className="text-xs font-normal">Add a new quotation for this guest with a new reference and date</span>
               </Button>
             </div>
@@ -2029,7 +2025,6 @@ export default function Invoices() {
               </div>
             </details>
             <label className="block text-sm font-medium">Tour and package description<textarea className="mt-1 min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm" value={withGuestCount(invoice.description, Number(invoice.guestCount) || 1)} onChange={(event) => updateInvoice("description", withGuestCount(event.target.value, Number(invoice.guestCount) || 1))} /></label>
-            {!editingPresetId && invoice.documentType === "invoice" && <label className="block text-sm font-medium">Invoice number<input className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={invoice.invoiceNumber} onChange={(event) => updateInvoice("invoiceNumber", event.target.value)} /></label>}
             <div className="space-y-2">
               <div className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2 text-xs font-semibold text-slate-600"><span>Item</span><span>Qty</span><span>Price</span><span>Discount</span><span /></div>
               {visibleInvoiceItems.map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2">
@@ -2060,7 +2055,7 @@ export default function Invoices() {
               </div>
               <Button size="sm" variant="outline" onClick={() => editDocumentInWorkflow(entry)}>View / edit</Button>
             </div>)}
-            <Button onClick={() => { if (workflowGuest) { createInvoiceForTour(workflowGuest, "", "invoice", true); setWorkflowStep("edit"); } }}><FilePlus2 /> Create another invoice</Button>
+            <Button onClick={() => { if (workflowGuest) { createInvoiceForTour(workflowGuest, "invoice", true); setWorkflowStep("edit"); } }}><FilePlus2 /> Create another invoice</Button>
           </div>}
 
           <DialogFooter className="flex-row justify-between sm:justify-between">
@@ -2124,7 +2119,7 @@ export default function Invoices() {
               ] as const).map(([label, key, type]) => (
                 <div key={key} className="invoice-meta-row contents">
                   <strong className="invoice-meta-label">{label}:</strong>
-                  <input type={type} value={invoice[key]} readOnly={isQuotation && key === "quotationNumber"} placeholder={isQuotation && key === "quotationNumber" ? "Assigned when saved" : undefined} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field invoice-meta-input read-only:cursor-default" />
+                  <input type={type} value={invoice[key]} readOnly={key === "invoiceNumber" || (isQuotation && key === "quotationNumber")} placeholder={(key === "invoiceNumber" || isQuotation && key === "quotationNumber") && !invoice[key] ? "Assigned when saved" : undefined} onChange={(event) => updateInvoice(key, event.target.value)} className="invoice-field invoice-meta-input read-only:cursor-default" />
                 </div>
               ))}
             </div>
