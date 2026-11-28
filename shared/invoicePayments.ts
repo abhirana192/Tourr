@@ -16,6 +16,9 @@ export type InvoicePaymentHistoryEntry = {
   at: string;
   changes: string[];
   reason?: string;
+  userId?: string;
+  userName?: string;
+  userEmail?: string;
 };
 
 export type InvoicePayment = {
@@ -41,6 +44,9 @@ const normalizeInvoicePaymentHistory = (value: unknown): InvoicePaymentHistoryEn
       at: history.at,
       changes: history.changes.filter((change): change is string => typeof change === "string"),
       ...(typeof history.reason === "string" ? { reason: history.reason } : {}),
+      ...(typeof history.userId === "string" ? { userId: history.userId } : {}),
+      ...(typeof history.userName === "string" ? { userName: history.userName } : {}),
+      ...(typeof history.userEmail === "string" ? { userEmail: history.userEmail } : {}),
     }];
   });
 };

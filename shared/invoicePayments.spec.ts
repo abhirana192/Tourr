@@ -43,7 +43,7 @@ describe("invoice payments", () => {
   });
 
   it("preserves saved payment audit history while normalizing entries", () => {
-    const history = [{ id: "history-1", action: "updated", at: "2026-06-24T10:30:00.000Z", changes: ["Amount: $50.00 → $75.00"], reason: "Corrected the amount" }];
+    const history = [{ id: "history-1", action: "updated", at: "2026-06-24T10:30:00.000Z", changes: ["Amount: $50.00 → $75.00"], reason: "Corrected the amount", userId: "staff-1", userName: "Alex Staff", userEmail: "alex@example.com" }];
     const [normalized] = normalizeInvoicePayments([{ ...payments[0], history }]);
     expect(normalized.history).toEqual(history);
   });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Download, FilePlus2, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { useAuth } from "@/hooks/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -63,6 +64,7 @@ const fileToDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
 });
 
 export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, onChange, onSavePayment }: Props) {
+  const { user } = useAuth();
   const [uploading, setUploading] = useState(false);
   const [savingPaymentId, setSavingPaymentId] = useState("");
   const [activePaymentId, setActivePaymentId] = useState("");
@@ -126,6 +128,9 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
       action: previousPayment ? "updated" : "created",
       at: new Date().toISOString(),
       changes,
+      userId: user?.id,
+      userName: user?.name,
+      userEmail: user?.email,
       ...(reason ? { reason } : {}),
     } : null;
     const savedPayment = { ...payment, history: historyEntry ? [...(payment.history || []), historyEntry] : payment.history || [] };
@@ -304,7 +309,10 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
                 <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-4 ring-white" />
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="text-sm font-semibold text-slate-800">{entry.action === "created" ? "Payment recorded" : "Payment updated"}</span>
-                  <time className="text-xs text-slate-500">{paymentHistoryTime(entry.at)}</time>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-xs text-slate-500">{entry.userName || entry.userEmail || "Unknown user"}{entry.userName && entry.userEmail ? ` · ${entry.userEmail}` : ""}</span>
+                    <time className="text-xs text-slate-500">{paymentHistoryTime(entry.at)}</time>
+                  </div>
                 </div>
                 {(entry.changes.some((change) => !change.startsWith("Internal remarks:")) || entry.reason) && <ul className="mt-1 space-y-0.5 text-xs leading-relaxed text-slate-600">{entry.changes.filter((change) => !change.startsWith("Internal remarks:")).map((change, index) => <li key={`${entry.id}-${index}`}>{change}</li>)}{entry.reason && <li>Reason: {entry.reason}</li>}</ul>}
               </li>)}
