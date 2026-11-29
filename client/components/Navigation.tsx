@@ -48,8 +48,8 @@ export default function Navigation() {
     { label: "Monthly Plan", path: "/monthly-plan" },
     { label: "Welcome Sheet", path: "/arrival" },
     { label: "Daily Sheet", path: "/summary" },
-    { label: "Invoices", path: "/invoices" },
     ...(user?.role === "admin" ? [
+      { label: "Invoices", path: "/invoices" },
       { label: "Staff Management", path: "/staff" },
       { label: "Email Settings", path: "/email-settings" },
     ] : []),

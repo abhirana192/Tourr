@@ -3,11 +3,40 @@ import { deleteInvoice as deleteInvoiceFromSqlite, deleteQuotationPreset as dele
 import { sendInvoiceEmail } from "../email";
 import { getSessionFromRequest } from "./auth";
 
-export const getQuotationPresets: RequestHandler = async (req, res) => {
+const getAdminSession = (req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1]) => {
+  const session = getSessionFromRequest(req);
+  if (!session) {
+    res.status(401).json({ error: "Authentication required" });
+    return null;
+  }
+  if (session.role !== "admin") {
+    res.status(403).json({ error: "Admin access required" });
+    return null;
+  }
+  return session;
+};
+
+export const getInvoiceReferences: RequestHandler = async (req, res) => {
   if (!getSessionFromRequest(req)) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
+  try {
+    const invoices = await getInvoicesFromSqlite();
+    res.json(invoices.filter((invoice) => invoice.documentType === "invoice").map((invoice) => ({
+      tourId: invoice.tourId || "",
+      invoiceNumber: invoice.invoiceNumber || "",
+      customerName: invoice.customerName || "",
+      customerEmail: invoice.customerEmail || "",
+    })));
+  } catch (error) {
+    console.error("Error fetching invoice references:", error);
+    res.status(500).json({ error: "Failed to fetch invoice references" });
+  }
+};
+
+export const getQuotationPresets: RequestHandler = async (req, res) => {
+  if (!getAdminSession(req, res)) return;
   const search = typeof req.query.search === "string" ? req.query.search.slice(0, 120) : "";
   const requestedPage = Number(req.query.page);
   const requestedPageSize = Number(req.query.pageSize);
@@ -22,10 +51,7 @@ export const getQuotationPresets: RequestHandler = async (req, res) => {
 };
 
 export const saveQuotationPreset: RequestHandler = async (req, res) => {
-  if (!getSessionFromRequest(req)) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
+  if (!getAdminSession(req, res)) return;
   const { id, name, document } = req.body || {};
   if (typeof id !== "string" || !id || typeof name !== "string" || !name.trim() || !document || typeof document !== "object" || document.documentType !== "quotation" || !Array.isArray(document.items)) {
     res.status(400).json({ error: "Provide a name and a quotation to save as a preset" });
@@ -56,10 +82,7 @@ export const saveQuotationPreset: RequestHandler = async (req, res) => {
 };
 
 export const deleteQuotationPreset: RequestHandler = async (req, res) => {
-  if (!getSessionFromRequest(req)) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
+  if (!getAdminSession(req, res)) return;
   try {
     const deleted = await deleteQuotationPresetFromSqlite(req.params.id);
     if (!deleted) {
@@ -74,10 +97,7 @@ export const deleteQuotationPreset: RequestHandler = async (req, res) => {
 };
 
 export const getInvoicePaymentReceiptFile: RequestHandler = async (req, res) => {
-  if (!getSessionFromRequest(req)) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
+  if (!getAdminSession(req, res)) return;
   try {
     const receipt = await getInvoicePaymentReceipt(req.params.invoiceId, req.params.receiptId);
     if (!receipt) {
@@ -97,10 +117,7 @@ export const getInvoicePaymentReceiptFile: RequestHandler = async (req, res) => 
 };
 
 export const getInvoices: RequestHandler = async (req, res) => {
-  if (!getSessionFromRequest(req)) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
+  if (!getAdminSession(req, res)) return;
 
   try {
     res.json(await getInvoicesFromSqlite());
@@ -111,10 +128,7 @@ export const getInvoices: RequestHandler = async (req, res) => {
 };
 
 export const saveInvoice: RequestHandler = async (req, res) => {
-  if (!getSessionFromRequest(req)) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
+  if (!getAdminSession(req, res)) return;
 
   const invoice = req.body;
   const isQuotation = invoice?.documentType === "quotation";
@@ -139,10 +153,7 @@ export const saveInvoice: RequestHandler = async (req, res) => {
 };
 
 export const updateQuotationStatus: RequestHandler = async (req, res) => {
-  if (!getSessionFromRequest(req)) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
+  if (!getAdminSession(req, res)) return;
   const id = req.params.id;
   const status = req.body?.status;
   if (!id || !["sent", "accepted"].includes(status)) {
@@ -163,10 +174,7 @@ export const updateQuotationStatus: RequestHandler = async (req, res) => {
 };
 
 export const deleteInvoice: RequestHandler = async (req, res) => {
-  if (!getSessionFromRequest(req)) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
+  if (!getAdminSession(req, res)) return;
 
   const id = req.params.id;
   if (!id) {
@@ -188,11 +196,8 @@ export const deleteInvoice: RequestHandler = async (req, res) => {
 };
 
 export const emailInvoice: RequestHandler = async (req, res) => {
-  const sender = getSessionFromRequest(req);
-  if (!sender) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
+  const sender = getAdminSession(req, res);
+  if (!sender) return;
 
   const { invoiceId, recipients, pdfBase64, filename, message } = req.body;
   if (typeof invoiceId !== "string" || !invoiceId || !Array.isArray(recipients) || recipients.length === 0 || recipients.length > 20 ||

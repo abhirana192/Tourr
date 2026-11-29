@@ -293,7 +293,7 @@ export default function Schedule() {
   const fetchSavedInvoices = async () => {
     try {
       const token = localStorage.getItem("sessionToken");
-      const response = await fetch("/api/invoices", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const response = await fetch("/api/invoice-references", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (!response.ok) return;
       const data = await response.json();
       setSavedInvoices(Array.isArray(data) ? data : []);
