@@ -467,6 +467,7 @@ export default function Invoices() {
   const [staff, setStaff] = useState<Staff[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState("");
   const [selectedGuestId, setSelectedGuestId] = useState("");
+  const [readOnlyMode, setReadOnlyMode] = useState(false);
   const [invoiceSaved, setInvoiceSaved] = useState(false);
   const [changeReviewOpen, setChangeReviewOpen] = useState(false);
   const [undoAllChangesOpen, setUndoAllChangesOpen] = useState(false);
@@ -595,6 +596,7 @@ export default function Invoices() {
   const canPrintDocument = Boolean(documentSaved && !standalonePresetDraft && !editingPresetId && savedInvoices.some((entry) => entry.id === invoice.id));
   const canEmailDocument = Boolean(canPrintDocument && (isQuotation || tours.some((tour) => tour.id === invoice.tourId)));
   const updateInvoice = <K extends keyof InvoiceDocument>(key: K, value: InvoiceDocument[K]) => {
+    if (readOnlyMode) return;
     if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
       toast.error("A converted quotation cannot be changed");
       return;
@@ -622,6 +624,7 @@ export default function Invoices() {
     updateInvoice("description", withGuestCount(descriptionLines.join("\n"), guestCount));
   };
   const updateTourDetails = (changes: Partial<InvoiceTourDetails>) => {
+    if (readOnlyMode) return;
     if (invoice.documentType === "quotation" && invoice.convertedToInvoiceId) {
       toast.error("A converted quotation cannot be changed");
       return;
@@ -792,6 +795,7 @@ export default function Invoices() {
 
   const createInvoiceForTour = (tour: Tour, documentType: "invoice" | "quotation" = "invoice", inDialog = false) => {
     setDocumentStarted(!inDialog);
+    setReadOnlyMode(false);
     setSplitCustomerNameFields(true);
 
     setSelectedSavedId("");
@@ -859,6 +863,7 @@ export default function Invoices() {
     const hasSplitName = Boolean(existingInvoice.customerFirstName || existingInvoice.customerLastName || linkedTour?.leader_first_name || linkedTour?.leader_last_name);
     setSavedDocumentsDialog(null);
     setDocumentStarted(true);
+    setReadOnlyMode(true);
     setSplitCustomerNameFields(hasSplitName);
     setInvoice({
       ...existingInvoice,
@@ -876,6 +881,7 @@ export default function Invoices() {
   };
 
   const saveInvoice = async ({ successMessage, keepEditing = false, paymentsOverride }: { successMessage?: string; keepEditing?: boolean; paymentsOverride?: InvoicePayment[] } = {}) => {
+    if (readOnlyMode) return null;
     if (isQuotation && !(invoice.quotationName || "").trim()) {
       toast.error("Enter a unique name for this quotation before saving");
       return null;
@@ -994,6 +1000,7 @@ export default function Invoices() {
     const guestCount = Math.max(1, Number(tour.pax) || 1);
     setDocumentStarted(false);
     setEditingPresetId("");
+    setReadOnlyMode(false);
     setInvoice({
       ...preset.document,
       id: newId(),
@@ -1035,6 +1042,7 @@ export default function Invoices() {
   };
 
   const editQuotationPreset = (preset: QuotationPreset) => {
+    setReadOnlyMode(false);
     setInvoice({
       ...preset.document,
       id: newId(),
@@ -1093,6 +1101,7 @@ export default function Invoices() {
     setWorkflowOpen(inDialog);
     setDocumentStarted(!inDialog);
 
+    setReadOnlyMode(false);
     setInvoice({
       ...quotation,
       tourDetails: quotation.tourDetails || tourDetailsFromTour(tours.find((tour) => tour.id === quotation.tourId)),
@@ -1158,6 +1167,7 @@ export default function Invoices() {
         setInvoice(createEmptyInvoice());
         setSelectedGuestId("");
         setSelectedSavedId("");
+        setReadOnlyMode(false);
         setInvoiceSaved(false);
       } else if (selectedSavedId && detachedInvoiceIds.has(selectedSavedId)) {
         setInvoice((current) => ({ ...current, tourId: "" }));
@@ -1377,6 +1387,7 @@ export default function Invoices() {
     setSavedDocumentsDialog(null);
     setSplitCustomerNameFields(false);
     setInvoice({ ...savedInvoice, tourDetails: savedInvoice.tourDetails || tourDetailsFromTour(tours.find((tour) => tour.id === savedInvoice.tourId)) });
+    setReadOnlyMode(true);
     setSelectedSavedId(savedInvoice.id);
     setInvoiceSaved(true);
     setRecipientInput(savedInvoice.customerEmail);
@@ -1449,7 +1460,7 @@ export default function Invoices() {
         <p className="text-xs text-slate-500">{isSavedQuotation ? `Status: ${entry.status === "accepted" ? "Accepted" : entry.status || "Draft"} · Made ${formattedDocumentDate(madeAt)}` : "Invoice"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}{convertedInvoice ? ` · Converted to invoice ${convertedInvoice.invoiceNumber || "Unnumbered"}` : ""}</p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-        <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => openExistingGuestInvoice(entry)}>{active ? "Editing" : "Open / edit"}</Button>
+        <Button size="sm" variant={active ? "secondary" : "outline"} onClick={() => openExistingGuestInvoice(entry)}>{active ? readOnlyMode ? "Viewing" : "Editing" : "View"}</Button>
         <Button size="sm" variant="outline" disabled={entry.documentType !== "quotation" && (!entry.tourId || !tours.some((tour) => tour.id === entry.tourId))} onClick={() => openSavedInvoiceEmail(entry)}><Mail /> Email</Button>
         {isSavedQuotation && entry.status !== "accepted" && !entry.convertedToInvoiceId && <Button size="sm" variant="outline" onClick={() => void markQuotationAccepted(entry)}>Mark accepted</Button>}
         {isSavedQuotation && entry.status === "accepted" && !entry.convertedToInvoiceId && <Button size="sm" onClick={() => convertAcceptedQuotation(entry)}>Convert to invoice</Button>}
@@ -1460,6 +1471,7 @@ export default function Invoices() {
 
   const beginBlankDocument = (documentType: "invoice" | "quotation") => {
     setDocumentStarted(true);
+    setReadOnlyMode(false);
     setStandalonePresetDraft(false);
     setSplitCustomerNameFields(true);
     setEditingPresetId("");
@@ -1474,6 +1486,7 @@ export default function Invoices() {
 
   const beginBlankPreset = () => {
     setDocumentStarted(true);
+    setReadOnlyMode(false);
     setSplitCustomerNameFields(false);
     setStandalonePresetDraft(true);
     setEditingPresetId("");
@@ -1511,6 +1524,7 @@ export default function Invoices() {
     setInvoice(createEmptyInvoice());
     setSelectedGuestId("");
     setSelectedSavedId("");
+    setReadOnlyMode(false);
     setInvoiceSaved(false);
     setTourSearch("");
   };
@@ -1808,9 +1822,10 @@ export default function Invoices() {
           {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
             Cancel preset edit
           </Button>}
-          {!standalonePresetDraft && !editingPresetId && isQuotation && documentSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
-          {!standalonePresetDraft && !editingPresetId && isQuotation && documentSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
-          {!editingPresetId && !standalonePresetDraft && <Button variant="outline" onClick={() => void saveInvoice()} disabled={saving}>
+          {isEditingSavedDocument && <Button variant="outline" onClick={() => setReadOnlyMode((current) => !current)} disabled={!readOnlyMode && !documentSaved} title={!readOnlyMode && !documentSaved ? "Save or undo changes before switching to view-only mode" : undefined}>{readOnlyMode ? "Edit document" : "View only"}</Button>}
+          {!standalonePresetDraft && !editingPresetId && !readOnlyMode && isQuotation && documentSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
+          {!standalonePresetDraft && !editingPresetId && !readOnlyMode && isQuotation && documentSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
+          {!editingPresetId && !standalonePresetDraft && !readOnlyMode && <Button variant="outline" onClick={() => void saveInvoice()} disabled={saving}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
           </Button>}
           {!isQuotation && !editingPresetId && !standalonePresetDraft && <Button variant="outline" onClick={() => document.getElementById("invoice-payments")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
@@ -1822,15 +1837,15 @@ export default function Invoices() {
           {!editingPresetId && !standalonePresetDraft && <Button onClick={openEmailDialog} disabled={!canEmailDocument || sending} title={!documentSaved ? `Save the ${documentLabel.toLowerCase()} before sending` : undefined}>
             <Mail /> Email {documentLabel.toLowerCase()}
           </Button>}
-          {isEditingSavedDocument && !documentSaved && <Button type="button" variant="outline" onClick={() => setUndoAllChangesOpen(true)} className="ml-auto border-amber-400 text-amber-950 hover:bg-amber-100">Undo all changes</Button>}
+          {isEditingSavedDocument && !readOnlyMode && !documentSaved && <Button type="button" variant="outline" onClick={() => setUndoAllChangesOpen(true)} className="ml-auto border-amber-400 text-amber-950 hover:bg-amber-100">Undo all changes</Button>}
         </div>
         {!loading && <section className={`mx-auto mt-2 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${documentSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
           <div>
             <p className={`text-xs font-semibold uppercase tracking-wide ${documentSaved ? "text-emerald-800" : "text-amber-900"}`}>
-              {isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
+              {readOnlyMode ? `Viewing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
             </p>
             <p className="mt-1 text-sm text-slate-700">
-              {documentSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
+              {readOnlyMode ? "View-only mode. Select Edit document to make changes." : documentSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -2098,6 +2113,7 @@ export default function Invoices() {
         <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Create a quotation or invoice, or search for an existing guest or saved quotation.</div>
       ) : (
         <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-1 ring-blue-400 ring-offset-1" : ""}`}>
+          <fieldset disabled={readOnlyMode} className="m-0 min-w-0 border-0 p-0">
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
             <div className="invoice-company-block">
               <img src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="JiGuang Tour logo" className="invoice-logo h-[56px] w-[190px] object-contain object-left" />
@@ -2268,6 +2284,7 @@ export default function Invoices() {
             onChange={(nextPayments) => updateInvoice("payments", nextPayments)}
             onSavePayment={async (paymentsOverride, successMessage) => Boolean(await saveInvoice({ successMessage, keepEditing: true, paymentsOverride }))}
           />}
+          </fieldset>
         </article>
       )}
 
