@@ -2,7 +2,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { TourFlightGroup } from "@/lib/flightGroups";
+import { joinMemberName, splitMemberName, type TourFlightGroup } from "@/lib/flightGroups";
 
 const parseFlight = (value: string) => {
   const [date = "", time = "", ...flightParts] = value.split("|").map((part) => part.trim());
@@ -78,10 +78,24 @@ export function FlightGroupsDialog({
                     Passengers
                     <Input type="number" min={1} value={group.pax || ""} onChange={(event) => updateGroup(group.id, { pax: Number(event.target.value) })} />
                   </label>
-                  <label className="text-sm font-medium text-gray-700 sm:col-span-2">
-                    Members (comma-separated)
-                    <Input value={group.members} onChange={(event) => updateGroup(group.id, { members: event.target.value })} placeholder="Member names" />
-                  </label>
+                  <div className="sm:col-span-2">
+                    <p className="mb-2 text-sm font-medium text-gray-700">Member names</p>
+                    <div className="space-y-2">
+                      {Array.from({ length: Math.max(Number(group.pax) - 1, group.members.split(",").length) }).map((_, memberIndex) => {
+                        const member = splitMemberName(group.members.split(",")[memberIndex]?.trim() || "");
+                        const updateMember = (part: "firstName" | "lastName", value: string) => {
+                          const members = group.members.split(",").map((name) => name.trim());
+                          const updatedMember = { ...member, [part]: value };
+                          members[memberIndex] = joinMemberName(updatedMember.firstName, updatedMember.lastName);
+                          updateGroup(group.id, { members: members.join(", ") });
+                        };
+                        return <div key={memberIndex} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <Input aria-label={`Flight group ${index + 1} member ${memberIndex + 1} first name`} value={member.firstName} onChange={(event) => updateMember("firstName", event.target.value)} placeholder="First name" />
+                          <Input aria-label={`Flight group ${index + 1} member ${memberIndex + 1} last name`} value={member.lastName} onChange={(event) => updateMember("lastName", event.target.value)} placeholder="Last name" />
+                        </div>;
+                      })}
+                    </div>
+                  </div>
                   <div className="sm:col-span-2">
                     <div className="mb-2 text-sm font-semibold text-gray-800">Arrival</div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">

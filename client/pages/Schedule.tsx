@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { useToday } from "@/hooks/useToday";
 import { getStayProgress } from "@/lib/tourStay";
-import { getTourFlightDetails, getTourFlightGroups } from "@/lib/flightGroups";
+import { formatScheduleMemberName, getTourFlightDetails, getTourFlightGroups } from "@/lib/flightGroups";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -119,7 +119,7 @@ const getLeaderNameParts = (tour: Tour) => {
 
 const getTourMembers = (tour: Tour) => getTourFlightGroups(tour)
   .flatMap((group) => group.members.split(","))
-  .map((member) => member.trim())
+  .map((member) => formatScheduleMemberName(member.trim()))
   .filter(Boolean);
 
 type SavedInvoice = { tourId: string; invoiceNumber: string; customerName: string; customerEmail: string };

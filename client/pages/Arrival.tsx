@@ -11,8 +11,10 @@ import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLang
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
 import { getMealVoucherIssues, mealVoucherCardCount, mealVoucherPurchasesFromDnr } from "@shared/mealVouchers";
 import {
+  formatMemberFullName,
   getTourFlightGroups,
   getTourMealVoucherDates,
+  parseMemberNames,
   getTourFirstArrivalDate,
   getTourScheduleEndDate,
   getTourScheduleStartDate,
@@ -404,7 +406,7 @@ export default function Arrival() {
     totalPax: Number(tour.pax) || 0,
     pax: group.pax,
     leader: tour.leader || tour.name,
-    members: group.members,
+    members: parseMemberNames(group.members).map(formatMemberFullName).join(", "),
     arrival: group.arrival,
     departure: group.departure,
   });
@@ -1374,7 +1376,7 @@ export default function Arrival() {
       // Show members in small font if available
       let membersHTML = "";
       if (hasMembers) {
-        const membersList = selectedTour.members.split(",").map((m: string) => m.trim()).filter((m: string) => m);
+        const membersList = parseMemberNames(selectedTour.members).map(formatMemberFullName);
         if (membersList.length > 0) {
           membersHTML = `
             <div style="margin-top: 10px; font-size: 14px; color: #666;">
@@ -1808,7 +1810,7 @@ export default function Arrival() {
       ["Arrival", selectedTour.arrival],
       ["Departure", selectedTour.departure],
       ["Hotel Stays", dayItinerary.filter((day) => day.hotelStay !== "-").map((day) => `${day.date}: ${day.hotelStay}`).join("; ") || selectedTour.accommodation],
-      ["Members", selectedTour.members || ""],
+      ["Members", parseMemberNames(selectedTour.members).map(formatMemberFullName).join(", ")],
     ];
     const infoSheet = XLSX.utils.aoa_to_sheet(guestInfo);
     infoSheet["!cols"] = [{ wch: 24 }, { wch: 52 }];
@@ -1986,7 +1988,7 @@ export default function Arrival() {
 
                   <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4 text-sm">
                     <div><span className="text-gray-600">Leader:</span> <span className="font-semibold text-gray-900">{selectedTour.leader || "Not set"}</span></div>
-                    <div><span className="text-gray-600">Members:</span> <span className="font-semibold text-gray-900">{selectedTour.members || "Not set"}</span></div>
+                    <div><span className="text-gray-600">Members:</span> <span className="font-semibold text-gray-900">{parseMemberNames(selectedTour.members).map(formatMemberFullName).join(", ") || "Not set"}</span></div>
                     <Button onClick={handleManageFlightGroups} className="bg-purple-600 hover:bg-purple-700 text-white text-xs">
                       Manage Flight Groups
                     </Button>

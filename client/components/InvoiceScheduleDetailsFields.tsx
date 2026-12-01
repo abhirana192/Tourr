@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
+import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
 import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS } from "@/lib/tourOptions";
 
 export type HotelStay = { date: string; hotel: string };
@@ -96,11 +97,19 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
         {guestCount > 1 && <div className="mt-5 border-t border-slate-100 pt-4">
           <h5 className="mb-3 text-sm font-semibold text-slate-800">Other guest names</h5>
           <div className="grid gap-4 sm:grid-cols-2">
-            {Array.from({ length: guestCount - 1 }).map((_, index) => <Input key={index} className="h-10 rounded-lg bg-white text-sm" value={details.members[index] || ""} onChange={(event) => {
-              const members = [...details.members];
-              members[index] = event.target.value;
-              onChange({ members });
-            }} placeholder={`Guest ${index + 2} name`} />)}
+            {Array.from({ length: guestCount - 1 }).map((_, index) => {
+              const member = splitMemberName(details.members[index] || "");
+              const updateMember = (part: "firstName" | "lastName", value: string) => {
+                const updatedMember = { ...member, [part]: value };
+                const members = [...details.members];
+                members[index] = joinMemberName(updatedMember.firstName, updatedMember.lastName);
+                onChange({ members });
+              };
+              return <div key={index} className="grid gap-2 sm:grid-cols-2">
+                <Input aria-label={`Guest ${index + 2} first name`} className="h-10 rounded-lg bg-white text-sm" value={member.firstName} onChange={(event) => updateMember("firstName", event.target.value)} placeholder="First name" />
+                <Input aria-label={`Guest ${index + 2} last name`} className="h-10 rounded-lg bg-white text-sm" value={member.lastName} onChange={(event) => updateMember("lastName", event.target.value)} placeholder="Last name" />
+              </div>;
+            })}
           </div>
         </div>}
       </section>

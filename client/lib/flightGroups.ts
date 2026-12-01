@@ -9,16 +9,45 @@ export interface TourFlightGroup {
   departure_notes: string;
 }
 
-const normalizeMembers = (value: unknown) => {
-  if (typeof value !== "string") return "";
+const memberNameSeparator = "\u001f";
+
+export const splitMemberName = (value: string) => {
+  if (value.includes(memberNameSeparator)) {
+    const [lastName = "", firstName = ""] = value.split(memberNameSeparator);
+    return { firstName, lastName };
+  }
+  const [firstName = "", ...lastNameParts] = value.trim().split(/\s+/);
+  return { firstName, lastName: lastNameParts.join(" ") };
+};
+
+export const joinMemberName = (firstName: string, lastName: string) => {
+  const first = firstName.trim();
+  const last = lastName.trim();
+  return first || last ? `${last}${memberNameSeparator}${first}` : "";
+};
+
+export const formatMemberFullName = (value: string) => {
+  if (!value.includes(memberNameSeparator)) return value;
+  const { firstName, lastName } = splitMemberName(value);
+  return [firstName, lastName].filter(Boolean).join(" ");
+};
+
+export const formatScheduleMemberName = (value: string) => {
+  const { firstName, lastName } = splitMemberName(value);
+  if (value.includes(memberNameSeparator)) return [lastName, firstName].filter(Boolean).join("/");
+  return lastName ? `${lastName}/${firstName}` : firstName;
+};
+
+export const parseMemberNames = (value: unknown) => {
+  if (typeof value !== "string") return [];
   try {
     const parsed = JSON.parse(value);
-    if (Array.isArray(parsed)) return parsed.filter((name) => typeof name === "string").join(", ");
-  } catch {
-    return value;
-  }
-  return value;
+    if (Array.isArray(parsed)) return parsed.filter((name): name is string => typeof name === "string");
+  } catch {}
+  return value.split(",").map((name) => name.trim()).filter(Boolean);
 };
+
+const normalizeMembers = (value: unknown) => parseMemberNames(value).join(", ");
 
 export interface FlightGroupTour {
   id: string;

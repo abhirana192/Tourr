@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getMealVoucherDates, getTourFirstArrivalDate, getTourFlightDetails, getTourFlightGroups, getTourMealVoucherDates, getTourScheduleEndDate, getTourScheduleStartDate } from "./flightGroups";
+import { formatScheduleMemberName, getMealVoucherDates, getTourFirstArrivalDate, getTourFlightDetails, getTourFlightGroups, getTourMealVoucherDates, getTourScheduleEndDate, getTourScheduleStartDate, joinMemberName, splitMemberName } from "./flightGroups";
 
 describe("tour flight groups", () => {
   const tour = {
@@ -21,6 +21,14 @@ describe("tour flight groups", () => {
     expect(groups.map((group) => [group.leader, group.pax])).toEqual([["Alex One", 2], ["Jordan Two", 3]]);
     expect(groups[0].members).toBe("Taylor One");
     expect(groups[1].members).toBe("Casey Two, Riley Two");
+  });
+
+  it("preserves split member names and formats them for Schedule", () => {
+    const member = joinMemberName("Taylor Marie", "One Two");
+    expect(splitMemberName(member)).toEqual({ firstName: "Taylor Marie", lastName: "One Two" });
+    expect(formatScheduleMemberName(member)).toBe("One Two/Taylor Marie");
+    expect(formatScheduleMemberName("Taylor One")).toBe("One/Taylor");
+    expect(formatScheduleMemberName("Taylor")).toBe("Taylor");
   });
 
   it("uses the shared tour date range and lists each group's flights", () => {

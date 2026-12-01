@@ -5,6 +5,7 @@ import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
 import { X } from "lucide-react";
 import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS } from "@/lib/tourOptions";
 import { normalizeGroupId } from "../../shared/api";
+import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
 
 interface Tour {
   id: string;
@@ -541,20 +542,33 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
                   Member Names (Optional) - {formData.pax - 1} more member{formData.pax - 1 !== 1 ? "s" : ""}
                 </label>
                 <div className="space-y-2">
-                  {Array.from({ length: formData.pax - 1 }).map((_, idx) => (
-                    <Input
-                      key={idx}
-                      type="text"
-                      placeholder={`Member ${idx + 1}`}
-                      value={members[idx] || ""}
-                      onChange={(e) => {
-                        const newMembers = [...members];
-                        newMembers[idx] = e.target.value;
-                        setMembers(newMembers);
-                      }}
-                      className="border border-gray-300 rounded px-3 py-2 w-full text-sm"
-                    />
-                  ))}
+                  {Array.from({ length: formData.pax - 1 }).map((_, idx) => {
+                    const member = splitMemberName(members[idx] || "");
+                    const updateMember = (part: "firstName" | "lastName", value: string) => {
+                      const updatedMember = { ...member, [part]: value };
+                      const newMembers = [...members];
+                      newMembers[idx] = joinMemberName(updatedMember.firstName, updatedMember.lastName);
+                      setMembers(newMembers);
+                    };
+                    return <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <Input
+                        type="text"
+                        aria-label={`Member ${idx + 1} first name`}
+                        placeholder="First name"
+                        value={member.firstName}
+                        onChange={(event) => updateMember("firstName", event.target.value)}
+                        className="border border-gray-300 rounded px-3 py-2 w-full text-sm"
+                      />
+                      <Input
+                        type="text"
+                        aria-label={`Member ${idx + 1} last name`}
+                        placeholder="Last name"
+                        value={member.lastName}
+                        onChange={(event) => updateMember("lastName", event.target.value)}
+                        className="border border-gray-300 rounded px-3 py-2 w-full text-sm"
+                      />
+                    </div>;
+                  })}
                 </div>
               </div>
             )}
