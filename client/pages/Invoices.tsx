@@ -1822,7 +1822,7 @@ export default function Invoices() {
           {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
             Cancel preset edit
           </Button>}
-          {isEditingSavedDocument && <Button variant="outline" onClick={() => setReadOnlyMode((current) => !current)} disabled={!readOnlyMode && !documentSaved} title={!readOnlyMode && !documentSaved ? "Save or undo changes before switching to view-only mode" : undefined}>{readOnlyMode ? "Edit document" : "View only"}</Button>}
+          {isEditingSavedDocument && <Button variant="outline" onClick={() => setReadOnlyMode((current) => !current)} disabled={!readOnlyMode && !documentSaved} className={readOnlyMode ? "border-amber-500 bg-amber-50 font-semibold text-amber-950 hover:bg-amber-100" : undefined} title={!readOnlyMode && !documentSaved ? "Save or undo changes before switching to view-only mode" : undefined}>{readOnlyMode ? "Switch to edit" : "View only"}</Button>}
           {!standalonePresetDraft && !editingPresetId && !readOnlyMode && isQuotation && documentSaved && !invoice.convertedToInvoiceId && invoice.status !== "accepted" && <Button variant="outline" onClick={() => void markQuotationAccepted(invoice)}>Mark accepted</Button>}
           {!standalonePresetDraft && !editingPresetId && !readOnlyMode && isQuotation && documentSaved && invoice.status === "accepted" && !invoice.convertedToInvoiceId && <Button onClick={() => convertAcceptedQuotation(invoice)}>Convert to invoice</Button>}
           {!editingPresetId && !standalonePresetDraft && !readOnlyMode && <Button variant="outline" onClick={() => void saveInvoice()} disabled={saving}>
@@ -1839,13 +1839,14 @@ export default function Invoices() {
           </Button>}
           {isEditingSavedDocument && !readOnlyMode && !documentSaved && <Button type="button" variant="outline" onClick={() => setUndoAllChangesOpen(true)} className="ml-auto border-amber-400 text-amber-950 hover:bg-amber-100">Undo all changes</Button>}
         </div>
-        {!loading && <section className={`mx-auto mt-2 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${documentSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
+        {!loading && <section className={`mx-auto mt-2 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${readOnlyMode ? "border-amber-400 bg-amber-50" : documentSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
           <div>
-            <p className={`text-xs font-semibold uppercase tracking-wide ${documentSaved ? "text-emerald-800" : "text-amber-900"}`}>
+            <p className={`text-xs font-semibold uppercase tracking-wide ${readOnlyMode ? "text-amber-950" : documentSaved ? "text-emerald-800" : "text-amber-900"}`}>
+              {readOnlyMode && <span className="mr-2 rounded-full bg-amber-200 px-2 py-1 font-extrabold">VIEW ONLY</span>}
               {readOnlyMode ? `Viewing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
             </p>
             <p className="mt-1 text-sm text-slate-700">
-              {readOnlyMode ? "View-only mode. Select Edit document to make changes." : documentSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
+              {readOnlyMode ? "This document is view-only. Select “Switch to edit” above to make changes." : documentSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
