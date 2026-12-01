@@ -89,9 +89,12 @@ export function FlightGroupsDialog({
                           members[memberIndex] = joinMemberName(updatedMember.firstName, updatedMember.lastName);
                           updateGroup(group.id, { members: members.join(", ") });
                         };
-                        return <div key={memberIndex} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <Input aria-label={`Flight group ${index + 1} member ${memberIndex + 1} first name`} value={member.firstName} onChange={(event) => updateMember("firstName", event.target.value)} placeholder="First name" />
-                          <Input aria-label={`Flight group ${index + 1} member ${memberIndex + 1} last name`} value={member.lastName} onChange={(event) => updateMember("lastName", event.target.value)} placeholder="Last name" />
+                        return <div key={memberIndex} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-700">Flight Group {index + 1} · Member #{memberIndex + 2}</p>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <Input aria-label={`Flight group ${index + 1} member ${memberIndex + 2} first name`} value={member.firstName} onChange={(event) => updateMember("firstName", event.target.value)} placeholder="First name" />
+                            <Input aria-label={`Flight group ${index + 1} member ${memberIndex + 2} last name`} value={member.lastName} onChange={(event) => updateMember("lastName", event.target.value)} placeholder="Last name" />
+                          </div>
                         </div>;
                       })}
                     </div>

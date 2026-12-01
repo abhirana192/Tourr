@@ -539,7 +539,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
             {formData.pax > 1 && (
               <div className="md:col-span-2 lg:col-span-3">
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Member Names (Optional) - {formData.pax - 1} more member{formData.pax - 1 !== 1 ? "s" : ""}
+                  Member Names (Optional) · Leader is Member #1 · {formData.pax - 1} additional member{formData.pax - 1 !== 1 ? "s" : ""}
                 </label>
                 <div className="space-y-2">
                   {Array.from({ length: formData.pax - 1 }).map((_, idx) => {
@@ -550,23 +550,26 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
                       newMembers[idx] = joinMemberName(updatedMember.firstName, updatedMember.lastName);
                       setMembers(newMembers);
                     };
-                    return <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <Input
-                        type="text"
-                        aria-label={`Member ${idx + 1} first name`}
-                        placeholder="First name"
-                        value={member.firstName}
-                        onChange={(event) => updateMember("firstName", event.target.value)}
-                        className="border border-gray-300 rounded px-3 py-2 w-full text-sm"
-                      />
-                      <Input
-                        type="text"
-                        aria-label={`Member ${idx + 1} last name`}
-                        placeholder="Last name"
-                        value={member.lastName}
-                        onChange={(event) => updateMember("lastName", event.target.value)}
-                        className="border border-gray-300 rounded px-3 py-2 w-full text-sm"
-                      />
+                    return <div key={idx} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-700">Member #{idx + 2}</p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <Input
+                          type="text"
+                          aria-label={`Member ${idx + 2} first name`}
+                          placeholder="First name"
+                          value={member.firstName}
+                          onChange={(event) => updateMember("firstName", event.target.value)}
+                          className="border border-gray-300 rounded px-3 py-2 w-full text-sm"
+                        />
+                        <Input
+                          type="text"
+                          aria-label={`Member ${idx + 2} last name`}
+                          placeholder="Last name"
+                          value={member.lastName}
+                          onChange={(event) => updateMember("lastName", event.target.value)}
+                          className="border border-gray-300 rounded px-3 py-2 w-full text-sm"
+                        />
+                      </div>
                     </div>;
                   })}
                 </div>

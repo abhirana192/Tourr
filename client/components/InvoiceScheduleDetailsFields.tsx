@@ -95,8 +95,8 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
           <label className="text-sm font-medium text-slate-700 sm:col-span-2">Group ID<Input aria-invalid={Boolean(groupIdError)} aria-describedby={groupIdError ? "invoice-group-id-error" : undefined} className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.groupId} onChange={(event) => onChange({ groupId: event.target.value })} />{groupIdError && <span id="invoice-group-id-error" className="mt-1 block text-xs font-medium text-red-700">{groupIdError}</span>}</label>
         </div>
         {guestCount > 1 && <div className="mt-5 border-t border-slate-100 pt-4">
-          <h5 className="mb-3 text-sm font-semibold text-slate-800">Other guest names</h5>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <h5 className="mb-3 text-sm font-semibold text-slate-800">Additional members <span className="font-normal text-slate-500">(main guest is Member #1)</span></h5>
+          <div className="grid gap-3 sm:grid-cols-2">
             {Array.from({ length: guestCount - 1 }).map((_, index) => {
               const member = splitMemberName(details.members[index] || "");
               const updateMember = (part: "firstName" | "lastName", value: string) => {
@@ -105,9 +105,12 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
                 members[index] = joinMemberName(updatedMember.firstName, updatedMember.lastName);
                 onChange({ members });
               };
-              return <div key={index} className="grid gap-2 sm:grid-cols-2">
-                <Input aria-label={`Guest ${index + 2} first name`} className="h-10 rounded-lg bg-white text-sm" value={member.firstName} onChange={(event) => updateMember("firstName", event.target.value)} placeholder="First name" />
-                <Input aria-label={`Guest ${index + 2} last name`} className="h-10 rounded-lg bg-white text-sm" value={member.lastName} onChange={(event) => updateMember("lastName", event.target.value)} placeholder="Last name" />
+              return <div key={index} className="rounded-lg border border-slate-200 bg-white p-3">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700">Member #{index + 2}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input aria-label={`Member ${index + 2} first name`} className="h-10 rounded-lg bg-white text-sm" value={member.firstName} onChange={(event) => updateMember("firstName", event.target.value)} placeholder="First name" />
+                  <Input aria-label={`Member ${index + 2} last name`} className="h-10 rounded-lg bg-white text-sm" value={member.lastName} onChange={(event) => updateMember("lastName", event.target.value)} placeholder="Last name" />
+                </div>
               </div>;
             })}
           </div>
