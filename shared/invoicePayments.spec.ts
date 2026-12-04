@@ -12,9 +12,9 @@ describe("invoice payments", () => {
     expect(invoicePaymentTotal([...payments, { ...payments[0], id: "r1", amount: -20 }])).toBe(55);
   });
 
-  it("adds tips after tax and clamps negative tips to zero", () => {
+  it("applies signed discounts and tips after tax", () => {
     expect(calculateInvoiceTotalAfterTax(100, 5, 12.5)).toBe(117.5);
-    expect(calculateInvoiceTotalAfterTax(100, 5, -12.5)).toBe(105);
+    expect(calculateInvoiceTotalAfterTax(100, 5, -12.5)).toBe(92.5);
   });
 
   it("subtracts signed entries from the invoice total", () => {

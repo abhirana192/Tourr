@@ -785,15 +785,19 @@ export async function deleteQuotationPreset(id: string) {
 function invoiceSubtotal(invoice: Record<string, any>) {
   return (Array.isArray(invoice.items) ? invoice.items : []).reduce((sum: number, item: Record<string, unknown>) => {
     if (item.kind === "included-activity") return sum;
-    const quantity = Math.max(0, Number(item.quantity) || 0);
-    const unitPrice = Number(item.unitPrice) || 0;
-    const discount = Number(item.discount) || 0;
-    return sum + quantity * unitPrice - discount;
+    const amount = Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+    if (item.adjustmentType === "discount") return sum - Math.abs(amount);
+    if (item.adjustmentType === "tip") return sum + Math.abs(amount);
+    return sum + amount - (Number(item.discount) || 0);
   }, 0);
 }
 
 function invoiceTax(invoice: Record<string, any>) {
-  return Math.round(Math.max(0, invoiceSubtotal(invoice)) * 0.05 * 100) / 100;
+  const taxableSubtotal = (Array.isArray(invoice.items) ? invoice.items : []).reduce((sum: number, item: Record<string, unknown>) => {
+    if (item.kind === "included-activity" || item.adjustmentType) return sum;
+    return sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
+  }, 0);
+  return Math.round(Math.max(0, taxableSubtotal) * 0.05 * 100) / 100;
 }
 
 function invoiceBalanceDue(invoice: Record<string, any>) {

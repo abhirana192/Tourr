@@ -43,6 +43,7 @@ type InvoiceItem = {
   discount: number;
   kind?: "package" | "included-activity" | "custom";
   activityKey?: string;
+  adjustmentType?: "discount" | "tip";
 };
 
 type InvoiceDocument = {
@@ -81,7 +82,7 @@ type InvoiceDocument = {
   periodEnd: string;
   items: InvoiceItem[];
   gst: number;
-  tips: number;
+  tips?: number;
   paymentCredit: number;
   payments?: InvoicePayment[];
   remarks: string;
@@ -150,7 +151,6 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
   periodEnd: "",
   items: [{ id: newId(), description: "", quantity: 1, unitPrice: 0, discount: 0 }],
   gst: 0,
-  tips: 0,
   paymentCredit: 0,
   payments: [],
   remarks: "",
@@ -161,8 +161,18 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
 const currency = (amount: number) =>
   new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(Number.isFinite(amount) ? amount : 0);
 
-const invoiceSubtotal = (items: InvoiceItem[]) => items.reduce(
-  (sum, item) => item.kind === "included-activity"
+const invoiceItemAmount = (item: InvoiceItem) => {
+  if (item.kind === "included-activity") return 0;
+  const amount = Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+  if (item.adjustmentType === "discount") return -Math.abs(amount);
+  if (item.adjustmentType === "tip") return Math.abs(amount);
+  return amount - (Number(item.discount) || 0);
+};
+
+const invoiceSubtotal = (items: InvoiceItem[]) => items.reduce((sum, item) => sum + invoiceItemAmount(item), 0);
+
+const invoiceTaxableSubtotal = (items: InvoiceItem[]) => items.reduce(
+  (sum, item) => item.kind === "included-activity" || item.adjustmentType
     ? sum
     : sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0),
   0,
@@ -182,12 +192,12 @@ const invoiceChangeSummary = (previous: InvoiceDocument, current: InvoiceDocumen
     ["companyName", "Company name"], ["companyAddress", "Company address"], ["companyPhones", "Company phones"], ["companyEmail", "Company email"], ["gstNumber", "GST number"],
     ["customerName", "Guest name"], ["customerLastName", "Last name"], ["customerFirstName", "First name"], ["customerEmail", "Guest email"], ["guestCount", "Guest count"],
     ["winterPackageId", "Tour package"], ["winterPackageDurationId", "Package duration"], ["winterPackageAccommodation", "Package accommodation"], ["winterPackageOccupancyId", "Occupancy"], ["winterPackageActivityChoice", "Included activity"],
-    ["description", "Tour description"], ["periodStart", "Arrival date"], ["periodEnd", "Departure date"], ["gst", "Tax amount"], ["tips", "Tips"], ["paymentCredit", "Prior credit"],
+    ["description", "Tour description"], ["periodStart", "Arrival date"], ["periodEnd", "Departure date"], ["gst", "Tax amount"], ["paymentCredit", "Prior credit"],
     ["remarks", "Invoice remarks"], ["terms", "Terms and conditions"], ["status", "Document status"],
   ];
   for (const [key, label] of basicFields) {
-    const previousValue = key === "tips" ? Number(previous.tips) || 0 : previous[key];
-    const currentValue = key === "tips" ? Number(current.tips) || 0 : current[key];
+    const previousValue = previous[key];
+    const currentValue = current[key];
     if (previousValue !== currentValue) changes.push(`${label}: ${changeValue(previousValue)} → ${changeValue(currentValue)}`);
   }
 
@@ -292,8 +302,20 @@ const MEAL_VOUCHER_ACTIVITY_OPTIONS = INVOICE_ACTIVITY_OPTIONS
   .filter((activity) => /^(B|Y|MP)\s*-\s/i.test(activity))
   .sort((a, b) => a.localeCompare(b));
 const CUSTOM_ACTIVITY_VALUE = "__custom_activity__";
+const DISCOUNT_ACTIVITY_VALUE = "__discount_activity__";
+const TIP_ACTIVITY_VALUE = "__tip_activity__";
 
-const invoiceTax = (items: InvoiceItem[]) => Math.round(Math.max(0, invoiceSubtotal(items)) * 0.05 * 100) / 100;
+const invoiceTax = (items: InvoiceItem[]) => Math.round(Math.max(0, invoiceTaxableSubtotal(items)) * 0.05 * 100) / 100;
+
+const normalizeInvoiceAdjustments = (document: InvoiceDocument): InvoiceDocument => {
+  const sourceItems = Array.isArray(document.items) ? document.items : [];
+  const items = sourceItems.map((item) => ({ ...item, discount: 0 }));
+  const legacyDiscount = sourceItems.reduce((sum, item) => sum + (Number(item.discount) || 0), 0);
+  const legacyTips = Math.max(0, Number(document.tips) || 0);
+  if (legacyDiscount > 0) items.push({ id: newId(), description: "Discount", quantity: 1, unitPrice: legacyDiscount, discount: 0, kind: "custom", activityKey: DISCOUNT_ACTIVITY_VALUE, adjustmentType: "discount" });
+  if (legacyTips > 0) items.push({ id: newId(), description: "Tip", quantity: 1, unitPrice: legacyTips, discount: 0, kind: "custom", activityKey: TIP_ACTIVITY_VALUE, adjustmentType: "tip" });
+  return { ...document, items, tips: 0 };
+};
 
 const invoiceNumberValue = (input: HTMLInputElement) => {
   const normalized = input.value.replace(/^0+(?=[1-9])/, "");
@@ -513,7 +535,7 @@ export default function Invoices() {
           tourResponse.json(), invoiceResponse.json(), staffResponse.json(),
         ]);
         setTours(Array.isArray(tourData) ? tourData.filter((tour: Tour) => !tour.is_cancelled) : []);
-        setSavedInvoices(Array.isArray(invoiceData) ? invoiceData : []);
+        setSavedInvoices(Array.isArray(invoiceData) ? invoiceData.map((entry: InvoiceDocument) => normalizeInvoiceAdjustments(entry)) : []);
         setStaff(Array.isArray(staffData) ? staffData : []);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not load invoice data");
@@ -550,8 +572,8 @@ export default function Invoices() {
 
   const subtotal = useMemo(() => invoiceSubtotal(invoice.items), [invoice.items]);
   const taxAmount = useMemo(() => invoiceTax(invoice.items), [invoice.items]);
-  const tipsAmount = Math.max(0, Number(invoice.tips) || 0);
-  const totalAfterTax = calculateInvoiceTotalAfterTax(subtotal, taxAmount, tipsAmount);
+  const legacyTips = Math.max(0, Number(invoice.tips) || 0);
+  const totalAfterTax = calculateInvoiceTotalAfterTax(subtotal, taxAmount, legacyTips);
   const payments = invoice.payments || [];
   const amountPaid = (Number(invoice.paymentCredit) || 0) + invoicePaymentTotal(payments);
   const balanceDue = calculateInvoiceBalanceDue(totalAfterTax, invoice.paymentCredit, payments);
@@ -625,7 +647,7 @@ export default function Invoices() {
     guestCount = Math.max(1, Number(invoice.guestCount) || 1),
   ) => {
     const activities = [...new Set(items
-      .filter((item) => item.kind !== "package" && item.kind !== "included-activity")
+      .filter((item) => item.kind !== "package" && item.kind !== "included-activity" && !item.adjustmentType)
       .map((item) => item.description.trim())
       .filter(Boolean))];
     const descriptionLines = description.split(/\r?\n/)
@@ -912,7 +934,7 @@ export default function Invoices() {
     }
     setSaving(true);
     try {
-      const documentToSave = { ...invoice, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: tipsAmount };
+      const documentToSave = { ...invoice, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0 };
       const response = await fetch("/api/invoices", {
         method: "POST",
         headers: sessionHeaders(),
@@ -976,7 +998,7 @@ export default function Invoices() {
       const response = await fetch("/api/quotation-presets", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify({ id: editingPresetId || newId(), name, document: { ...invoice, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: tipsAmount } }),
+        body: JSON.stringify({ id: editingPresetId || newId(), name, document: { ...invoice, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0 } }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save quotation preset");
@@ -1008,12 +1030,13 @@ export default function Invoices() {
   };
 
   const assignPresetToGuest = (tour: Tour, preset: QuotationPreset) => {
+    const presetDocument = normalizeInvoiceAdjustments(preset.document);
     const guestCount = Math.max(1, Number(tour.pax) || 1);
     setDocumentStarted(false);
     setEditingPresetId("");
     setReadOnlyMode(false);
     setInvoice({
-      ...preset.document,
+      ...presetDocument,
       id: newId(),
       documentType: "quotation",
       quotationNumber: "",
@@ -1029,14 +1052,15 @@ export default function Invoices() {
       customerEmail: tour.email || "",
       guestCount,
       tourDetails: tourDetailsFromTour(tour),
-      description: withGuestCount(preset.document.description || `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`, guestCount),
+      description: withGuestCount(presetDocument.description || `${tour.pax || 1} guest${tour.pax === 1 ? "" : "s"} — ${tour.name || "Tour package"}`, guestCount),
       periodStart: tour.start_date || "",
       periodEnd: datePart(tour.departure),
-      items: preset.document.items.map((item) => ({
+      items: presetDocument.items.map((item) => ({
         ...item,
         id: newId(),
         ...(item.kind === "package" || item.kind === "included-activity" ? { quantity: Math.max(1, Number(tour.pax) || 1) } : {}),
       })),
+      tips: 0,
     });
     setEditingPresetId("");
 
@@ -1053,9 +1077,10 @@ export default function Invoices() {
   };
 
   const editQuotationPreset = (preset: QuotationPreset) => {
+    const presetDocument = normalizeInvoiceAdjustments(preset.document);
     setReadOnlyMode(false);
     setInvoice({
-      ...preset.document,
+      ...presetDocument,
       id: newId(),
       documentType: "quotation",
       quotationNumber: "",
@@ -1069,7 +1094,8 @@ export default function Invoices() {
       customerEmail: "",
       periodStart: "",
       periodEnd: "",
-      items: preset.document.items.map((item) => ({ ...item, id: newId() })),
+      items: presetDocument.items.map((item) => ({ ...item, id: newId() })),
+      tips: 0,
     });
     setEditingPresetId(preset.id);
     setPresetName(preset.name);
@@ -1312,8 +1338,8 @@ export default function Invoices() {
     text(dateText(invoice.periodEnd), margin + descriptionWidth + dateWidth + 4, y + 17, dateWidth - 8, 8);
     y += detailsHeight + 10;
 
-    const itemColumns = [contentWidth * 0.39, contentWidth * 0.10, contentWidth * 0.13, contentWidth * 0.13, contentWidth * 0.25];
-    const itemHeaders = ["Items", "Unit", "Price", "Discount", "Net Amount (CAD)"];
+    const itemColumns = [contentWidth * 0.47, contentWidth * 0.12, contentWidth * 0.17, contentWidth * 0.24];
+    const itemHeaders = ["Items", "Unit", "Amount", "Net Amount (CAD)"];
     let columnX = margin;
     itemHeaders.forEach((label, index) => {
       cell(columnX, y, itemColumns[index], 21, [243, 244, 246]);
@@ -1336,8 +1362,7 @@ export default function Invoices() {
         text(itemText, margin + 4, y + 12, itemColumns[0] - 8, 7.5);
         rightText(item.quantity, margin + itemColumns[0] + itemColumns[1] - 5, y + 12, 7.5);
         rightText(currency(item.unitPrice), margin + itemColumns[0] + itemColumns[1] + itemColumns[2] - 5, y + 12, 7.5);
-        rightText(currency(item.discount), margin + itemColumns[0] + itemColumns[1] + itemColumns[2] + itemColumns[3] - 5, y + 12, 7.5);
-        const net = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
+        const net = invoiceItemAmount(item);
         rightText(currency(net), margin + contentWidth - 5, y + 12, 7.5);
       }
       y += rowHeight;
@@ -1352,13 +1377,11 @@ export default function Invoices() {
     const totalRows = isQuotation ? [
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
       ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
-      ["Tips", currency(tipsAmount), [255, 255, 255] as [number, number, number]],
       ["Estimated Total", currency(totalAfterTax), [132, 204, 22] as [number, number, number]],
     ] as const : [
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
       ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
-      ["Tips", currency(tipsAmount), [255, 255, 255] as [number, number, number]],
-      ["Total including tips", currency(totalAfterTax), [255, 255, 255] as [number, number, number]],
+      ["Total", currency(totalAfterTax), [255, 255, 255] as [number, number, number]],
       ["PAID", currency(amountPaid), [255, 255, 255] as [number, number, number]],
       ["Balance Due", currency(balanceDue), (balanceDue < 0 ? [239, 68, 68] : [132, 204, 22]) as [number, number, number]],
     ] as const;
@@ -1660,15 +1683,20 @@ export default function Invoices() {
         }))
         .filter((activity) => activity.description);
       if (!activities.length) return;
-      const newItems = activities.map(({ activityKey, description }) => ({
-        id: newId(),
-        description,
-        quantity: Math.max(1, Number(invoice.guestCount) || 1),
-        unitPrice: activityKey === CUSTOM_ACTIVITY_VALUE ? 0 : getInvoiceSuggestedPrice(description) || 0,
-        discount: 0,
-        kind: "custom" as const,
-        activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
-      }));
+      const newItems = activities.map(({ activityKey, description }) => {
+        const isDiscount = activityKey === DISCOUNT_ACTIVITY_VALUE;
+        const isTip = activityKey === TIP_ACTIVITY_VALUE;
+        return {
+          id: newId(),
+          description: isDiscount ? "Discount" : isTip ? "Tip" : description,
+          quantity: isDiscount || isTip ? 1 : Math.max(1, Number(invoice.guestCount) || 1),
+          unitPrice: isDiscount || isTip || activityKey === CUSTOM_ACTIVITY_VALUE ? 0 : getInvoiceSuggestedPrice(description) || 0,
+          discount: 0,
+          kind: "custom" as const,
+          activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
+          adjustmentType: isDiscount ? "discount" as const : isTip ? "tip" as const : undefined,
+        };
+      });
       const emptyItemIndex = invoice.items.findIndex((item) => !item.description.trim() && !item.unitPrice && !item.discount);
       const nextItems = emptyItemIndex < 0
         ? [...invoice.items, ...newItems]
@@ -1684,11 +1712,14 @@ export default function Invoices() {
   const updateActivityItem = (id: string, activityKey: string, customName = "") =>
     updateItemsAndActivityDescription(invoice.items.map((item) => {
       if (item.id !== id) return item;
-      const suggestedPrice = activityKey === CUSTOM_ACTIVITY_VALUE ? undefined : getInvoiceSuggestedPrice(activityKey);
+      const isDiscount = activityKey === DISCOUNT_ACTIVITY_VALUE;
+      const isTip = activityKey === TIP_ACTIVITY_VALUE;
+      const suggestedPrice = activityKey === CUSTOM_ACTIVITY_VALUE || isDiscount || isTip ? undefined : getInvoiceSuggestedPrice(activityKey);
       return {
         ...item,
         activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
-        description: activityKey === CUSTOM_ACTIVITY_VALUE ? customName : activityKey,
+        description: activityKey === CUSTOM_ACTIVITY_VALUE ? customName : isDiscount ? "Discount" : isTip ? "Tip" : activityKey,
+        adjustmentType: isDiscount ? "discount" : isTip ? "tip" : undefined,
         ...(activityKey === item.activityKey ? {} : { unitPrice: suggestedPrice ?? 0 }),
       };
     }));
@@ -1696,6 +1727,10 @@ export default function Invoices() {
   const filteredRentals = PRICED_RENTAL_OPTIONS.filter((entry) => `${entry.description} ${entry.duration}`.toLowerCase().includes(activitySearch.trim().toLowerCase()));
   const filteredTourActivities = TOUR_ACTIVITY_OPTIONS.filter((activity) => activity.toLowerCase().includes(activitySearch.trim().toLowerCase()));
   const filteredMealVouchers = MEAL_VOUCHER_ACTIVITY_OPTIONS.filter((activity) => activity.toLowerCase().includes(activitySearch.trim().toLowerCase()));
+  const filteredAdjustments = [
+    { value: DISCOUNT_ACTIVITY_VALUE, label: "Discount" },
+    { value: TIP_ACTIVITY_VALUE, label: "Tip" },
+  ].filter(({ label }) => label.toLowerCase().includes(activitySearch.trim().toLowerCase()));
   const descriptionRows = (description: string) => description.split(/\r?\n/).reduce(
     (rows, line) => rows + Math.max(1, Math.ceil(line.length / 36)),
     0,
@@ -1940,7 +1975,11 @@ export default function Invoices() {
               <h3 className="sticky top-0 bg-white py-1 text-xs font-bold uppercase tracking-wide text-slate-500">Meal vouchers</h3>
               {filteredMealVouchers.map((activity) => renderActivityOption(activity, activity, "Manual price"))}
             </section>}
-            {![...filteredPricedTours, ...filteredRentals, ...filteredTourActivities, ...filteredMealVouchers].length && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No matching activities. You can still add a custom activity below.</p>}
+            {filteredAdjustments.length > 0 && <section className="space-y-2">
+              <h3 className="sticky top-0 bg-white py-1 text-xs font-bold uppercase tracking-wide text-slate-500">Adjustments</h3>
+              {filteredAdjustments.map(({ value, label }) => renderActivityOption(value, label, "Enter an amount in the Amount column after adding it"))}
+            </section>}
+            {![...filteredPricedTours, ...filteredRentals, ...filteredTourActivities, ...filteredMealVouchers, ...filteredAdjustments].length && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No matching activities. You can still add a custom activity below.</p>}
             {renderActivityOption(CUSTOM_ACTIVITY_VALUE, "Custom activity", "Enter your own activity description and price")}
           </div>
           {(activityEditItemId ? newActivityKey === CUSTOM_ACTIVITY_VALUE : selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE)) && <label className="block text-sm font-medium text-slate-700">Custom activity name
@@ -2110,21 +2149,17 @@ export default function Invoices() {
             </details>
             <label className="block text-sm font-medium">Tour and package description<textarea className="mt-1 min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm" value={withGuestCount(invoice.description, Number(invoice.guestCount) || 1)} onChange={(event) => updateInvoice("description", withGuestCount(event.target.value, Number(invoice.guestCount) || 1))} /></label>
             <div className="space-y-2">
-              <div className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2 text-xs font-semibold text-slate-600"><span>Item</span><span>Qty</span><span>Price</span><span>Discount</span><span /></div>
-              {visibleInvoiceItems.map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_90px_90px_36px] gap-2">
+              <div className="grid grid-cols-[1fr_64px_100px_36px] gap-2 text-xs font-semibold text-slate-600"><span>Item</span><span>Qty</span><span>Amount</span><span /></div>
+              {visibleInvoiceItems.map((item) => <div key={item.id} className="grid grid-cols-[1fr_64px_100px_36px] gap-2">
                 <div className="min-w-0">{renderActivityInput(item)}</div>
                 <Input aria-label="Quantity" type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} />
-                <Input aria-label="Item price" type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} />
-                <Input aria-label="Item discount" type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.currentTarget))} />
+                <Input aria-label="Item amount" type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} />
                 <Button type="button" variant="ghost" size="icon" aria-label="Remove item" onClick={() => removeItem(item.id)}><Trash2 className="h-4 w-4" /></Button>
               </div>)}
               <Button type="button" variant="outline" size="sm" onClick={addItem}><Plus className="h-4 w-4" /> Add activity</Button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-2">
-                <div className="text-sm font-medium">GST (5%)<div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 font-normal">{currency(taxAmount)}</div></div>
-                <label className="block text-sm font-medium">Tips<Input aria-label="Tips amount" type="number" min="0" step="0.01" className="mt-1 bg-white font-normal" value={invoice.tips ?? 0} onChange={(event) => updateInvoice("tips", Math.max(0, invoiceNumberValue(event.currentTarget)))} /></label>
-              </div>
+              <div className="text-sm font-medium">GST (5%)<div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 font-normal">{currency(taxAmount)}</div></div>
               <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(totalAfterTax)}</div>
             </div>
             <label className="block text-sm font-medium">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} /></label>
@@ -2298,24 +2333,23 @@ export default function Invoices() {
           </table>
 
           <table className="invoice-table mt-2">
-            <thead><tr><th colSpan={2}>Items</th><th>Unit</th><th>Price before GST (editable)</th><th>Discount</th><th>Net Amount (CAD)</th></tr></thead>
+            <thead><tr><th colSpan={2}>Items</th><th>Unit</th><th>Amount (editable)</th><th>Net Amount (CAD)</th></tr></thead>
             <tbody>
               {visibleInvoiceItems.map((item) => {
-      const net = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
+      const net = invoiceItemAmount(item);
                 return <tr key={item.id}>
                   <td colSpan={2} className="invoice-cell">
                     {renderActivityInput(item)}
                   </td>
                   <td className="invoice-cell"><input type="number" min="0" value={item.quantity} onChange={(event) => updateItem(item.id, "quantity", invoiceNumberValue(event.currentTarget))} className="invoice-field text-center text-xs" /></td>
                   <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(item.id, "unitPrice", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
-                  <td className="invoice-cell"><input type="number" min="0" step="0.01" value={item.discount} onChange={(event) => updateItem(item.id, "discount", invoiceNumberValue(event.currentTarget))} className="invoice-field text-right text-xs" /></td>
                   <td className="invoice-cell text-right text-xs">{currency(net)} <button type="button" aria-label="Remove item" onClick={() => removeItem(item.id)} className="invoice-item-remove ml-1 text-slate-400 hover:text-red-600"><Trash2 size={13} /></button></td>
                 </tr>;
               })}
-              {Array.from({ length: Math.max(0, 3 - invoice.items.length) }).map((_, index) => <tr key={`blank-${index}`} className="no-print h-4"><td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /></tr>)}
+              {Array.from({ length: Math.max(0, 3 - invoice.items.length) }).map((_, index) => <tr key={`blank-${index}`} className="no-print h-4"><td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" /></tr>)}
               <tr className="no-print">
                 <td colSpan={2} className="invoice-cell"><Button type="button" variant="ghost" size="sm" className="no-print h-7 px-2 text-xs" onClick={addItem}><Plus size={14} /> Add activity</Button></td>
-                <td colSpan={2} className="invoice-cell" /><td className="invoice-cell" /><td className="invoice-cell" />
+                <td colSpan={2} className="invoice-cell" /><td className="invoice-cell" />
               </tr>
             </tbody>
           </table>
@@ -2328,12 +2362,11 @@ export default function Invoices() {
               <tbody>
                 <tr className="invoice-total-row"><td>Sub Total</td><td className="w-[38%] text-right">{currency(subtotal)}</td></tr>
                 <tr className="invoice-total-row"><td>GST (5%)</td><td className="text-right">{currency(taxAmount)}</td></tr>
-                <tr className="invoice-total-row"><td>Tips</td><td className="text-right"><input aria-label="Tips amount in totals" type="number" min="0" step="0.01" value={invoice.tips ?? 0} onChange={(event) => updateInvoice("tips", Math.max(0, invoiceNumberValue(event.currentTarget)))} className="invoice-field no-print text-right" /><span className="invoice-print-text">{currency(tipsAmount)}</span></td></tr>
                 {isQuotation ? (
                   <tr className="invoice-total-row"><td>Estimated Total</td><td className="bg-lime-500 text-right">{currency(totalAfterTax)}</td></tr>
                 ) : (
                   <>
-                    <tr className="invoice-total-row"><td>Total including tips</td><td className="text-right">{currency(totalAfterTax)}</td></tr>
+                    <tr className="invoice-total-row"><td>Total</td><td className="text-right">{currency(totalAfterTax)}</td></tr>
                     <tr className="invoice-total-row"><td>PAID</td><td className="text-right">{currency(amountPaid)}</td></tr>
                     <tr className="invoice-total-row"><td>Balance Due</td><td className={`${balanceDue < 0 ? "bg-red-500 text-white" : "bg-lime-500"} text-right`}>{currency(balanceDue)}</td></tr>
                   </>
