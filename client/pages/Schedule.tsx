@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, Edit2, Search, AlertTriangle, RotateCcw, Printer, FileSpreadsheet } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, AlertTriangle, RotateCcw, Printer, FileSpreadsheet, Download, Mail } from "lucide-react";
 import TourModal from "@/components/TourModal";
 import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
 import { toast } from "sonner";
@@ -19,6 +19,103 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+const createWalkInInvoicePdf = async (invoice: Record<string, any>) => {
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF();
+  const margin = 16;
+  const width = pdf.internal.pageSize.getWidth() - margin * 2;
+  const formatMoney = (value: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(Number.isFinite(value) ? value : 0);
+  let y = 18;
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(17);
+  pdf.text(String(invoice.companyName || "JiGuang Tour"), margin, y);
+  y += 7;
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(9);
+  for (const line of [invoice.companyAddress, invoice.companyPhones, invoice.companyEmail, `GST No.: ${invoice.gstNumber || ""}`].filter(Boolean)) {
+    pdf.text(String(line), margin, y);
+    y += 4;
+  }
+  pdf.setDrawColor(36, 75, 96);
+  pdf.setLineWidth(0.6);
+  pdf.line(margin, y + 2, margin + width, y + 2);
+  y += 11;
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(13);
+  pdf.text("INVOICE", margin, y);
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(9);
+  pdf.text(`Invoice #: ${invoice.invoiceNumber || "Pending"}`, margin + width, y, { align: "right" });
+  y += 7;
+  pdf.text(`Date: ${invoice.invoiceDate || ""}`, margin, y);
+  pdf.text(`Bill to: ${invoice.customerName || ""}`, margin + width, y, { align: "right" });
+  y += 5;
+  if (invoice.customerEmail) { pdf.text(String(invoice.customerEmail), margin + width, y, { align: "right" }); y += 5; }
+  if (invoice.description) {
+    y += 4;
+    const descriptionLines = pdf.splitTextToSize(String(invoice.description), width);
+    pdf.text(descriptionLines, margin, y);
+    y += descriptionLines.length * 4 + 4;
+  }
+  if (invoice.periodStart || invoice.periodEnd) {
+    pdf.text(`Tour period: ${invoice.periodStart || "—"} to ${invoice.periodEnd || "—"}`, margin, y);
+    y += 8;
+  }
+  const columns = [width * 0.56, width * 0.12, width * 0.15, width * 0.17];
+  const headers = ["Item", "Qty", "Amount", "Net (CAD)"];
+  const drawRow = (values: string[], height: number, header = false) => {
+    let x = margin;
+    values.forEach((value, index) => {
+      pdf.setFillColor(...(header ? [243, 244, 246] as [number, number, number] : [255, 255, 255] as [number, number, number]));
+      pdf.rect(x, y, columns[index], height, "FD");
+      pdf.setFont("helvetica", header ? "bold" : "normal");
+      pdf.setFontSize(8);
+      const alignment = index === 0 ? "left" : "right";
+      const lines = index === 0 ? pdf.splitTextToSize(value, columns[index] - 6) : [value];
+      pdf.text(lines, alignment === "left" ? x + 3 : x + columns[index] - 3, y + 5, { align: alignment });
+      x += columns[index];
+    });
+    y += height;
+  };
+  drawRow(headers, 8, true);
+  let subtotal = 0;
+  let taxableSubtotal = 0;
+  for (const item of invoice.items || []) {
+    if (item.kind === "included-activity") continue;
+    const amount = Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+    const net = item.adjustmentType === "discount" ? -Math.abs(amount) : item.adjustmentType === "tip" ? Math.abs(amount) : amount - (Number(item.discount) || 0);
+    subtotal += net;
+    if (!item.adjustmentType) taxableSubtotal += net;
+    const lines = pdf.splitTextToSize(String(item.description || ""), columns[0] - 6);
+    if (y + Math.max(8, lines.length * 4 + 2) > pdf.internal.pageSize.getHeight() - margin) { pdf.addPage(); y = margin; }
+    drawRow([String(item.description || ""), String(item.quantity || 0), formatMoney(Number(item.unitPrice) || 0), `${net < 0 ? "−" : ""}${formatMoney(Math.abs(net))}`], Math.max(8, lines.length * 4 + 2));
+  }
+  const gst = Number(invoice.gst) || Math.round(Math.max(0, taxableSubtotal) * 0.05 * 100) / 100;
+  const totals = [["Subtotal", subtotal], ["GST (5%)", gst], ["Total", subtotal + gst]] as const;
+  y += 4;
+  totals.forEach(([label, amount]) => {
+    pdf.setFont("helvetica", label === "Total" ? "bold" : "normal");
+    pdf.setFontSize(9);
+    pdf.text(label, margin + width * 0.65, y);
+    pdf.text(formatMoney(amount), margin + width, y, { align: "right" });
+    y += 5;
+  });
+  for (const [label, value] of [["Remarks", invoice.remarks], ["Terms and conditions", invoice.terms]] as const) {
+    if (!value) continue;
+    y += 5;
+    const lines = pdf.splitTextToSize(String(value), width);
+    if (y + lines.length * 4 > pdf.internal.pageSize.getHeight() - margin) { pdf.addPage(); y = margin; }
+    pdf.setFont("helvetica", "bold");
+    pdf.text(`${label}:`, margin, y);
+    y += 4;
+    pdf.setFont("helvetica", "normal");
+    pdf.text(lines, margin, y);
+    y += lines.length * 4;
+  }
+  return pdf;
+};
 
 interface Tour {
   id: string;
@@ -252,12 +349,18 @@ export default function Schedule() {
     tourId?: string;
     operation: "create" | "update";
     tourName?: string;
+    walkInInvoice?: Record<string, unknown>;
   } | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     tour: Tour;
     is_cancelled: boolean;
   } | null>(null);
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [savedWalkInInvoice, setSavedWalkInInvoice] = useState<Record<string, any> | null>(null);
+  const [walkInInvoiceActionsOpen, setWalkInInvoiceActionsOpen] = useState(false);
+  const [walkInInvoiceRecipient, setWalkInInvoiceRecipient] = useState("");
+  const [walkInInvoiceMessage, setWalkInInvoiceMessage] = useState("");
+  const [sendingWalkInInvoice, setSendingWalkInInvoice] = useState(false);
 
   // Ensure tours is always an array
   const safeTours = Array.isArray(tours) ? tours : [];
@@ -373,11 +476,12 @@ export default function Schedule() {
     fetchTours("", "", "", "");
   };
 
-  const handleAddTour = async (tourData: Omit<Tour, "id" | "invoice">) => {
+  const handleAddTour = async (tourData: Omit<Tour, "id" | "invoice">, walkInInvoice?: Record<string, unknown>) => {
     setPendingStatusChange(null);
     setIsModalOpen(false);
     setPendingTourData({
       tourData,
+      walkInInvoice,
       operation: "create",
       tourName: tourData.name,
     });
@@ -443,7 +547,13 @@ export default function Schedule() {
         };
 
         let response;
-        if (pendingTourData.operation === "create") {
+        if (pendingTourData.operation === "create" && pendingTourData.walkInInvoice) {
+          response = await fetch("/api/walk-in-invoices", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ tour: payload, invoice: pendingTourData.walkInInvoice }),
+          });
+        } else if (pendingTourData.operation === "create") {
           response = await fetch("/api/tours", {
             method: "POST",
             headers,
@@ -460,8 +570,16 @@ export default function Schedule() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Failed to save tour");
         fetchSavedInvoices();
+        if (pendingTourData.walkInInvoice && result.invoice) {
+          setSavedWalkInInvoice(result.invoice);
+          setWalkInInvoiceRecipient(result.invoice.customerEmail || "");
+          setWalkInInvoiceMessage("");
+          setWalkInInvoiceActionsOpen(true);
+        }
 
-        if (pendingTourData.operation === "create") {
+        if (pendingTourData.operation === "create" && pendingTourData.walkInInvoice) {
+          setTours([...tours, result.tour]);
+        } else if (pendingTourData.operation === "create") {
           setTours([...tours, result]);
         } else {
           setTours(tours.map((tour) => (tour.id === pendingTourData.tourId ? result : tour)));
@@ -475,8 +593,8 @@ export default function Schedule() {
           });
         } else {
           const action = pendingTourData.operation === "create" ? "created" : "updated";
-          toast.success(`Tour ${action} successfully`, {
-            description: "No email recipients were selected",
+          toast.success(pendingTourData.walkInInvoice ? `Tour and invoice ${action} successfully` : `Tour ${action} successfully`, {
+            description: pendingTourData.walkInInvoice ? `Invoice ${result.invoice.invoiceNumber} · ${result.invoice.customerName}` : "No email recipients were selected",
           });
         }
       }
@@ -489,6 +607,46 @@ export default function Schedule() {
       toast.error(error instanceof Error ? error.message : "Failed to process tour");
     } finally {
       setSendingEmail(false);
+    }
+  };
+
+  const downloadWalkInInvoice = async () => {
+    if (!savedWalkInInvoice) return;
+    try {
+      const pdf = await createWalkInInvoicePdf(savedWalkInInvoice);
+      const filename = `Invoice-${String(savedWalkInInvoice.invoiceNumber || "Walk-in").replace(/[^a-z0-9-_]/gi, "")}.pdf`;
+      pdf.save(filename);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create invoice PDF");
+    }
+  };
+
+  const emailWalkInInvoice = async () => {
+    if (!savedWalkInInvoice || !walkInInvoiceRecipient.trim()) return;
+    setSendingWalkInInvoice(true);
+    try {
+      const pdf = await createWalkInInvoicePdf(savedWalkInInvoice);
+      const dataUrl = pdf.output("datauristring");
+      const token = localStorage.getItem("sessionToken");
+      const response = await fetch("/api/invoices/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({
+          invoiceId: savedWalkInInvoice.id,
+          recipients: [walkInInvoiceRecipient.trim()],
+          pdfBase64: dataUrl.slice(dataUrl.indexOf(",") + 1),
+          filename: `Invoice-${String(savedWalkInInvoice.invoiceNumber || "Walk-in").replace(/[^a-z0-9-_]/gi, "")}.pdf`,
+          message: walkInInvoiceMessage,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not send invoice");
+      toast.success(`Invoice ${savedWalkInInvoice.invoiceNumber} emailed to ${walkInInvoiceRecipient.trim()}`);
+      setWalkInInvoiceActionsOpen(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send invoice");
+    } finally {
+      setSendingWalkInInvoice(false);
     }
   };
 
@@ -1324,6 +1482,28 @@ export default function Schedule() {
         }
         isLoading={sendingEmail}
       />
+
+      <Dialog open={walkInInvoiceActionsOpen} onOpenChange={setWalkInInvoiceActionsOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Invoice {savedWalkInInvoice?.invoiceNumber} created</DialogTitle>
+            <DialogDescription>{savedWalkInInvoice?.customerName} · The invoice is saved and linked to this Schedule tour.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Button type="button" variant="outline" className="w-full" onClick={() => void downloadWalkInInvoice()}><Download className="mr-2 h-4 w-4" />Download / print invoice PDF</Button>
+            <label className="block text-sm font-medium">Email invoice to
+              <Input type="email" value={walkInInvoiceRecipient} onChange={(event) => setWalkInInvoiceRecipient(event.target.value)} className="mt-1" placeholder="guest@example.com" />
+            </label>
+            <label className="block text-sm font-medium">Email message (optional)
+              <textarea value={walkInInvoiceMessage} onChange={(event) => setWalkInInvoiceMessage(event.target.value)} rows={3} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" placeholder="Add a message or leave blank for the default email." />
+            </label>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setWalkInInvoiceActionsOpen(false)}>Done</Button>
+            <Button type="button" onClick={() => void emailWalkInInvoice()} disabled={sendingWalkInInvoice || !/^\S+@\S+\.\S+$/.test(walkInInvoiceRecipient.trim())}>{sendingWalkInInvoice ? "Sending…" : <><Mail className="mr-2 h-4 w-4" />Email invoice</>}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

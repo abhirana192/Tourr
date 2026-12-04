@@ -1,9 +1,14 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
-import { X } from "lucide-react";
+import { Check, Plus, Search, Trash2, X } from "lucide-react";
 import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS } from "@/lib/tourOptions";
+import { getTourPackageDisplayName, getTourPackagePrice, TOUR_PACKAGES, TOUR_PACKAGE_ACCOMMODATIONS, TOUR_PACKAGE_OCCUPANCIES } from "@/lib/winterPackages";
+import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
+import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
+import { calculateInvoiceBalanceDue, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import { normalizeGroupId } from "../../shared/api";
 import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
 
@@ -54,13 +59,85 @@ interface HotelStay {
   hotel: string;
 }
 
+type WalkInInvoiceItem = {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  discount: number;
+  kind?: "package" | "included-activity" | "custom";
+  activityKey?: string;
+  adjustmentType?: "discount" | "tip";
+};
+
+type WalkInInvoice = {
+  documentType: "invoice";
+  companyName: string;
+  companyAddress: string;
+  companyPhones: string;
+  companyEmail: string;
+  gstNumber: string;
+  invoiceDate: string;
+  invoiceNumber: string;
+  yourRef: string;
+  orderRep: string;
+  orderRef: string;
+  customerName: string;
+  customerFirstName: string;
+  customerLastName: string;
+  customerEmail: string;
+  guestCount: number;
+  winterPackageId?: string;
+  winterPackageDurationId?: string;
+  winterPackageAccommodation?: string;
+  winterPackageOccupancyId?: string;
+  winterPackageActivityChoice?: string;
+  description: string;
+  periodStart: string;
+  periodEnd: string;
+  items: WalkInInvoiceItem[];
+  gst: number;
+  tips: number;
+  paymentCredit: number;
+  payments: InvoicePayment[];
+  remarks: string;
+  terms: string;
+  tourDetails: Record<string, unknown>;
+};
+
+const WALKIN_ACTIVITY_OPTIONS = Array.from(new Map([
+  ...TOUR_PACKAGES.flatMap((tourPackage) => [...tourPackage.activities, ...(tourPackage.activityAlternatives || [])]),
+  "Snowmobile", "Cameron Fall Hiking", "Ice Lake Tour", "Aurora Village",
+  "B - Breakfast", "Y - Dinner", "MP - 2 Breakfast + 2 Dinner",
+].map((activity) => [activity.trim().toLowerCase(), activity])).values());
+const WALKIN_PRICED_OPTIONS = INVOICE_PRICE_CATALOG.map((entry) => ({ ...entry, value: getInvoiceActivityValue(entry) }));
+const WALKIN_CUSTOM_ACTIVITY_VALUE = "__custom_activity__";
+const WALKIN_ADJUSTMENT_OPTIONS = [
+  { value: "__discount_activity__", label: "Discount" },
+  { value: "__tip_activity__", label: "Tip" },
+];
+const walkInId = () => crypto.randomUUID();
+const localDate = () => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+const emptyWalkInInvoiceItem = (): WalkInInvoiceItem => ({ id: walkInId(), description: "", quantity: 1, unitPrice: 0, discount: 0 });
+const walkInItemNet = (item: WalkInInvoiceItem) => {
+  const amount = Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+  if (item.adjustmentType === "discount") return -Math.abs(amount);
+  if (item.adjustmentType === "tip") return Math.abs(amount);
+  return amount - (Number(item.discount) || 0);
+};
+const walkInTax = (items: WalkInInvoiceItem[]) => Math.round(Math.max(0, items.reduce((sum, item) => item.adjustmentType || item.kind === "included-activity" ? sum : sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0), 0)) * 0.05 * 100) / 100;
+const walkInTerms = "Booking Payment Policy:\nA full payment or a 50% deposit is required to confirm your booking in advance. If you choose to pay a 50% deposit, the balance is due on your arrival date.\n\nCancellations made within 14 days before the tour start date are non-refundable. Cancellations made 15–29 days before the tour start date receive a 50% refund of the tour package. Cancellations made 30 or more days before the tour start date are subject to a $35 charge per guest. Hotel cancellation policies may also apply where specified.\n\nVisa, MasterCard, American Express, direct deposit, e-transfer, and cash are accepted. Credit card payments may incur bank processing fees under the applicable bank policies. Bank information for remittance will be provided; payment must be arranged in advance.\n\nGratuity is not included. Tips are optional; the customary amount is approximately $15 per person per day.\n\nTerms & Conditions:\nAll prices are in Canadian dollars.\nMajor debit cards, credit cards, e-transfer, and cash are accepted.\nAurora tours include an experienced Chinese- and English-speaking tour guide.\nComplimentary aurora photography is available.\nAdditional 1.5-hour aurora viewing is $35 per person and must be booked in advance.\nRound-trip transportation between the hotel and viewing site is included.";
+
 interface TourModalProps {
   isOpen: boolean;
   tour: Tour | null;
   associatedInvoiceNumbers?: string[];
   existingTours?: Array<Pick<Tour, "id" | "group_id">>;
   onClose: () => void;
-  onSubmit: (tour: Omit<Tour, "id" | "invoice">) => void;
+  onSubmit: (tour: Omit<Tour, "id" | "invoice">, invoice?: WalkInInvoice) => void;
 }
 
 export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [], existingTours = [], onClose, onSubmit }: TourModalProps) {
@@ -69,7 +146,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
     language: "",
     name: "",
     email: "",
-    pax: 0,
+    pax: 1,
     group_id: "",
     dnr: "",
     td: "",
@@ -108,6 +185,34 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
   const [leaderFirstName, setLeaderFirstName] = useState("");
   const [leaderLastName, setLeaderLastName] = useState("");
   const [members, setMembers] = useState<string[]>([]);
+  const [walkInStep, setWalkInStep] = useState<"package" | "details">("package");
+  const [walkInPackageChoice, setWalkInPackageChoice] = useState("");
+  const [walkInDurationId, setWalkInDurationId] = useState("");
+  const [walkInOccupancyId, setWalkInOccupancyId] = useState<string>(TOUR_PACKAGE_OCCUPANCIES[0].id);
+  const [walkInPackageAccommodation, setWalkInPackageAccommodation] = useState<string>(TOUR_PACKAGE_ACCOMMODATIONS[0]);
+  const [walkInPackageActivityChoice, setWalkInPackageActivityChoice] = useState("");
+  const [walkInCompanyName, setWalkInCompanyName] = useState("JiGuang Tour");
+  const [walkInCompanyAddress, setWalkInCompanyAddress] = useState("Box 237, Yellowknife NT Canada X1A 2N2");
+  const [walkInCompanyPhones, setWalkInCompanyPhones] = useState("+1 647 968 6196; 867-445-2838");
+  const [walkInCompanyEmail, setWalkInCompanyEmail] = useState("booking@jiguang.ca");
+  const [walkInGstNumber, setWalkInGstNumber] = useState("897056214");
+  const [walkInInvoiceDate, setWalkInInvoiceDate] = useState(localDate());
+  const [walkInYourRef, setWalkInYourRef] = useState("");
+  const [walkInOrderRep, setWalkInOrderRep] = useState("");
+  const [walkInOrderRef, setWalkInOrderRef] = useState("");
+  const [walkInDescription, setWalkInDescription] = useState("");
+  const [walkInPeriodStart, setWalkInPeriodStart] = useState("");
+  const [walkInPeriodEnd, setWalkInPeriodEnd] = useState("");
+  const [walkInRemarks, setWalkInRemarks] = useState("");
+  const [walkInTermsText, setWalkInTermsText] = useState(walkInTerms);
+  const [walkInItems, setWalkInItems] = useState<WalkInInvoiceItem[]>([emptyWalkInInvoiceItem()]);
+  const [walkInPayments, setWalkInPayments] = useState<InvoicePayment[]>([]);
+  const [activityPickerOpen, setActivityPickerOpen] = useState(false);
+  const [activityPickerSearch, setActivityPickerSearch] = useState("");
+  const [activityPickerCategory, setActivityPickerCategory] = useState<"activities" | "rentals" | "vouchers" | "adjustments" | "custom">("activities");
+  const [activityPickerSelected, setActivityPickerSelected] = useState<string[]>([]);
+  const [activityPickerCustomName, setActivityPickerCustomName] = useState("");
+  const selectedWalkInPackage = TOUR_PACKAGES.find((tourPackage) => tourPackage.id === walkInPackageChoice);
   const normalizedGroupId = normalizeGroupId(formData.group_id);
   const conflictingGroup = normalizedGroupId
     ? existingTours.find((existingTour) => existingTour.id !== tour?.id && normalizeGroupId(existingTour.group_id || "") === normalizedGroupId)
@@ -115,6 +220,24 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
   const groupIdError = conflictingGroup
     ? `This matches existing Group ID “${conflictingGroup.group_id}” when punctuation is ignored.`
     : "";
+  const walkInSubtotal = walkInItems.reduce((sum, item) => sum + walkInItemNet(item), 0);
+  const walkInGst = walkInTax(walkInItems);
+  const walkInTotal = walkInSubtotal + walkInGst;
+  const walkInPaid = invoicePaymentTotal(walkInPayments);
+  const walkInBalance = calculateInvoiceBalanceDue(walkInTotal, 0, walkInPayments);
+  const activityPickerOptions = activityPickerCategory === "activities"
+    ? [
+      ...WALKIN_PRICED_OPTIONS.filter((entry) => !/^(Winter Gear|Parka|Snow Pants|Mittens|Winter Boots|Tripod)/i.test(entry.description)).map((entry) => ({ value: entry.value, label: entry.description, detail: `${entry.duration} · $${entry.beforeGst.toFixed(2)}` })),
+      ...WALKIN_ACTIVITY_OPTIONS.filter((activity) => !/^(B|Y|MP)\s*-\s/i.test(activity) && !WALKIN_PRICED_OPTIONS.some((entry) => entry.value.toLowerCase() === activity.toLowerCase() || entry.description.toLowerCase() === activity.toLowerCase())).map((activity) => ({ value: activity, label: activity, detail: "Manual amount" })),
+    ]
+    : activityPickerCategory === "rentals"
+      ? WALKIN_PRICED_OPTIONS.filter((entry) => /^(Winter Gear|Parka|Snow Pants|Mittens|Winter Boots|Tripod)/i.test(entry.description)).map((entry) => ({ value: entry.value, label: entry.description, detail: `${entry.duration} · $${entry.beforeGst.toFixed(2)}` }))
+      : activityPickerCategory === "vouchers"
+        ? WALKIN_ACTIVITY_OPTIONS.filter((activity) => /^(B|Y|MP)\s*-\s/i.test(activity)).map((activity) => ({ value: activity, label: activity, detail: "Manual amount" }))
+        : activityPickerCategory === "adjustments"
+          ? WALKIN_ADJUSTMENT_OPTIONS.map((entry) => ({ value: entry.value, label: entry.label, detail: "Amount adjusted after GST" })).filter((entry) => entry.label.toLowerCase().includes(activityPickerSearch.trim().toLowerCase()))
+          : [{ value: WALKIN_CUSTOM_ACTIVITY_VALUE, label: "Custom activity", detail: "Enter your own activity name and amount" }];
+  const filteredActivityPickerOptions = activityPickerOptions.filter((entry) => `${entry.label} ${entry.detail}`.toLowerCase().includes(activityPickerSearch.trim().toLowerCase()));
 
   const activityNameToKey: { [key: string]: string } = {
     "Aurora Viewing": "nlt",
@@ -261,12 +384,34 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       });
       setActivityNotes(notes);
     } else {
+      setWalkInStep("package");
+      setWalkInPackageChoice("");
+      setWalkInDurationId("");
+      setWalkInOccupancyId(TOUR_PACKAGE_OCCUPANCIES[0].id);
+      setWalkInPackageAccommodation(TOUR_PACKAGE_ACCOMMODATIONS[0]);
+      setWalkInPackageActivityChoice("");
+      setWalkInCompanyName("JiGuang Tour");
+      setWalkInCompanyAddress("Box 237, Yellowknife NT Canada X1A 2N2");
+      setWalkInCompanyPhones("+1 647 968 6196; 867-445-2838");
+      setWalkInCompanyEmail("booking@jiguang.ca");
+      setWalkInGstNumber("897056214");
+      setWalkInInvoiceDate(localDate());
+      setWalkInYourRef("");
+      setWalkInOrderRep("");
+      setWalkInOrderRef("");
+      setWalkInDescription("");
+      setWalkInPeriodStart("");
+      setWalkInPeriodEnd("");
+      setWalkInRemarks("");
+      setWalkInTermsText(walkInTerms);
+      setWalkInItems([emptyWalkInInvoiceItem()]);
+      setWalkInPayments([]);
       setFormData({
         start_date: "",
         language: "",
     name: "",
     email: "",
-    pax: 0,
+    pax: 1,
         group_id: "",
         dnr: "",
         td: "",
@@ -320,10 +465,91 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: name === "pax" ? parseInt(value) || 0 : value,
-    }));
+    const parsedValue = name === "pax" ? parseInt(value) || 0 : value;
+    setFormData((prev) => ({ ...prev, [name]: parsedValue }));
+    if (name === "start_date") {
+      setWalkInPeriodStart(value);
+      if (selectedWalkInPackage && walkInDurationId) setWalkInPeriodEnd(packageEndDate(value, walkInDurationId));
+    }
+    if (name === "pax") {
+      setWalkInItems((items) => items.map((item) => item.kind === "package" ? { ...item, quantity: Math.max(1, Number(parsedValue) || 1) } : item));
+    }
+  };
+
+  const selectWalkInPackage = (packageId: string) => {
+    setWalkInPackageChoice(packageId);
+    const packageDetails = TOUR_PACKAGES.find((entry) => entry.id === packageId);
+    setWalkInDurationId(packageDetails?.durations[0]?.id || "");
+    setWalkInPackageActivityChoice(packageDetails?.activityAlternatives?.[0] || "");
+  };
+
+  const continueWalkIn = () => {
+    if (!walkInPackageChoice) return;
+    const packageDetails = selectedWalkInPackage;
+    const duration = packageDetails?.durations.find((entry) => entry.id === walkInDurationId);
+    if (packageDetails && duration) {
+      const selectedActivity = walkInPackageActivityChoice;
+      const description = [
+        `${packageDetails.season} Package #${packageDetails.id} · ${getTourPackageDisplayName(packageDetails, selectedActivity)}`,
+        duration.label,
+        walkInPackageAccommodation,
+        TOUR_PACKAGE_OCCUPANCIES.find((entry) => entry.id === walkInOccupancyId)?.label,
+      ].filter(Boolean).join(" · ");
+      setWalkInItems((current) => [
+        ...current.filter((item) => item.kind !== "package" && item.description.trim()),
+        {
+          id: walkInId(), description,
+          quantity: Math.max(1, Number(formData.pax) || 1),
+          unitPrice: getTourPackagePrice(packageDetails.id, duration.id, walkInOccupancyId, walkInPackageAccommodation),
+          discount: 0, kind: "package",
+        },
+      ]);
+      setWalkInDescription(`${packageDetails.season} Package #${packageDetails.id} · ${getTourPackageDisplayName(packageDetails, selectedActivity)} · ${duration.label}\nIncluded activities: ${[...packageDetails.activities, ...(selectedActivity ? [selectedActivity] : [])].join(", ")}`);
+      if (formData.start_date) setWalkInPeriodEnd(packageEndDate(formData.start_date, duration.id));
+    } else {
+      setWalkInItems((current) => {
+        const items = current.filter((item) => item.kind !== "package");
+        return items.length ? items : [emptyWalkInInvoiceItem()];
+      });
+      setWalkInDescription((current) => current.startsWith("Autumn Package #") || current.startsWith("Winter Package #") ? "" : current);
+      setWalkInPeriodEnd(departureDate);
+    }
+    setWalkInPeriodStart(formData.start_date);
+    setWalkInStep("details");
+  };
+
+  const addWalkInActivities = () => {
+    const newItems = activityPickerSelected.map((activityKey): WalkInInvoiceItem => {
+      const adjustment = WALKIN_ADJUSTMENT_OPTIONS.find((entry) => entry.value === activityKey);
+      const pricedOption = WALKIN_PRICED_OPTIONS.find((entry) => entry.value === activityKey);
+      const isCustom = activityKey === WALKIN_CUSTOM_ACTIVITY_VALUE;
+      return {
+        id: walkInId(),
+        description: adjustment?.label || (isCustom ? activityPickerCustomName.trim() : activityKey),
+        quantity: adjustment ? 1 : Math.max(1, Number(formData.pax) || 1),
+        unitPrice: pricedOption?.beforeGst || 0,
+        discount: 0,
+        kind: "custom",
+        activityKey: isCustom ? "custom" : activityKey,
+        ...(adjustment ? { adjustmentType: adjustment.label.toLowerCase() as "discount" | "tip" } : {}),
+      };
+    });
+    setWalkInItems((current) => {
+      const firstBlankIndex = current.findIndex((item) => !item.description.trim());
+      if (firstBlankIndex < 0) return [...current, ...newItems];
+      return current.map((item, index) => index === firstBlankIndex ? newItems[0] : item).concat(newItems.slice(1));
+    });
+    setActivityPickerOpen(false);
+    setActivityPickerSelected([]);
+    setActivityPickerCustomName("");
+  };
+
+  const packageEndDate = (startDate: string, durationId: string) => {
+    const days = Number(durationId.match(/^(\d+)D/)?.[1]);
+    if (!startDate || !days) return "";
+    const date = new Date(`${startDate}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days - 1);
+    return date.toISOString().slice(0, 10);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -393,6 +619,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
 
     const updatedTourData = {
       ...formData,
+      ...(tour ? {} : { payment: walkInBalance.toFixed(2), start_date: walkInPeriodStart || formData.start_date }),
       name: fullLeaderName,
       leader: fullLeaderName,
       leader_first_name: leaderFirstName.trim(),
@@ -405,6 +632,68 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       ...(updatedSchedule && { activity_schedule: updatedSchedule }),
     };
 
+    if (!tour) {
+      const invoiceItems = walkInItems.filter((item) => item.description.trim());
+      if (!invoiceItems.length) {
+        alert("Add at least one activity or package item before creating the invoice");
+        return;
+      }
+      const walkInInvoice: WalkInInvoice = {
+        documentType: "invoice",
+        companyName: walkInCompanyName,
+        companyAddress: walkInCompanyAddress,
+        companyPhones: walkInCompanyPhones,
+        companyEmail: walkInCompanyEmail,
+        gstNumber: walkInGstNumber,
+        invoiceDate: walkInInvoiceDate,
+        invoiceNumber: "",
+        yourRef: walkInYourRef,
+        orderRep: walkInOrderRep,
+        orderRef: walkInOrderRef,
+        customerName: fullLeaderName,
+        customerFirstName: leaderFirstName.trim(),
+        customerLastName: leaderLastName.trim(),
+        customerEmail: formData.email.trim(),
+        guestCount: Math.max(1, Number(formData.pax) || 1),
+        ...(selectedWalkInPackage ? {
+          winterPackageId: selectedWalkInPackage.id,
+          winterPackageDurationId: walkInDurationId,
+          winterPackageAccommodation: walkInPackageAccommodation,
+          winterPackageOccupancyId: walkInOccupancyId,
+          winterPackageActivityChoice: walkInPackageActivityChoice,
+        } : {}),
+        description: walkInDescription || formData.name || "Walk-in booking",
+        periodStart: walkInPeriodStart || formData.start_date,
+        periodEnd: walkInPeriodEnd || departureDate,
+        items: invoiceItems,
+        gst: walkInGst,
+        tips: 0,
+        paymentCredit: 0,
+        payments: walkInPayments,
+        remarks: walkInRemarks,
+        terms: walkInTermsText,
+        tourDetails: {
+          language: formData.language,
+          groupId: formData.group_id,
+          dnr: formData.dnr,
+          agent: formData.agent,
+          arrivalDate,
+          arrivalTime,
+          arrivalFlight,
+          departureDate,
+          departureTime,
+          departureFlight,
+          accommodation: formData.accommodation,
+          hotelStays,
+          gears: formData.gears,
+          snowshoe: formData.snowshoe,
+          members: filteredMembers,
+          remarks: walkInRemarks,
+        },
+      };
+      onSubmit({ ...updatedTourData, start_date: walkInInvoice.periodStart }, walkInInvoice);
+      return;
+    }
     onSubmit(updatedTourData);
   };
 
@@ -412,11 +701,11 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-lg shadow-lg max-w-6xl w-full max-h-[92vh] overflow-y-auto">
         {/* Header */}
         <div className="flex justify-between items-center p-6 border-b border-gray-300 sticky top-0 bg-white">
           <h2 className="text-2xl font-bold text-gray-900">
-            {tour ? "Edit Tour" : "Add New Tour"}
+            {tour ? "Edit Tour" : "Add Walk-in Tour & Invoice"}
           </h2>
           <button
             onClick={onClose}
@@ -427,7 +716,34 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6">
+        {!tour && walkInStep === "package" ? <div className="space-y-5 p-6">
+          <div>
+            <h3 className="text-lg font-bold text-slate-900">Choose a package</h3>
+            <p className="mt-1 text-sm text-slate-600">Select a package or No package to continue to guest and invoice details.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <button type="button" onClick={() => selectWalkInPackage("none")} className={`min-h-28 rounded-xl border p-4 text-left transition-colors ${walkInPackageChoice === "none" ? "border-blue-600 bg-blue-50 ring-2 ring-blue-200" : "border-slate-200 hover:border-slate-400"}`}>
+              <span className="block text-sm font-bold text-slate-900">No package</span>
+              <span className="mt-1 block text-xs text-slate-600">Start with a blank invoice and add activities manually.</span>
+            </button>
+            {TOUR_PACKAGES.map((tourPackage) => <button key={`${tourPackage.season}-${tourPackage.id}`} type="button" onClick={() => selectWalkInPackage(tourPackage.id)} className={`min-h-28 rounded-xl border p-4 text-left transition-colors ${walkInPackageChoice === tourPackage.id ? "border-blue-600 bg-blue-50 ring-2 ring-blue-200" : "border-slate-200 hover:border-slate-400"}`}>
+              <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">{tourPackage.season} package #{tourPackage.id}</span>
+              <span className="mt-1 block text-sm font-bold text-slate-900">{tourPackage.name}</span>
+              <span className="mt-1 block text-xs text-slate-600">{tourPackage.durations.map((duration) => duration.label).join(" · ")}</span>
+            </button>)}
+          </div>
+          {selectedWalkInPackage && <section className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-xs font-semibold text-slate-700">Duration<select value={walkInDurationId} onChange={(event) => setWalkInDurationId(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal">{selectedWalkInPackage.durations.map((duration) => <option key={duration.id} value={duration.id}>{duration.label}</option>)}</select></label>
+            <label className="text-xs font-semibold text-slate-700">Room occupancy<select value={walkInOccupancyId} onChange={(event) => setWalkInOccupancyId(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal">{TOUR_PACKAGE_OCCUPANCIES.map((occupancy) => <option key={occupancy.id} value={occupancy.id}>{occupancy.id} · {occupancy.label}</option>)}</select></label>
+            <label className="text-xs font-semibold text-slate-700">Accommodation<select value={walkInPackageAccommodation} onChange={(event) => setWalkInPackageAccommodation(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal">{TOUR_PACKAGE_ACCOMMODATIONS.map((hotel) => <option key={hotel} value={hotel}>{hotel}</option>)}</select></label>
+            {selectedWalkInPackage.activityAlternatives && <label className="text-xs font-semibold text-slate-700">Included activity<select value={walkInPackageActivityChoice} onChange={(event) => setWalkInPackageActivityChoice(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal">{selectedWalkInPackage.activityAlternatives.map((activity) => <option key={activity} value={activity}>{activity}</option>)}</select></label>}
+            <p className="text-sm font-semibold text-slate-800 sm:col-span-2 lg:col-span-4">{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(getTourPackagePrice(selectedWalkInPackage.id, walkInDurationId, walkInOccupancyId, walkInPackageAccommodation))} per guest</p>
+          </section>}
+          <div className="flex justify-end gap-3 border-t border-slate-200 pt-5">
+            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="button" onClick={continueWalkIn} disabled={!walkInPackageChoice}>Continue to guest details</Button>
+          </div>
+        </div> : <form onSubmit={handleSubmit} className="space-y-6 p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
             <div className="md:col-span-2 border-b border-slate-200 pb-2">
               <h3 className="text-sm font-bold text-slate-900">Booking</h3>
@@ -451,9 +767,9 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
             <div>
               <p className="block text-sm font-semibold text-gray-700 mb-1">Invoice</p>
               <div className="min-h-10 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
-                {associatedInvoiceNumbers.length > 0 ? associatedInvoiceNumbers.join(", ") : "Not assigned yet"}
+                {associatedInvoiceNumbers.length > 0 ? associatedInvoiceNumbers.join(", ") : tour ? "Not assigned yet" : "Automatically assigned when saved"}
               </div>
-              <p className="mt-1 text-xs text-gray-500">Assign or change invoices on the Invoices page.</p>
+              <p className="mt-1 text-xs text-gray-500">{tour ? "Assign or change invoices on the Invoices page." : "This walk-in will receive a JGT invoice number."}</p>
             </div>
 
             <div>
@@ -461,12 +777,13 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               <Input
                 type="text"
                 name="payment"
-                value={formData.payment}
+                value={tour ? formData.payment : walkInBalance.toFixed(2)}
                 onChange={handleChange}
+                readOnly={!tour}
                 placeholder="Amount still due"
-                className="border border-gray-300 rounded px-3 py-2 w-full"
+                className="border border-gray-300 rounded px-3 py-2 w-full read-only:bg-gray-100"
               />
-              <p className="mt-1 text-xs text-gray-500">Invoice saves update this amount automatically. You can also edit it here.</p>
+              <p className="mt-1 text-xs text-gray-500">{tour ? "Invoice saves update this amount automatically. You can also edit it here." : "Calculated from the invoice total and recorded payments."}</p>
             </div>
 
             <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
@@ -539,7 +856,8 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
                 value={formData.pax}
                 onChange={handleChange}
                 className="border border-gray-300 rounded px-3 py-2 w-full"
-                min="0"
+                min="1"
+                required
               />
             </div>
 
@@ -799,6 +1117,68 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
             </div>
           </div>
 
+          {!tour && <section className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h3 className="text-lg font-bold text-slate-900">Invoice details</h3><p className="mt-1 text-sm text-slate-600">This creates an official invoice and links it to the Schedule tour. Invoice number is assigned when saved.</p></div>
+              <Button type="button" variant="outline" size="sm" onClick={() => setWalkInStep("package")}>Change package</Button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-sm font-medium">Invoice date<Input type="date" value={walkInInvoiceDate} onChange={(event) => setWalkInInvoiceDate(event.target.value)} className="mt-1 bg-white" required /></label>
+              <label className="text-sm font-medium">Your reference<Input value={walkInYourRef} onChange={(event) => setWalkInYourRef(event.target.value)} className="mt-1 bg-white" /></label>
+              <label className="text-sm font-medium">Order representative<Input value={walkInOrderRep} onChange={(event) => setWalkInOrderRep(event.target.value)} className="mt-1 bg-white" /></label>
+              <label className="text-sm font-medium">Order reference<Input value={walkInOrderRef} onChange={(event) => setWalkInOrderRef(event.target.value)} className="mt-1 bg-white" /></label>
+              <label className="text-sm font-medium sm:col-span-2">Invoice description<textarea value={walkInDescription} onChange={(event) => setWalkInDescription(event.target.value)} rows={2} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Tour description and inclusions" /></label>
+              <label className="text-sm font-medium">Tour start date<Input type="date" value={walkInPeriodStart || formData.start_date} onChange={(event) => setWalkInPeriodStart(event.target.value)} className="mt-1 bg-white" /></label>
+              <label className="text-sm font-medium">Tour end date<Input type="date" value={walkInPeriodEnd || departureDate} onChange={(event) => setWalkInPeriodEnd(event.target.value)} className="mt-1 bg-white" /></label>
+            </div>
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold text-slate-900">Invoice items</h4><Button type="button" variant="outline" size="sm" onClick={() => { setActivityPickerSearch(""); setActivityPickerSelected([]); setActivityPickerOpen(true); }}><Plus className="mr-1 h-4 w-4" /> Add activity</Button></div>
+              <div className="grid grid-cols-[minmax(0,1fr)_90px_120px_90px] gap-2 text-xs font-semibold text-slate-500"><span>Item</span><span>Qty</span><span>Amount</span><span className="text-right">Net</span></div>
+              {walkInItems.map((item) => <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_90px_120px_90px] items-start gap-2">
+                <Input aria-label="Invoice item description" value={item.description} onChange={(event) => setWalkInItems((items) => items.map((entry) => entry.id === item.id ? { ...entry, description: event.target.value } : entry))} placeholder="Item description" className="min-w-0 bg-white" />
+                <Input aria-label="Invoice item quantity" type="number" min="0" value={item.quantity} onChange={(event) => setWalkInItems((items) => items.map((entry) => entry.id === item.id ? { ...entry, quantity: Number(event.target.value) || 0 } : entry))} className="bg-white" />
+                <Input aria-label="Invoice item amount" type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => setWalkInItems((items) => items.map((entry) => entry.id === item.id ? { ...entry, unitPrice: Number(event.target.value) || 0 } : entry))} className="bg-white" />
+                <div className="flex min-h-10 items-center justify-end gap-1 text-right text-xs font-semibold text-slate-700">{walkInItemNet(item) < 0 ? "−" : ""}{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(Math.abs(walkInItemNet(item)))}<button type="button" aria-label="Remove invoice item" onClick={() => setWalkInItems((items) => items.filter((entry) => entry.id !== item.id))} className="ml-1 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-3.5 w-3.5" /></button></div>
+              </div>)}
+              <div className="ml-auto max-w-sm space-y-1 border-t pt-3 text-sm">
+                <div className="flex justify-between"><span>Subtotal</span><span>{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(walkInSubtotal)}</span></div>
+                <div className="flex justify-between"><span>GST (5%)</span><span>{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(walkInGst)}</span></div>
+                <div className="flex justify-between rounded-md bg-blue-50 px-3 py-2 font-bold"><span>Total</span><span>{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(walkInTotal)}</span></div>
+                <div className="flex justify-between text-emerald-800"><span>Paid</span><span>{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(walkInPaid)}</span></div>
+                <div className="flex justify-between font-semibold"><span>Balance due</span><span>{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(walkInBalance)}</span></div>
+              </div>
+            </div>
+            <InvoicePaymentsEditor invoiceId={`walkin-${walkInInvoiceDate}-${leaderFirstName}`} payments={walkInPayments} onChange={setWalkInPayments} onSavePayment={async (nextPayments) => { setWalkInPayments(nextPayments); return true; }} />
+            <details className="rounded-xl border border-slate-200 bg-white p-4">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-900">Company details</summary>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="text-sm font-medium">Company name<Input value={walkInCompanyName} onChange={(event) => setWalkInCompanyName(event.target.value)} className="mt-1" /></label>
+                <label className="text-sm font-medium">GST number<Input value={walkInGstNumber} onChange={(event) => setWalkInGstNumber(event.target.value)} className="mt-1" /></label>
+                <label className="text-sm font-medium sm:col-span-2">Company address<Input value={walkInCompanyAddress} onChange={(event) => setWalkInCompanyAddress(event.target.value)} className="mt-1" /></label>
+                <label className="text-sm font-medium">Phone numbers<Input value={walkInCompanyPhones} onChange={(event) => setWalkInCompanyPhones(event.target.value)} className="mt-1" /></label>
+                <label className="text-sm font-medium">Company email<Input type="email" value={walkInCompanyEmail} onChange={(event) => setWalkInCompanyEmail(event.target.value)} className="mt-1" /></label>
+              </div>
+            </details>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-sm font-medium">Remarks<textarea value={walkInRemarks} onChange={(event) => setWalkInRemarks(event.target.value)} rows={3} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" /></label>
+              <label className="text-sm font-medium">Terms and conditions<textarea value={walkInTermsText} onChange={(event) => setWalkInTermsText(event.target.value)} rows={5} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" /></label>
+            </div>
+          </section>}
+
+          <Dialog open={activityPickerOpen} onOpenChange={(open) => { setActivityPickerOpen(open); if (!open) setActivityPickerSelected([]); }}>
+            <DialogContent className="max-h-[90vh] max-w-2xl">
+              <DialogHeader><DialogTitle>Add invoice activities</DialogTitle><DialogDescription>Choose one or more items. Suggested rates are editable on the invoice.</DialogDescription></DialogHeader>
+              <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><Input autoFocus value={activityPickerSearch} onChange={(event) => setActivityPickerSearch(event.target.value)} className="pl-9" placeholder="Search activities" /></div>
+              <div className="flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1">{([ ["activities", "Activities"], ["rentals", "Rentals"], ["vouchers", "Vouchers"], ["adjustments", "Discounts & tips"], ["custom", "Custom"] ] as const).map(([key, label]) => <button key={key} type="button" onClick={() => setActivityPickerCategory(key)} className={`shrink-0 rounded px-3 py-2 text-xs font-semibold ${activityPickerCategory === key ? "bg-white text-slate-900 shadow" : "text-slate-600"}`}>{label}</button>)}</div>
+              <div className="max-h-[45vh] overflow-y-auto rounded-lg border">{filteredActivityPickerOptions.map((option) => {
+                const selected = activityPickerSelected.includes(option.value);
+                return <button key={option.value} type="button" aria-pressed={selected} onClick={() => setActivityPickerSelected((current) => selected ? current.filter((value) => value !== option.value) : [...current, option.value])} className={`flex w-full items-center gap-3 border-b px-3 py-2.5 text-left ${selected ? "bg-blue-50" : "hover:bg-slate-50"}`}><span className={`flex h-4 w-4 items-center justify-center rounded border ${selected ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300"}`}>{selected && <Check className="h-3 w-3" />}</span><span className="min-w-0 flex-1 truncate text-sm font-medium">{option.label}</span><span className="shrink-0 text-xs text-slate-500">{option.detail}</span></button>;
+              })}</div>
+              {activityPickerCategory === "custom" && <label className="text-sm font-medium">Custom activity name<Input className="mt-1" value={activityPickerCustomName} onChange={(event) => setActivityPickerCustomName(event.target.value)} placeholder="Enter activity name" /></label>}
+              <DialogFooter><Button type="button" variant="outline" onClick={() => setActivityPickerOpen(false)}>Cancel</Button><Button type="button" onClick={addWalkInActivities} disabled={!activityPickerSelected.length || activityPickerSelected.includes(WALKIN_CUSTOM_ACTIVITY_VALUE) && !activityPickerCustomName.trim()}><Plus className="mr-1 h-4 w-4" />Add {activityPickerSelected.length} item{activityPickerSelected.length === 1 ? "" : "s"}</Button></DialogFooter>
+            </DialogContent>
+          </Dialog>
+
           {/* Footer */}
           <div className="flex justify-end gap-3 border-t border-gray-300 pt-6">
             <Button
@@ -812,10 +1192,10 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               type="submit"
               className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
             >
-              {tour ? "Update Tour" : "Add Tour"}
+              {tour ? "Update Tour" : "Create Tour & Invoice"}
             </Button>
           </div>
-        </form>
+        </form>}
       </div>
     </div>
   );

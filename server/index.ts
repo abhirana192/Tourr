@@ -13,7 +13,7 @@ import { getAllStaff, createStaff, updateStaff, deleteStaff } from "./routes/sta
 import { login, logout, getSession } from "./routes/auth";
 import { initializeDemo, initializePasswords } from "./routes/setup";
 import { getAssignments, saveAssignment, deleteAssignment } from "./routes/assignments";
-import { deleteInvoice, deleteQuotationPreset, getInvoicePaymentReceiptFile, getInvoiceReferences, getInvoices, getQuotationPresets, saveInvoice, saveQuotationPreset, emailInvoice, updateQuotationStatus } from "./routes/invoices";
+import { createWalkInInvoice, deleteInvoice, deleteQuotationPreset, getInvoicePaymentReceiptFile, getInvoiceReferences, getInvoices, getQuotationPresets, saveInvoice, saveQuotationPreset, emailInvoice, updateQuotationStatus } from "./routes/invoices";
 import { debugStatus, debugCreateAdminManual } from "./routes/debug";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +36,7 @@ export function createServer() {
     credentials: true,
   }));
   app.use("/api/invoices/send", express.json({ limit: "9mb" }));
+  app.use("/api/walk-in-invoices", express.json({ limit: "20mb" }));
   app.use("/api/invoices", express.json({ limit: "20mb" }));
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
@@ -106,6 +107,7 @@ export function createServer() {
   app.get("/api/invoices", getInvoices);
   app.get("/api/invoices/:invoiceId/payments/:receiptId", getInvoicePaymentReceiptFile);
   app.post("/api/invoices", saveInvoice);
+  app.post("/api/walk-in-invoices", createWalkInInvoice);
   app.patch("/api/invoices/:id/status", updateQuotationStatus);
   app.post("/api/invoices/send", emailInvoice);
   app.delete("/api/invoices/:id", deleteInvoice);

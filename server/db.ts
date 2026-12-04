@@ -528,7 +528,7 @@ export async function getTourById(id: string) {
   return row ? formatTour(row) : null;
 }
 
-export async function createTour(data: any): Promise<any> {
+export async function createTour(data: any, persist = true): Promise<any> {
   const database = await getDatabase();
   const tour = {
     ...data,
@@ -544,7 +544,7 @@ export async function createTour(data: any): Promise<any> {
     `INSERT INTO tours (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
     columns.map((column) => serializeValue(tour[column as keyof typeof tour])),
   );
-  saveDatabase();
+  if (persist) saveDatabase();
   return getTourById(tour.id);
 }
 
@@ -1026,7 +1026,7 @@ export async function getInvoicePaymentReceipt(invoiceId: string, receiptId: str
   );
 }
 
-export async function saveInvoice(invoice: Record<string, unknown>) {
+export async function saveInvoice(invoice: Record<string, unknown>, persist = true) {
   const database = await getDatabase();
   const now = new Date().toISOString();
   const documentType = invoice.documentType === "quotation" ? "quotation" : "invoice";
@@ -1126,8 +1126,46 @@ export async function saveInvoice(invoice: Record<string, unknown>) {
     database.run("UPDATE invoices SET document_json = ?, updated_at = ? WHERE id = ?", [JSON.stringify(quotation), now, sourceQuotation.id]);
   }
 
-  saveDatabase();
+  if (persist) saveDatabase();
   return savedInvoice;
+}
+
+export async function createWalkInInvoice(tourData: Record<string, unknown>, invoiceData: Record<string, unknown>) {
+  const database = await getDatabase();
+  const tourId = `walkin-${crypto.randomUUID()}`;
+  const invoiceId = crypto.randomUUID();
+  const customerName = String(invoiceData.customerName || "").trim();
+  const tourDataWithIdentity = {
+    ...tourData,
+    id: tourId,
+    invoice: "",
+    name: customerName,
+    leader: customerName,
+    leader_first_name: String(invoiceData.customerFirstName || "").trim(),
+    leader_last_name: String(invoiceData.customerLastName || "").trim(),
+    email: String(invoiceData.customerEmail || "").trim(),
+    pax: Math.max(1, Math.floor(Number(invoiceData.guestCount) || 1)),
+  };
+  database.run("BEGIN TRANSACTION");
+  try {
+    await createTour(tourDataWithIdentity, false);
+    const savedInvoice = await saveInvoice({
+      ...invoiceData,
+      id: invoiceId,
+      documentType: "invoice",
+      invoiceNumber: "",
+      tourId,
+      customerName,
+      customerEmail: tourDataWithIdentity.email,
+      guestCount: tourDataWithIdentity.pax,
+    }, false);
+    database.run("COMMIT");
+    saveDatabase();
+    return { tour: await getTourById(tourId), invoice: savedInvoice };
+  } catch (error) {
+    database.run("ROLLBACK");
+    throw error;
+  }
 }
 
 export async function updateQuotationStatus(id: string, status: "sent" | "accepted") {
