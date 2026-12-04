@@ -483,6 +483,7 @@ export default function Invoices() {
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [activityEditItemId, setActivityEditItemId] = useState("");
   const [activitySearch, setActivitySearch] = useState("");
+  const [selectedActivityKeys, setSelectedActivityKeys] = useState<string[]>([]);
   const [newActivityKey, setNewActivityKey] = useState("");
   const [customActivityName, setCustomActivityName] = useState("");
   const [tourSearch, setTourSearch] = useState("");
@@ -1639,35 +1640,44 @@ export default function Invoices() {
   const openActivityPicker = (item?: InvoiceItem) => {
     setActivityEditItemId(item?.id || "");
     setNewActivityKey(item ? item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || item.description : "");
+    setSelectedActivityKeys(item ? [item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || item.description] : []);
     setCustomActivityName(item?.activityKey === "custom" ? item.description : "");
     setActivitySearch("");
     setActivityPickerOpen(true);
   };
   const addItem = () => openActivityPicker();
   const confirmAddItem = () => {
-    const isCustom = newActivityKey === CUSTOM_ACTIVITY_VALUE;
-    const description = isCustom ? customActivityName.trim() : newActivityKey;
-    if (!description) return;
     if (activityEditItemId) {
+      const isCustom = newActivityKey === CUSTOM_ACTIVITY_VALUE;
+      const description = isCustom ? customActivityName.trim() : newActivityKey;
+      if (!description) return;
       updateActivityItem(activityEditItemId, newActivityKey, isCustom ? description : "");
     } else {
-      const newItem: InvoiceItem = {
+      const activities = selectedActivityKeys
+        .map((activityKey) => ({
+          activityKey,
+          description: activityKey === CUSTOM_ACTIVITY_VALUE ? customActivityName.trim() : activityKey,
+        }))
+        .filter((activity) => activity.description);
+      if (!activities.length) return;
+      const newItems = activities.map(({ activityKey, description }) => ({
         id: newId(),
         description,
         quantity: Math.max(1, Number(invoice.guestCount) || 1),
-        unitPrice: isCustom ? 0 : getInvoiceSuggestedPrice(description) || 0,
+        unitPrice: activityKey === CUSTOM_ACTIVITY_VALUE ? 0 : getInvoiceSuggestedPrice(description) || 0,
         discount: 0,
-        kind: "custom",
-        activityKey: isCustom ? "custom" : newActivityKey,
-      };
+        kind: "custom" as const,
+        activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
+      }));
       const emptyItemIndex = invoice.items.findIndex((item) => !item.description.trim() && !item.unitPrice && !item.discount);
       const nextItems = emptyItemIndex < 0
-        ? [...invoice.items, newItem]
-        : invoice.items.map((item, index) => index === emptyItemIndex ? newItem : item);
+        ? [...invoice.items, ...newItems]
+        : invoice.items.map((item, index) => index === emptyItemIndex ? newItems[0] : item).concat(newItems.slice(1));
       updateItemsAndActivityDescription(nextItems);
     }
     setActivityPickerOpen(false);
     setActivityEditItemId("");
+    setSelectedActivityKeys([]);
   };
   const updateItem = (id: string, key: keyof InvoiceItem, value: string | number) =>
     updateItemsAndActivityDescription(invoice.items.map((item) => item.id === id ? { ...item, [key]: value } : item));
@@ -1691,14 +1701,23 @@ export default function Invoices() {
     0,
   );
   const renderActivityOption = (value: string, title: string, details: string) => {
-    const selected = newActivityKey === value;
+    const selected = activityEditItemId ? newActivityKey === value : selectedActivityKeys.includes(value);
     return <button
       key={value}
       type="button"
       aria-pressed={selected}
       onClick={() => {
-        if (value === CUSTOM_ACTIVITY_VALUE && newActivityKey !== CUSTOM_ACTIVITY_VALUE) setCustomActivityName("");
-        setNewActivityKey(value);
+        if (activityEditItemId) {
+          if (value === CUSTOM_ACTIVITY_VALUE && newActivityKey !== CUSTOM_ACTIVITY_VALUE) setCustomActivityName("");
+          setNewActivityKey(value);
+          return;
+        }
+        const next = selectedActivityKeys.includes(value)
+          ? selectedActivityKeys.filter((key) => key !== value)
+          : [...selectedActivityKeys, value];
+        setSelectedActivityKeys(next);
+        setNewActivityKey(next.includes(value) ? value : next[next.length - 1] || "");
+        if (value === CUSTOM_ACTIVITY_VALUE && !selectedActivityKeys.includes(value)) setCustomActivityName("");
       }}
       className={`flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors ${selected ? "border-blue-500 bg-blue-50 ring-1 ring-blue-200" : "border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50"}`}
     >
@@ -1894,11 +1913,11 @@ export default function Invoices() {
         </section>}
       </div>}
 
-      <Dialog open={activityPickerOpen} onOpenChange={(open) => { setActivityPickerOpen(open); if (!open) setActivityEditItemId(""); }}>
+      <Dialog open={activityPickerOpen} onOpenChange={(open) => { setActivityPickerOpen(open); if (!open) { setActivityEditItemId(""); setSelectedActivityKeys([]); } }}>
         <DialogContent className="max-h-[90vh] max-w-2xl">
           <DialogHeader>
             <DialogTitle>{activityEditItemId ? "Change invoice activity" : "Add an activity"}</DialogTitle>
-            <DialogDescription>Search the list and choose an item. Suggested prices are before GST, and the price can still be edited on the invoice.</DialogDescription>
+            <DialogDescription>{activityEditItemId ? "Choose one activity for this line. Suggested prices are before GST and can still be edited on the invoice." : "Choose one or more activities. Suggested prices are before GST and can still be edited on the invoice."}</DialogDescription>
           </DialogHeader>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
@@ -1924,12 +1943,12 @@ export default function Invoices() {
             {![...filteredPricedTours, ...filteredRentals, ...filteredTourActivities, ...filteredMealVouchers].length && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No matching activities. You can still add a custom activity below.</p>}
             {renderActivityOption(CUSTOM_ACTIVITY_VALUE, "Custom activity", "Enter your own activity description and price")}
           </div>
-          {newActivityKey === CUSTOM_ACTIVITY_VALUE && <label className="block text-sm font-medium text-slate-700">Custom activity name
+          {(activityEditItemId ? newActivityKey === CUSTOM_ACTIVITY_VALUE : selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE)) && <label className="block text-sm font-medium text-slate-700">Custom activity name
             <Input className="mt-2" value={customActivityName} onChange={(event) => setCustomActivityName(event.target.value)} placeholder="Enter activity name" />
           </label>}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => { setActivityPickerOpen(false); setActivityEditItemId(""); }}>Cancel</Button>
-            <Button type="button" onClick={confirmAddItem} disabled={!newActivityKey || (newActivityKey === CUSTOM_ACTIVITY_VALUE && !customActivityName.trim())}><Plus className="h-4 w-4" /> {activityEditItemId ? "Update line item" : "Add activity"}</Button>
+            <Button type="button" variant="outline" onClick={() => { setActivityPickerOpen(false); setActivityEditItemId(""); setSelectedActivityKeys([]); }}>Cancel</Button>
+            <Button type="button" onClick={confirmAddItem} disabled={activityEditItemId ? !newActivityKey || (newActivityKey === CUSTOM_ACTIVITY_VALUE && !customActivityName.trim()) : !selectedActivityKeys.length || (selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE) && !customActivityName.trim())}><Plus className="h-4 w-4" /> {activityEditItemId ? "Update line item" : selectedActivityKeys.length ? `Add ${selectedActivityKeys.length} activit${selectedActivityKeys.length === 1 ? "y" : "ies"}` : "Add activity"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
