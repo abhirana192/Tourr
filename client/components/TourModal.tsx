@@ -428,7 +428,11 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+            <div className="md:col-span-2 border-b border-slate-200 pb-2">
+              <h3 className="text-sm font-bold text-slate-900">Booking</h3>
+              <p className="mt-0.5 text-xs text-slate-500">Schedule date, invoice, and balance.</p>
+            </div>
             {/* DATE */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -465,6 +469,10 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               <p className="mt-1 text-xs text-gray-500">Invoice saves update this amount automatically. You can also edit it here.</p>
             </div>
 
+            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+              <h3 className="text-sm font-bold text-slate-900">Guest &amp; group</h3>
+              <p className="mt-0.5 text-xs text-slate-500">Guest names, contact, group, and agent details.</p>
+            </div>
             {/* LANGUAGE */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -508,7 +516,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
             </div>
 
             {/* EMAIL */}
-            <div className="md:col-span-2 lg:col-span-1">
+            <div className="md:col-span-2">
               <label className="block text-sm font-semibold text-gray-700 mb-1">Guest Email</label>
               <Input
                 type="email"
@@ -537,7 +545,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
 
             {/* MEMBERS */}
             {formData.pax > 1 && (
-              <div className="md:col-span-2 lg:col-span-3">
+              <div className="md:col-span-2">
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Member Names (Optional) · Leader is Member #1 · {formData.pax - 1} additional member{formData.pax - 1 !== 1 ? "s" : ""}
                 </label>
@@ -623,8 +631,12 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               />
             </div>
 
+            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+              <h3 className="text-sm font-bold text-slate-900">Flights</h3>
+              <p className="mt-0.5 text-xs text-slate-500">Arrival and departure flight details.</p>
+            </div>
             {/* ARRIVAL */}
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Arrival (Date | Time | Flight Number)
               </label>
@@ -654,7 +666,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
             </div>
 
             {/* DEPARTURE */}
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Departure (Date | Time | Flight Number)
               </label>
@@ -683,6 +695,10 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               </div>
             </div>
 
+            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+              <h3 className="text-sm font-bold text-slate-900">Accommodation</h3>
+              <p className="mt-0.5 text-xs text-slate-500">Set a default hotel and customize each night.</p>
+            </div>
             {/* ACCOMMODATION */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -699,7 +715,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
             </div>
 
             {/* HOTEL STAYS */}
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <label className="mb-1 block text-sm font-semibold text-gray-700">Hotel Stay by Night</label>
               <div className="space-y-2 rounded-lg border border-gray-200 p-3">
                 {hotelStays.length > 0 ? hotelStays.map((stay, index) => (
@@ -719,6 +735,10 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               </div>
             </div>
 
+            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+              <h3 className="text-sm font-bold text-slate-900">Tour details</h3>
+              <p className="mt-0.5 text-xs text-slate-500">Gear, snowshoe, and reservation information.</p>
+            </div>
             {/* GEARS */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -761,8 +781,12 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               />
             </div>
 
+            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+              <h3 className="text-sm font-bold text-slate-900">Notes</h3>
+              <p className="mt-0.5 text-xs text-slate-500">Internal notes for the team.</p>
+            </div>
             {/* REMARKS */}
-            <div className="md:col-span-2 lg:col-span-3">
+            <div className="md:col-span-2">
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Remarks
               </label>
