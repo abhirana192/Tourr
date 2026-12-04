@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CreditCard, FilePlus2, Home, Loader2, Mail, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
+import { Check, CreditCard, FilePlus2, Home, Loader2, Mail, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   getTourPackageDisplayName,
@@ -505,6 +505,7 @@ export default function Invoices() {
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [activityEditItemId, setActivityEditItemId] = useState("");
   const [activitySearch, setActivitySearch] = useState("");
+  const [activityCategory, setActivityCategory] = useState<"activities" | "rentals" | "vouchers" | "adjustments" | "custom">("activities");
   const [selectedActivityKeys, setSelectedActivityKeys] = useState<string[]>([]);
   const [newActivityKey, setNewActivityKey] = useState("");
   const [customActivityName, setCustomActivityName] = useState("");
@@ -1661,10 +1662,12 @@ export default function Invoices() {
 
   const visibleInvoiceItems = invoice.items.filter((item) => item.kind !== "included-activity");
   const openActivityPicker = (item?: InvoiceItem) => {
+    const itemKey = item ? item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || item.description : "";
     setActivityEditItemId(item?.id || "");
-    setNewActivityKey(item ? item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || item.description : "");
-    setSelectedActivityKeys(item ? [item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || item.description] : []);
+    setNewActivityKey(itemKey);
+    setSelectedActivityKeys(item ? [itemKey] : []);
     setCustomActivityName(item?.activityKey === "custom" ? item.description : "");
+    setActivityCategory(!item ? "activities" : item.adjustmentType ? "adjustments" : item.activityKey === "custom" ? "custom" : MEAL_VOUCHER_ACTIVITY_OPTIONS.includes(itemKey) ? "vouchers" : PRICED_RENTAL_OPTIONS.some((entry) => entry.value === itemKey) ? "rentals" : "activities");
     setActivitySearch("");
     setActivityPickerOpen(true);
   };
@@ -1731,6 +1734,25 @@ export default function Invoices() {
     { value: DISCOUNT_ACTIVITY_VALUE, label: "Discount" },
     { value: TIP_ACTIVITY_VALUE, label: "Tip" },
   ].filter(({ label }) => label.toLowerCase().includes(activitySearch.trim().toLowerCase()));
+  const activityCategoryTabs = [
+    { value: "activities" as const, label: "Activities", count: filteredPricedTours.length + filteredTourActivities.length },
+    { value: "rentals" as const, label: "Rentals", count: filteredRentals.length },
+    { value: "vouchers" as const, label: "Vouchers", count: filteredMealVouchers.length },
+    { value: "adjustments" as const, label: "Adjustments", count: filteredAdjustments.length },
+    { value: "custom" as const, label: "Custom", count: 1 },
+  ];
+  const visibleActivityOptions = activityCategory === "activities"
+    ? [
+      ...filteredPricedTours.map((entry) => ({ value: entry.value, title: entry.description, details: `${entry.duration} · $${entry.beforeGst.toFixed(2)} before GST` })),
+      ...filteredTourActivities.map((activity) => ({ value: activity, title: activity, details: "Manual price" })),
+    ]
+    : activityCategory === "rentals"
+      ? filteredRentals.map((entry) => ({ value: entry.value, title: entry.description, details: `${entry.duration} · $${entry.beforeGst.toFixed(2)} before GST` }))
+      : activityCategory === "vouchers"
+        ? filteredMealVouchers.map((activity) => ({ value: activity, title: activity, details: "Manual price" }))
+        : activityCategory === "adjustments"
+          ? filteredAdjustments.map(({ value, label }) => ({ value, title: label, details: "Set the amount in the invoice row" }))
+          : [{ value: CUSTOM_ACTIVITY_VALUE, title: "Custom activity", details: "Enter your own name and amount" }];
   const descriptionRows = (description: string) => description.split(/\r?\n/).reduce(
     (rows, line) => rows + Math.max(1, Math.ceil(line.length / 36)),
     0,
@@ -1754,13 +1776,11 @@ export default function Invoices() {
         setNewActivityKey(next.includes(value) ? value : next[next.length - 1] || "");
         if (value === CUSTOM_ACTIVITY_VALUE && !selectedActivityKeys.includes(value)) setCustomActivityName("");
       }}
-      className={`flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors ${selected ? "border-blue-500 bg-blue-50 ring-1 ring-blue-200" : "border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50"}`}
+      className={`flex min-h-12 w-full items-center gap-3 border-b px-3 py-2 text-left transition-colors ${selected ? "bg-blue-50" : "bg-white hover:bg-slate-50"}`}
     >
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold text-slate-900">{title}</span>
-        <span className="mt-0.5 block text-xs text-slate-600">{details}</span>
-      </span>
-      {selected && <Check className="h-4 w-4 shrink-0 text-blue-700" />}
+      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${selected ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white"}`}>{selected && <Check className="h-3 w-3" />}</span>
+      <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{title}</span>
+      <span className="shrink-0 text-right text-xs text-slate-500">{details}</span>
     </button>;
   };
   const renderActivityInput = (item: InvoiceItem) => <>
@@ -1949,46 +1969,46 @@ export default function Invoices() {
       </div>}
 
       <Dialog open={activityPickerOpen} onOpenChange={(open) => { setActivityPickerOpen(open); if (!open) { setActivityEditItemId(""); setSelectedActivityKeys([]); } }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{activityEditItemId ? "Change invoice activity" : "Add an activity"}</DialogTitle>
-            <DialogDescription>{activityEditItemId ? "Choose one activity for this line. Suggested prices are before GST and can still be edited on the invoice." : "Choose one or more activities. Suggested prices are before GST and can still be edited on the invoice."}</DialogDescription>
-          </DialogHeader>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-            <Input autoFocus value={activitySearch} onChange={(event) => setActivitySearch(event.target.value)} className="h-10 pl-9" placeholder="Search activity, rental, duration, or voucher" aria-label="Search invoice activities" />
+        <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+          <div className="space-y-4 border-b bg-slate-50/80 p-5">
+            <DialogHeader>
+              <DialogTitle>{activityEditItemId ? "Change invoice item" : "Add invoice items"}</DialogTitle>
+              <DialogDescription>{activityEditItemId ? "Pick one replacement for this line item." : "Choose one or more items, then add them together."} Prices are editable on the invoice.</DialogDescription>
+            </DialogHeader>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <Input autoFocus value={activitySearch} onChange={(event) => setActivitySearch(event.target.value)} className="h-10 bg-white pl-9 pr-9" placeholder="Search by name or duration" aria-label="Search invoice activities" />
+              {activitySearch && <button type="button" aria-label="Clear search" onClick={() => setActivitySearch("")} className="absolute right-3 top-3 text-slate-400 hover:text-slate-700"><X className="h-4 w-4" /></button>}
+            </div>
+            <div className="flex gap-1 overflow-x-auto rounded-lg bg-slate-200/70 p-1" role="tablist" aria-label="Invoice item categories">
+              {activityCategoryTabs.map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={activityCategory === tab.value} onClick={() => setActivityCategory(tab.value)} className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors ${activityCategory === tab.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+                {tab.label}<span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activityCategory === tab.value ? "bg-blue-100 text-blue-800" : "bg-white/70 text-slate-500"}`}>{tab.count}</span>
+              </button>)}
+            </div>
           </div>
-          <div className="max-h-[52vh] space-y-5 overflow-y-auto pr-1">
-            {filteredPricedTours.length > 0 && <section className="space-y-2">
-              <h3 className="sticky top-0 bg-white py-1 text-xs font-bold uppercase tracking-wide text-slate-500">Priced activities</h3>
-              {filteredPricedTours.map((entry) => renderActivityOption(entry.value, entry.description, `${entry.duration} · $${entry.beforeGst.toFixed(2)} before GST · $${(entry.beforeGst * 1.05).toFixed(2)} including GST${entry.withTips ? ` · $${entry.withTips.toFixed(2)} with tips` : ""}`))}
-            </section>}
-            {filteredRentals.length > 0 && <section className="space-y-2">
-              <h3 className="sticky top-0 bg-white py-1 text-xs font-bold uppercase tracking-wide text-slate-500">Winter gear rentals</h3>
-              {filteredRentals.map((entry) => renderActivityOption(entry.value, entry.description, `${entry.duration} · $${entry.beforeGst.toFixed(2)} before GST · $${(entry.beforeGst * 1.05).toFixed(2)} including GST`))}
-            </section>}
-            {filteredTourActivities.length > 0 && <section className="space-y-2">
-              <h3 className="sticky top-0 bg-white py-1 text-xs font-bold uppercase tracking-wide text-slate-500">Other tour activities</h3>
-              {filteredTourActivities.map((activity) => renderActivityOption(activity, activity, "Manual price"))}
-            </section>}
-            {filteredMealVouchers.length > 0 && <section className="space-y-2">
-              <h3 className="sticky top-0 bg-white py-1 text-xs font-bold uppercase tracking-wide text-slate-500">Meal vouchers</h3>
-              {filteredMealVouchers.map((activity) => renderActivityOption(activity, activity, "Manual price"))}
-            </section>}
-            {filteredAdjustments.length > 0 && <section className="space-y-2">
-              <h3 className="sticky top-0 bg-white py-1 text-xs font-bold uppercase tracking-wide text-slate-500">Adjustments</h3>
-              {filteredAdjustments.map(({ value, label }) => renderActivityOption(value, label, "Enter an amount in the Amount column after adding it"))}
-            </section>}
-            {![...filteredPricedTours, ...filteredRentals, ...filteredTourActivities, ...filteredMealVouchers, ...filteredAdjustments].length && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No matching activities. You can still add a custom activity below.</p>}
-            {renderActivityOption(CUSTOM_ACTIVITY_VALUE, "Custom activity", "Enter your own activity description and price")}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {visibleActivityOptions.length > 0 ? visibleActivityOptions.map((option) => renderActivityOption(option.value, option.title, option.details)) : <div className="p-8 text-center text-sm text-slate-500">No matches in {activityCategoryTabs.find((tab) => tab.value === activityCategory)?.label.toLowerCase()}. Try another category or clear your search.</div>}
           </div>
-          {(activityEditItemId ? newActivityKey === CUSTOM_ACTIVITY_VALUE : selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE)) && <label className="block text-sm font-medium text-slate-700">Custom activity name
+          {(activityEditItemId ? newActivityKey === CUSTOM_ACTIVITY_VALUE : selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE)) && <label className="border-t px-5 py-3 text-sm font-medium text-slate-700">Custom activity name
             <Input className="mt-2" value={customActivityName} onChange={(event) => setCustomActivityName(event.target.value)} placeholder="Enter activity name" />
           </label>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => { setActivityPickerOpen(false); setActivityEditItemId(""); setSelectedActivityKeys([]); }}>Cancel</Button>
-            <Button type="button" onClick={confirmAddItem} disabled={activityEditItemId ? !newActivityKey || (newActivityKey === CUSTOM_ACTIVITY_VALUE && !customActivityName.trim()) : !selectedActivityKeys.length || (selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE) && !customActivityName.trim())}><Plus className="h-4 w-4" /> {activityEditItemId ? "Update line item" : selectedActivityKeys.length ? `Add ${selectedActivityKeys.length} activit${selectedActivityKeys.length === 1 ? "y" : "ies"}` : "Add activity"}</Button>
-          </DialogFooter>
+          <div className="border-t bg-white p-4">
+            <div className="mb-3 flex min-h-8 items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">{activityEditItemId ? "Selected item" : `Selected items (${selectedActivityKeys.length})`}</p>
+                {(activityEditItemId ? (newActivityKey ? [newActivityKey] : []) : selectedActivityKeys).length > 0
+                  ? <div className="flex flex-wrap gap-1.5">{(activityEditItemId ? [newActivityKey] : selectedActivityKeys).map((key) => {
+                    const label = key === CUSTOM_ACTIVITY_VALUE ? customActivityName || "Custom activity" : key === DISCOUNT_ACTIVITY_VALUE ? "Discount" : key === TIP_ACTIVITY_VALUE ? "Tip" : key;
+                    return <span key={key} className="inline-flex max-w-full items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-900"><span className="truncate">{label}</span>{!activityEditItemId && <button type="button" aria-label={`Remove ${label}`} onClick={() => setSelectedActivityKeys((current) => current.filter((selectedKey) => selectedKey !== key))} className="shrink-0 rounded-full p-0.5 hover:bg-blue-100"><X className="h-3 w-3" /></button>}</span>;
+                  })}</div>
+                  : <p className="text-xs text-slate-400">Nothing selected yet</p>}
+              </div>
+            </div>
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button type="button" variant="outline" onClick={() => { setActivityPickerOpen(false); setActivityEditItemId(""); setSelectedActivityKeys([]); }}>Cancel</Button>
+              <Button type="button" onClick={confirmAddItem} disabled={activityEditItemId ? !newActivityKey || (newActivityKey === CUSTOM_ACTIVITY_VALUE && !customActivityName.trim()) : !selectedActivityKeys.length || (selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE) && !customActivityName.trim())}><Plus className="h-4 w-4" /> {activityEditItemId ? "Update item" : selectedActivityKeys.length ? `Add ${selectedActivityKeys.length} item${selectedActivityKeys.length === 1 ? "" : "s"}` : "Select items"}</Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
