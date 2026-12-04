@@ -1147,9 +1147,10 @@ export async function createWalkInInvoice(tourData: Record<string, unknown>, inv
     pax: Math.max(1, Math.floor(Number(invoiceData.guestCount) || 1)),
   };
   database.run("BEGIN TRANSACTION");
+  let savedInvoice: Awaited<ReturnType<typeof saveInvoice>>;
   try {
     await createTour(tourDataWithIdentity, false);
-    const savedInvoice = await saveInvoice({
+    savedInvoice = await saveInvoice({
       ...invoiceData,
       id: invoiceId,
       documentType: "invoice",
@@ -1160,12 +1161,12 @@ export async function createWalkInInvoice(tourData: Record<string, unknown>, inv
       guestCount: tourDataWithIdentity.pax,
     }, false);
     database.run("COMMIT");
-    saveDatabase();
-    return { tour: await getTourById(tourId), invoice: savedInvoice };
   } catch (error) {
     database.run("ROLLBACK");
     throw error;
   }
+  saveDatabase();
+  return { tour: await getTourById(tourId), invoice: savedInvoice };
 }
 
 export async function updateQuotationStatus(id: string, status: "sent" | "accepted") {
