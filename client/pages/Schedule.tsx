@@ -219,7 +219,7 @@ const getTourMembers = (tour: Tour) => getTourFlightGroups(tour)
   .map((member) => formatScheduleMemberName(member.trim()))
   .filter(Boolean);
 
-type SavedInvoice = { tourId: string; invoiceNumber: string; customerName: string; customerEmail: string };
+type SavedInvoice = { id: string; tourId: string; invoiceNumber: string; customerName: string; customerEmail: string; scheduleActionsAvailable: boolean };
 
 const getTourInvoiceNumbers = (tour: Tour, invoices: SavedInvoice[]) => {
   const customerName = `${tour.leader_first_name || ""} ${tour.leader_last_name || ""}`.trim().toLowerCase() || (tour.leader || tour.name || "").trim().toLowerCase();
@@ -361,6 +361,7 @@ export default function Schedule() {
   const [walkInInvoiceRecipient, setWalkInInvoiceRecipient] = useState("");
   const [walkInInvoiceMessage, setWalkInInvoiceMessage] = useState("");
   const [sendingWalkInInvoice, setSendingWalkInInvoice] = useState(false);
+  const [loadingWalkInInvoiceId, setLoadingWalkInInvoiceId] = useState("");
 
   // Ensure tours is always an array
   const safeTours = Array.isArray(tours) ? tours : [];
@@ -569,7 +570,7 @@ export default function Schedule() {
 
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Failed to save tour");
-        fetchSavedInvoices();
+        await fetchSavedInvoices();
         if (pendingTourData.walkInInvoice && result.invoice) {
           setSavedWalkInInvoice(result.invoice);
           setWalkInInvoiceRecipient(result.invoice.customerEmail || "");
@@ -610,6 +611,26 @@ export default function Schedule() {
     }
   };
 
+  const openWalkInInvoiceActions = async (invoiceId: string) => {
+    setLoadingWalkInInvoiceId(invoiceId);
+    try {
+      const token = localStorage.getItem("sessionToken");
+      const response = await fetch(`/api/walk-in-invoices/${encodeURIComponent(invoiceId)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const invoice = await response.json();
+      if (!response.ok) throw new Error(invoice.error || "Could not load invoice");
+      setSavedWalkInInvoice(invoice);
+      setWalkInInvoiceRecipient(invoice.customerEmail || "");
+      setWalkInInvoiceMessage("");
+      setWalkInInvoiceActionsOpen(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load invoice");
+    } finally {
+      setLoadingWalkInInvoiceId("");
+    }
+  };
+
   const downloadWalkInInvoice = async () => {
     if (!savedWalkInInvoice) return;
     try {
@@ -618,6 +639,23 @@ export default function Schedule() {
       pdf.save(filename);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create invoice PDF");
+    }
+  };
+
+  const printWalkInInvoice = async () => {
+    if (!savedWalkInInvoice) return;
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      toast.error("Allow pop-ups to print this invoice");
+      return;
+    }
+    try {
+      const pdf = await createWalkInInvoicePdf(savedWalkInInvoice);
+      pdf.autoPrint();
+      printWindow.location.href = String(pdf.output("bloburl"));
+    } catch (error) {
+      printWindow.close();
+      toast.error(error instanceof Error ? error.message : "Could not prepare invoice for printing");
     }
   };
 
@@ -1199,7 +1237,10 @@ export default function Schedule() {
                       className={`border-b border-gray-300 ${tour.is_cancelled ? "bg-red-100" : "hover:bg-gray-100"}`}
                     >
                       <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${tour.is_cancelled ? "bg-red-100" : "bg-white"}`}>{getBookingDate(tour)}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-normal">{getTourInvoiceNumbers(tour, savedInvoices).length ? getTourInvoiceNumbers(tour, savedInvoices).map((number) => <div key={number}>{number}</div>) : "Not assigned yet"}</td>
+                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-20 whitespace-normal">
+                        {getTourInvoiceNumbers(tour, savedInvoices).length ? getTourInvoiceNumbers(tour, savedInvoices).map((number) => <div key={number}>{number}</div>) : "Not assigned yet"}
+                        {savedInvoices.filter((invoice) => invoice.tourId === tour.id && invoice.scheduleActionsAvailable).map((invoice) => <button key={invoice.id} type="button" onClick={() => void openWalkInInvoiceActions(invoice.id)} disabled={loadingWalkInInvoiceId === invoice.id} aria-label={`Download, print, or email invoice ${invoice.invoiceNumber}`} title={`Download, print, or email invoice ${invoice.invoiceNumber}`} className="mt-1 inline-flex items-center gap-1 rounded border border-blue-200 px-1.5 py-0.5 font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50">{loadingWalkInInvoiceId === invoice.id ? "Loading…" : <><Download size={10} /> Actions</>}</button>)}
+                      </td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.language}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 font-semibold min-w-20 whitespace-nowrap">{getLeaderNameParts(tour).firstName || "-"}</td>
                     <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 font-semibold min-w-20 whitespace-nowrap">{getLeaderNameParts(tour).lastName || "-"}</td>
@@ -1486,11 +1527,14 @@ export default function Schedule() {
       <Dialog open={walkInInvoiceActionsOpen} onOpenChange={setWalkInInvoiceActionsOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Invoice {savedWalkInInvoice?.invoiceNumber} created</DialogTitle>
+            <DialogTitle>Invoice {savedWalkInInvoice?.invoiceNumber}</DialogTitle>
             <DialogDescription>{savedWalkInInvoice?.customerName} · The invoice is saved and linked to this Schedule tour.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <Button type="button" variant="outline" className="w-full" onClick={() => void downloadWalkInInvoice()}><Download className="mr-2 h-4 w-4" />Download / print invoice PDF</Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" onClick={() => void downloadWalkInInvoice()}><Download className="mr-2 h-4 w-4" />Download PDF</Button>
+              <Button type="button" variant="outline" onClick={() => void printWalkInInvoice()}><Printer className="mr-2 h-4 w-4" />Print invoice</Button>
+            </div>
             <label className="block text-sm font-medium">Email invoice to
               <Input type="email" value={walkInInvoiceRecipient} onChange={(event) => setWalkInInvoiceRecipient(event.target.value)} className="mt-1" placeholder="guest@example.com" />
             </label>

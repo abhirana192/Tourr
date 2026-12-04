@@ -17,21 +17,49 @@ const getAdminSession = (req: Parameters<RequestHandler>[0], res: Parameters<Req
 };
 
 export const getInvoiceReferences: RequestHandler = async (req, res) => {
-  if (!getSessionFromRequest(req)) {
+  const session = getSessionFromRequest(req);
+  if (!session) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
   try {
     const invoices = await getInvoicesFromSqlite();
     res.json(invoices.filter((invoice) => invoice.documentType === "invoice").map((invoice) => ({
+      id: invoice.id,
       tourId: invoice.tourId || "",
       invoiceNumber: invoice.invoiceNumber || "",
       customerName: invoice.customerName || "",
       customerEmail: invoice.customerEmail || "",
+      scheduleActionsAvailable: Boolean(invoice.walkInCreatedBy && (session.role === "admin" || session.role === "staff" && invoice.walkInCreatedBy === session.userId)),
     })));
   } catch (error) {
     console.error("Error fetching invoice references:", error);
     res.status(500).json({ error: "Failed to fetch invoice references" });
+  }
+};
+
+export const getWalkInInvoice: RequestHandler = async (req, res) => {
+  const session = getSessionFromRequest(req);
+  if (!session) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  try {
+    const invoice = (await getInvoicesFromSqlite()).find((entry: any) =>
+      entry.id === req.params.invoiceId && entry.documentType === "invoice" && entry.walkInCreatedBy,
+    );
+    if (!invoice) {
+      res.status(404).json({ error: "Walk-in invoice not found" });
+      return;
+    }
+    if (session.role !== "admin" && (session.role !== "staff" || invoice.walkInCreatedBy !== session.userId)) {
+      res.status(403).json({ error: "You can only access invoices created from your walk-in bookings." });
+      return;
+    }
+    res.json(invoice);
+  } catch (error) {
+    console.error("Error fetching walk-in invoice:", error);
+    res.status(500).json({ error: "Failed to fetch walk-in invoice" });
   }
 };
 

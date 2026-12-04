@@ -13,7 +13,7 @@ import { getAllStaff, createStaff, updateStaff, deleteStaff } from "./routes/sta
 import { login, logout, getSession } from "./routes/auth";
 import { initializeDemo, initializePasswords } from "./routes/setup";
 import { getAssignments, saveAssignment, deleteAssignment } from "./routes/assignments";
-import { createWalkInInvoice, deleteInvoice, deleteQuotationPreset, getInvoicePaymentReceiptFile, getInvoiceReferences, getInvoices, getQuotationPresets, saveInvoice, saveQuotationPreset, emailInvoice, updateQuotationStatus } from "./routes/invoices";
+import { createWalkInInvoice, deleteInvoice, deleteQuotationPreset, getInvoicePaymentReceiptFile, getInvoiceReferences, getInvoices, getQuotationPresets, getWalkInInvoice, saveInvoice, saveQuotationPreset, emailInvoice, updateQuotationStatus } from "./routes/invoices";
 import { debugStatus, debugCreateAdminManual } from "./routes/debug";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -104,6 +104,7 @@ export function createServer() {
   app.post("/api/quotation-presets", saveQuotationPreset);
   app.delete("/api/quotation-presets/:id", deleteQuotationPreset);
   app.get("/api/invoice-references", getInvoiceReferences);
+  app.get("/api/walk-in-invoices/:invoiceId", getWalkInInvoice);
   app.get("/api/invoices", getInvoices);
   app.get("/api/invoices/:invoiceId/payments/:receiptId", getInvoicePaymentReceiptFile);
   app.post("/api/invoices", saveInvoice);
