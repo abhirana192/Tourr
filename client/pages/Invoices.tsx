@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
+import { formatInvoicePriceOption, getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
 import { normalizeGroupId } from "../../shared/api";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import {
@@ -277,8 +278,13 @@ const INVOICE_ACTIVITY_OPTIONS = Array.from(new Map([
   "Y - Dinner",
   "MP - 2 Breakfast + 2 Dinner",
 ].map((activity) => [activity.trim().toLowerCase(), activity])).values());
+const PRICED_ACTIVITY_OPTIONS = INVOICE_PRICE_CATALOG.map((entry) => ({
+  value: getInvoiceActivityValue(entry),
+  label: formatInvoicePriceOption(entry),
+}));
+const PRICED_ACTIVITY_VALUES = new Set(PRICED_ACTIVITY_OPTIONS.map((option) => option.value.toLowerCase()));
 const TOUR_ACTIVITY_OPTIONS = INVOICE_ACTIVITY_OPTIONS
-  .filter((activity) => !/^(B|Y|MP)\s*-\s/i.test(activity))
+  .filter((activity) => !/^(B|Y|MP)\s*-\s/i.test(activity) && !PRICED_ACTIVITY_VALUES.has(activity.toLowerCase()))
   .sort((a, b) => a.localeCompare(b));
 const MEAL_VOUCHER_ACTIVITY_OPTIONS = INVOICE_ACTIVITY_OPTIONS
   .filter((activity) => /^(B|Y|MP)\s*-\s/i.test(activity))
@@ -1639,7 +1645,7 @@ export default function Invoices() {
       id: newId(),
       description,
       quantity: Math.max(1, Number(invoice.guestCount) || 1),
-      unitPrice: 0,
+      unitPrice: isCustom ? 0 : getInvoiceSuggestedPrice(description) || 0,
       discount: 0,
       kind: "custom",
       activityKey: isCustom ? "custom" : newActivityKey,
@@ -1658,6 +1664,9 @@ export default function Invoices() {
       ...item,
       activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
       description: activityKey === CUSTOM_ACTIVITY_VALUE ? "" : activityKey,
+      ...(activityKey !== CUSTOM_ACTIVITY_VALUE && getInvoiceSuggestedPrice(activityKey) !== undefined
+        ? { unitPrice: getInvoiceSuggestedPrice(activityKey)! }
+        : {}),
     } : item));
   const descriptionRows = (description: string) => description.split(/\r?\n/).reduce(
     (rows, line) => rows + Math.max(1, Math.ceil(line.length / 36)),
@@ -1670,6 +1679,9 @@ export default function Invoices() {
           <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-slate-500">Choose activity</span>
           <select aria-label="Choose or enter an activity" value={item.activityKey === "custom" ? CUSTOM_ACTIVITY_VALUE : item.activityKey || ""} onChange={(event) => updateActivityItem(item.id, event.target.value)} className="invoice-field h-8 rounded border !border-slate-300 bg-white px-2 text-xs">
             <option value="">Select an activity</option>
+            <optgroup label="Priced activities and rentals">
+              {PRICED_ACTIVITY_OPTIONS.map((activity) => <option key={activity.value} value={activity.value}>{activity.label}</option>)}
+            </optgroup>
             <optgroup label="Tour activities">
               {TOUR_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
             </optgroup>
@@ -1866,8 +1878,11 @@ export default function Invoices() {
           <label className="block text-sm font-medium text-slate-700">Activity
             <select aria-label="Choose invoice activity" value={newActivityKey} onChange={(event) => setNewActivityKey(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm">
               <option value="">Select an activity</option>
-              <optgroup label="Tour activities">
-                {TOUR_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
+            <optgroup label="Priced activities and rentals">
+              {PRICED_ACTIVITY_OPTIONS.map((activity) => <option key={activity.value} value={activity.value}>{activity.label}</option>)}
+            </optgroup>
+            <optgroup label="Tour activities">
+              {TOUR_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
               </optgroup>
               <optgroup label="Meal vouchers">
                 {MEAL_VOUCHER_ACTIVITY_OPTIONS.map((activity) => <option key={activity} value={activity}>{activity}</option>)}
@@ -2230,7 +2245,7 @@ export default function Invoices() {
           </table>
 
           <table className="invoice-table mt-2">
-            <thead><tr><th colSpan={2}>Items</th><th>Unit</th><th>Price</th><th>Discount</th><th>Net Amount (CAD)</th></tr></thead>
+            <thead><tr><th colSpan={2}>Items</th><th>Unit</th><th>Price before GST (editable)</th><th>Discount</th><th>Net Amount (CAD)</th></tr></thead>
             <tbody>
               {visibleInvoiceItems.map((item) => {
       const net = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0);
