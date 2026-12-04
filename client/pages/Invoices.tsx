@@ -1732,7 +1732,7 @@ export default function Invoices() {
     <div className="no-print">
       {item.kind === "custom" ? <div className="grid min-w-0 gap-2 py-1">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="truncate text-[9px] font-bold uppercase tracking-wide text-slate-500">{item.activityKey === "custom" ? "Custom activity" : "Activity"}</span>
+          <span className="truncate text-xs font-semibold text-slate-800" title={item.description}>{item.description || (item.activityKey === "custom" ? "Custom activity" : "Select an activity")}</span>
           <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 px-2 text-[10px]" onClick={() => openActivityPicker(item)}><Search className="h-3 w-3" /> Browse</Button>
         </div>
         {item.activityKey === "custom" && <label className="block min-w-0">
