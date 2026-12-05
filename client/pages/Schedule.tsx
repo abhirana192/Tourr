@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { calculateInvoiceBalanceDue, invoicePaymentTotal } from "../../shared/invoicePayments";
+import { addCustomerTermsPage } from "@/lib/customerTermsPdf";
 
 const createWalkInInvoicePdf = async (invoice: Record<string, any>) => {
   const { jsPDF } = await import("jspdf");
@@ -111,18 +112,17 @@ const createWalkInInvoicePdf = async (invoice: Record<string, any>) => {
     pdf.setTextColor(0, 0, 0);
     y += 5;
   });
-  for (const [label, value] of [["Remarks", invoice.remarks], ["Terms and conditions", invoice.terms]] as const) {
-    if (!value) continue;
+  if (invoice.remarks) {
     y += 5;
-    const lines = pdf.splitTextToSize(String(value), width);
+    const lines = pdf.splitTextToSize(String(invoice.remarks), width);
     if (y + lines.length * 4 > pdf.internal.pageSize.getHeight() - margin) { pdf.addPage(); y = margin; }
     pdf.setFont("helvetica", "bold");
-    pdf.text(`${label}:`, margin, y);
+    pdf.text("Remarks:", margin, y);
     y += 4;
     pdf.setFont("helvetica", "normal");
     pdf.text(lines, margin, y);
-    y += lines.length * 4;
   }
+  addCustomerTermsPage(pdf);
   return pdf;
 };
 

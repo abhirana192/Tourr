@@ -16,6 +16,9 @@ import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouche
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
 import { normalizeGroupId } from "../../shared/api";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
+import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
+import { CustomerTermsPage } from "@/components/CustomerTermsPage";
+import { addCustomerTermsPage } from "@/lib/customerTermsPdf";
 import {
   Dialog,
   DialogContent,
@@ -155,7 +158,7 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
   payments: [],
   remarks: "",
   tourDetails: emptyInvoiceTourDetails(),
-  terms: "Booking Payment Policy:\nA full payment or a 50% deposit is required to confirm your booking in advance. If you choose to pay a 50% deposit, the balance is due on your arrival date.\n\nCancellations made within 14 days before the tour start date are non-refundable. Cancellations made 15–29 days before the tour start date receive a 50% refund of the tour package. Cancellations made 30 or more days before the tour start date are subject to a $35 charge per guest. Hotel cancellation policies may also apply where specified.\n\nVisa, MasterCard, American Express, direct deposit, e-transfer, and cash are accepted. Credit card payments may incur bank processing fees under the applicable bank policies. Bank information for remittance will be provided; payment must be arranged in advance.\n\nGratuity is not included. Tips are optional; the customary amount is approximately $15 per person per day.\n\nTerms & Conditions:\nAll prices are in Canadian dollars.\nMajor debit cards, credit cards, e-transfer, and cash are accepted.\nAurora tours include an experienced Chinese- and English-speaking tour guide.\nComplimentary aurora photography is available.\nAdditional 1.5-hour aurora viewing is $35 per person and must be booked in advance.\nRound-trip transportation between the hotel and viewing site is included.",
+  terms: CUSTOMER_TERMS_TEXT,
 });
 
 const currency = (amount: number) =>
@@ -935,7 +938,7 @@ export default function Invoices() {
     }
     setSaving(true);
     try {
-      const documentToSave = { ...invoice, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0 };
+      const documentToSave = { ...invoice, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0, terms: CUSTOMER_TERMS_TEXT };
       const response = await fetch("/api/invoices", {
         method: "POST",
         headers: sessionHeaders(),
@@ -999,7 +1002,7 @@ export default function Invoices() {
       const response = await fetch("/api/quotation-presets", {
         method: "POST",
         headers: sessionHeaders(),
-        body: JSON.stringify({ id: editingPresetId || newId(), name, document: { ...invoice, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0 } }),
+        body: JSON.stringify({ id: editingPresetId || newId(), name, document: { ...invoice, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0, terms: CUSTOMER_TERMS_TEXT } }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save quotation preset");
@@ -1394,16 +1397,7 @@ export default function Invoices() {
     });
     y += summaryHeight + 10;
 
-    text("Booking Payment Policy & Terms:", margin, y + 8, contentWidth, 7.5, true);
-    y += 18;
-    let termsSize = 7;
-    let termsLines = pdf.splitTextToSize(invoice.terms || "", contentWidth);
-    const availableHeight = pdf.internal.pageSize.getHeight() - margin - y;
-    while (termsLines.length * termsSize * 1.15 > availableHeight && termsSize > 5) {
-      termsSize -= 0.5;
-      termsLines = pdf.splitTextToSize(invoice.terms || "", contentWidth);
-    }
-    text(invoice.terms, margin, y, contentWidth, termsSize);
+    addCustomerTermsPage(pdf);
     return pdf.output("blob");
   };
 
@@ -1828,7 +1822,7 @@ export default function Invoices() {
           @page { size: letter portrait; margin: .2in .35in .35in; }
           html, body { width: 100%; margin: 0 !important; background: white !important; }
           body * { visibility: hidden !important; }
-          #invoice-paper, #invoice-paper * { visibility: visible !important; }
+          #invoice-paper, #invoice-paper *, .invoice-terms-page, .invoice-terms-page * { visibility: visible !important; }
           #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
@@ -1853,10 +1847,40 @@ export default function Invoices() {
           .invoice-screen-textarea { display: none !important; }
           .invoice-print-text { display: block !important; }
           .invoice-description-print { font-size: 9px; line-height: 1.35; }
-          .invoice-terms-print { font-size: 9px; line-height: 1.3; }
+          .invoice-terms-page { box-sizing: border-box; width: min(100%, 960px); margin: 20px auto 0; padding: 28px; background: white; color: #1d2b36; font-family: Arial, Helvetica, sans-serif; }
+          .invoice-terms-page-header { display: flex; flex-direction: column; gap: 3px; border-bottom: 2px solid #244b60; padding-bottom: 10px; margin-bottom: 15px; color: #53636c; font-size: 10px; }
+          .invoice-terms-page-header strong { color: #1d2b36; font-size: 20px; }
+          .invoice-terms-page h2 { margin: 0 0 6px; color: #1d2b36; font-size: 16px; font-weight: 700; }
+          .invoice-terms-page h3 { margin: 0 0 12px; color: #536a78; font-size: 11px; font-weight: 700; }
+          .invoice-terms-columns { column-count: 2; column-gap: 24px; }
+          .invoice-terms-section { break-inside: avoid; margin-bottom: 10px; }
+          .invoice-terms-section h4 { margin: 0 0 4px; color: #243f4e; font-size: 10px; font-weight: 700; }
+          .invoice-terms-section p, .invoice-terms-section li, .invoice-terms-acceptance-notice, .invoice-terms-acceptance-points li { color: #354b57; font-size: 9px; line-height: 1.35; }
+          .invoice-terms-section p { margin: 0 0 5px; }
+          .invoice-terms-section ul, .invoice-terms-acceptance-points { margin: 4px 0 7px; padding-left: 18px; }
+          .invoice-terms-ack-title { margin: 14px 0 5px !important; padding-top: 10px; border-top: 1px solid #cbd5e1; }
+          .invoice-terms-acceptance-notice { margin: 0 0 6px; }
+          .invoice-terms-acceptance-points { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 20px; }
+          .invoice-terms-page-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 14px; margin-top: 15px; padding-top: 9px; border-top: 1px solid #cbd5e1; color: #53636c; font-size: 9px; }
+          @media print {
+            .invoice-terms-page { break-before: page; page-break-before: always; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+            .invoice-terms-page-header { flex-direction: row; justify-content: space-between; font-size: 7.5px; }
+            .invoice-terms-page-header strong { font-size: 14px; }
+            .invoice-terms-page h2 { font-size: 11px; }
+            .invoice-terms-page h3 { margin-bottom: 8px; font-size: 8px; }
+            .invoice-terms-columns { column-gap: 16px; }
+            .invoice-terms-section { margin-bottom: 5px; }
+            .invoice-terms-section h4 { margin-bottom: 2px; font-size: 7px; }
+            .invoice-terms-section p, .invoice-terms-section li, .invoice-terms-acceptance-notice, .invoice-terms-acceptance-points li { font-size: 6.4px; line-height: 1.2; }
+            .invoice-terms-section p { margin-bottom: 3px; }
+            .invoice-terms-section ul, .invoice-terms-acceptance-points { margin: 2px 0 4px; padding-left: 13px; }
+            .invoice-terms-ack-title { margin: 8px 0 3px !important; padding-top: 6px; }
+            .invoice-terms-acceptance-notice { margin-bottom: 3px; }
+            .invoice-terms-acceptance-points { gap: 2px 14px; }
+            .invoice-terms-page-footer { margin-top: 8px; padding-top: 6px; font-size: 6.5px; }
+          }
           .invoice-remarks-print { font-size: 9px; line-height: 1.3; }
           .invoice-remarks-box { border-color: #b8c6cf !important; border-radius: 3px; padding: 6px !important; }
-          .invoice-terms-box { margin-top: 7px !important; color: #53636c; }
           .invoice-table { margin-top: 7px; }
           .invoice-table tr { break-inside: avoid; }
           .invoice-table th { padding: 5px 6px; border-color: #aebdc7; background: #eaf1f4 !important; color: #304957; font-size: 8px; letter-spacing: .035em; text-transform: uppercase; }
@@ -2183,7 +2207,7 @@ export default function Invoices() {
               <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(totalAfterTax)}</div>
             </div>
             <label className="block text-sm font-medium">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} /></label>
-            <label className="block text-sm font-medium">Booking payment policy and terms<textarea className="mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} /></label>
+            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-slate-700 sm:col-span-2"><p className="font-semibold text-slate-900">Customer terms are included on page 2</p><p className="mt-1">Booking confirmation or participation means the customer accepts the terms. No signature is required.</p></div>
           </div>}
 
           {workflowStep === "invoices" && <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
@@ -2236,6 +2260,7 @@ export default function Invoices() {
       {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : !documentStarted ? (
         <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Create a quotation or invoice, or search for an existing guest or saved quotation.</div>
       ) : (
+        <>
         <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-1 ring-blue-400 ring-offset-1" : ""}`}>
           <fieldset disabled={readOnlyMode} className="m-0 min-w-0 border-0 p-0">
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
@@ -2395,9 +2420,6 @@ export default function Invoices() {
             </table>
           </div>
 
-          <label className="invoice-terms-box mt-1 block text-[8px] leading-[1.15] text-slate-700">Booking Payment Policy & Terms:
-            <textarea value={invoice.terms} onChange={(event) => updateInvoice("terms", event.target.value)} className="invoice-field invoice-screen-textarea invoice-terms mt-1 h-[92px] min-h-[92px] resize-y whitespace-pre-wrap text-[8px] leading-[1.15]" /><div className="invoice-print-text invoice-terms-print mt-1">{invoice.terms}</div>
-          </label>
 
           {!isQuotation && <InvoicePaymentsEditor
             invoiceId={invoice.id}
@@ -2408,6 +2430,8 @@ export default function Invoices() {
           />}
           </fieldset>
         </article>
+        <CustomerTermsPage />
+        </>
       )}
 
 

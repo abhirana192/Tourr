@@ -12,6 +12,7 @@ import { calculateInvoiceBalanceDue, invoicePaymentTotal, type InvoicePayment } 
 import { normalizeGroupId } from "../../shared/api";
 import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
+import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
 
 interface Tour {
   id: string;
@@ -130,7 +131,6 @@ const walkInItemNet = (item: WalkInInvoiceItem) => {
   return amount - (Number(item.discount) || 0);
 };
 const walkInTax = (items: WalkInInvoiceItem[]) => Math.round(Math.max(0, items.reduce((sum, item) => item.adjustmentType || item.kind === "included-activity" ? sum : sum + Math.max(0, Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0), 0)) * 0.05 * 100) / 100;
-const walkInTerms = "Booking Payment Policy:\nA full payment or a 50% deposit is required to confirm your booking in advance. If you choose to pay a 50% deposit, the balance is due on your arrival date.\n\nCancellations made within 14 days before the tour start date are non-refundable. Cancellations made 15–29 days before the tour start date receive a 50% refund of the tour package. Cancellations made 30 or more days before the tour start date are subject to a $35 charge per guest. Hotel cancellation policies may also apply where specified.\n\nVisa, MasterCard, American Express, direct deposit, e-transfer, and cash are accepted. Credit card payments may incur bank processing fees under the applicable bank policies. Bank information for remittance will be provided; payment must be arranged in advance.\n\nGratuity is not included. Tips are optional; the customary amount is approximately $15 per person per day.\n\nTerms & Conditions:\nAll prices are in Canadian dollars.\nMajor debit cards, credit cards, e-transfer, and cash are accepted.\nAurora tours include an experienced Chinese- and English-speaking tour guide.\nComplimentary aurora photography is available.\nAdditional 1.5-hour aurora viewing is $35 per person and must be booked in advance.\nRound-trip transportation between the hotel and viewing site is included.";
 
 interface TourModalProps {
   isOpen: boolean;
@@ -206,7 +206,6 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   const [walkInPeriodStart, setWalkInPeriodStart] = useState("");
   const [walkInPeriodEnd, setWalkInPeriodEnd] = useState("");
   const [walkInRemarks, setWalkInRemarks] = useState("");
-  const [walkInTermsText, setWalkInTermsText] = useState(walkInTerms);
   const [walkInItems, setWalkInItems] = useState<WalkInInvoiceItem[]>([emptyWalkInInvoiceItem()]);
   const [walkInPayments, setWalkInPayments] = useState<InvoicePayment[]>([]);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
@@ -407,7 +406,6 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
         setWalkInPeriodStart(invoice.periodStart || rest.start_date || "");
         setWalkInPeriodEnd(invoice.periodEnd || "");
         setWalkInRemarks(invoice.remarks || "");
-        setWalkInTermsText(invoice.terms || walkInTerms);
         setWalkInItems(Array.isArray(invoice.items) && invoice.items.length ? invoice.items.map((item) => ({ ...item, id: item.id || walkInId(), quantity: Number(item.quantity) || 0, unitPrice: Number(item.unitPrice) || 0, discount: Number(item.discount) || 0 })) : [emptyWalkInInvoiceItem()]);
         setWalkInPayments(Array.isArray(invoice.payments) ? invoice.payments : []);
       }
@@ -431,7 +429,6 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
       setWalkInPeriodStart("");
       setWalkInPeriodEnd("");
       setWalkInRemarks("");
-      setWalkInTermsText(walkInTerms);
       setWalkInItems([emptyWalkInInvoiceItem()]);
       setWalkInPayments([]);
       setFormData({
@@ -701,7 +698,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
         paymentCredit: 0,
         payments: walkInPayments,
         remarks: walkInRemarks,
-        terms: walkInTermsText,
+        terms: CUSTOMER_TERMS_TEXT,
         tourDetails: {
           language: formData.language,
           groupId: formData.group_id,
@@ -1207,7 +1204,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
             </details>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Remarks<textarea value={walkInRemarks} onChange={(event) => setWalkInRemarks(event.target.value)} rows={3} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" /></label>
-              <label className="text-sm font-medium">Terms and conditions<textarea value={walkInTermsText} onChange={(event) => setWalkInTermsText(event.target.value)} rows={5} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" /></label>
+              <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-slate-700 sm:col-span-2"><p className="font-semibold text-slate-900">Customer terms are included on page 2</p><p className="mt-1">Booking confirmation or participation means the customer accepts the terms. No signature is required.</p></div>
             </div>
           </section>}
 
