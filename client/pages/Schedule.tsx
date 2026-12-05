@@ -54,7 +54,7 @@ const createWalkInInvoicePdf = async (invoice: Record<string, any>) => {
   pdf.text(`Bill to: ${invoice.customerName || ""}`, margin + width, y, { align: "right" });
   y += 5;
   if (invoice.customerEmail) { pdf.text(String(invoice.customerEmail), margin + width, y, { align: "right" }); y += 5; }
-  if (invoice.description) {
+  if (invoice.description && String(invoice.description).trim().toLowerCase() !== "walk-in booking") {
     y += 4;
     const descriptionLines = pdf.splitTextToSize(String(invoice.description), width);
     pdf.text(descriptionLines, margin, y);

@@ -689,7 +689,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
           winterPackageOccupancyId: walkInOccupancyId,
           winterPackageActivityChoice: walkInPackageActivityChoice,
         } : {}),
-        description: walkInDescription || formData.name || "Walk-in booking",
+        description: walkInDescription,
         periodStart: walkInPeriodStart || formData.start_date,
         periodEnd: walkInPeriodEnd || departureDate,
         items: invoiceItems,
