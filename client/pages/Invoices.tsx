@@ -1866,20 +1866,20 @@ export default function Invoices() {
           .invoice-terms-acceptance-points { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 20px; }
           .invoice-terms-page-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 14px; margin-top: 15px; padding-top: 9px; border-top: 1px solid #cbd5e1; color: #53636c; font-size: 9px; }
           .invoice-terms-page { display: block !important; box-sizing: border-box; break-before: page; page-break-before: always; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
-          .invoice-terms-page-header { flex-direction: row; justify-content: space-between; font-size: 7.5px; }
-          .invoice-terms-page-header strong { font-size: 14px; }
-          .invoice-terms-page h2 { font-size: 11px; }
-          .invoice-terms-page h3 { margin-bottom: 8px; font-size: 8px; }
+          .invoice-terms-page-header { flex-direction: row; justify-content: space-between; font-size: 8.5px; }
+          .invoice-terms-page-header strong { font-size: 16px; }
+          .invoice-terms-page h2 { font-size: 12px; }
+          .invoice-terms-page h3 { margin-bottom: 10px; font-size: 9px; }
           .invoice-terms-columns { column-gap: 16px; }
-          .invoice-terms-section { margin-bottom: 5px; }
-          .invoice-terms-section h4 { margin-bottom: 2px; font-size: 7px; }
-          .invoice-terms-section p, .invoice-terms-section li, .invoice-terms-acceptance-notice, .invoice-terms-acceptance-points li { font-size: 6.4px; line-height: 1.2; }
-          .invoice-terms-section p { margin-bottom: 3px; }
-          .invoice-terms-section ul, .invoice-terms-acceptance-points { margin: 2px 0 4px; padding-left: 13px; }
-          .invoice-terms-ack-title { margin: 8px 0 3px !important; padding-top: 6px; }
-          .invoice-terms-acceptance-notice { margin-bottom: 3px; }
-          .invoice-terms-acceptance-points { gap: 2px 14px; }
-          .invoice-terms-page-footer { margin-top: 8px; padding-top: 6px; font-size: 6.5px; }
+          .invoice-terms-section { margin-bottom: 7px; }
+          .invoice-terms-section h4 { margin-bottom: 3px; font-size: 8.5px; }
+          .invoice-terms-section p, .invoice-terms-section li, .invoice-terms-acceptance-notice, .invoice-terms-acceptance-points li { font-size: 8.2px; line-height: 1.22; }
+          .invoice-terms-section p { margin-bottom: 4px; }
+          .invoice-terms-section ul, .invoice-terms-acceptance-points { margin: 3px 0 6px; padding-left: 16px; }
+          .invoice-terms-ack-title { margin: 10px 0 4px !important; padding-top: 8px; }
+          .invoice-terms-acceptance-notice { margin-bottom: 5px; }
+          .invoice-terms-acceptance-points { gap: 4px 16px; }
+          .invoice-terms-page-footer { margin-top: 10px; padding-top: 8px; font-size: 7.5px; }
           .invoice-remarks-print { font-size: 9px; line-height: 1.3; }
           .invoice-remarks-box { border-color: #b8c6cf !important; border-radius: 3px; padding: 6px !important; }
           .invoice-table { margin-top: 7px; }

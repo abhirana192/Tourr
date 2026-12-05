@@ -35,28 +35,28 @@ export function addCustomerTermsPage(pdf: jsPDF) {
     let y = columnStartY;
     for (const section of sections) {
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(7.1);
+      pdf.setFontSize(8.6);
       const headingLines = pdf.splitTextToSize(section.heading, columnWidth);
       pdf.text(headingLines, x, y);
-      y += headingLines.length * 8.2 + 1;
+      y += headingLines.length * 10 + 2;
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(6.45);
+      pdf.setFontSize(7.9);
       for (const paragraph of section.paragraphs) {
         const lines = pdf.splitTextToSize(paragraph, columnWidth);
         pdf.text(lines, x, y);
-        y += lines.length * 7.55 + 2;
+        y += lines.length * 9.3 + 3;
       }
       for (const bullet of section.bullets || []) {
         const lines = pdf.splitTextToSize(`- ${bullet}`, columnWidth - 5);
         pdf.text(lines, x + 5, y);
-        y += lines.length * 7.55 + 1;
+        y += lines.length * 9.3 + 2;
       }
       for (const paragraph of section.closing || []) {
         const lines = pdf.splitTextToSize(paragraph, columnWidth);
         pdf.text(lines, x, y);
-        y += lines.length * 7.55 + 2;
+        y += lines.length * 9.3 + 3;
       }
-      y += 3;
+      y += 4;
     }
     return y;
   };
@@ -65,27 +65,27 @@ export function addCustomerTermsPage(pdf: jsPDF) {
   const rightEnd = renderSections(CUSTOMER_TERMS_SECTIONS.slice(sectionSplit), margin + columnWidth + columnGap);
   let acknowledgementY = Math.max(leftEnd, rightEnd) + 4;
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(7.6);
+  pdf.setFontSize(9.2);
   pdf.text(CUSTOMER_ACKNOWLEDGEMENT, margin, acknowledgementY);
   acknowledgementY += 10;
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(6.4);
+  pdf.setFontSize(7.9);
   const noticeLines = pdf.splitTextToSize(CUSTOMER_ACCEPTANCE_NOTICE, contentWidth);
   pdf.text(noticeLines, margin, acknowledgementY);
-  acknowledgementY += noticeLines.length * 7.4 + 3;
+  acknowledgementY += noticeLines.length * 9.2 + 4;
   for (const point of CUSTOMER_ACCEPTANCE_POINTS) {
     const lines = pdf.splitTextToSize(`- ${point}`, contentWidth - 5);
     pdf.text(lines, margin + 5, acknowledgementY);
-    acknowledgementY += lines.length * 7.4;
+    acknowledgementY += lines.length * 9.2;
   }
 
   pdf.setDrawColor(206, 216, 221);
   pdf.setLineWidth(0.5);
   pdf.line(margin, footerY - 15, pageWidth - margin, footerY - 15);
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(7.3);
+  pdf.setFontSize(8.2);
   pdf.text("JIGUANG TOUR", margin, footerY);
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(6.8);
+  pdf.setFontSize(7.6);
   pdf.text("159 Curry Drive, Yellowknife, NT, Canada X1A 0G4 · www.jiguang.ca", pageWidth - margin, footerY, { align: "right" });
 }
