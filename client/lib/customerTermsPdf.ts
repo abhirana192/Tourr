@@ -35,26 +35,26 @@ export function addCustomerTermsPage(pdf: jsPDF) {
     let y = columnStartY;
     for (const section of sections) {
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(8.6);
+      pdf.setFontSize(9.2);
       const headingLines = pdf.splitTextToSize(section.heading, columnWidth);
       pdf.text(headingLines, x, y);
-      y += headingLines.length * 10 + 2;
+      y += headingLines.length * 11 + 2;
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(7.9);
+      pdf.setFontSize(8.8);
       for (const paragraph of section.paragraphs) {
         const lines = pdf.splitTextToSize(paragraph, columnWidth);
         pdf.text(lines, x, y);
-        y += lines.length * 9.3 + 3;
+        y += lines.length * 10.7 + 3;
       }
       for (const bullet of section.bullets || []) {
         const lines = pdf.splitTextToSize(`- ${bullet}`, columnWidth - 5);
         pdf.text(lines, x + 5, y);
-        y += lines.length * 9.3 + 2;
+        y += lines.length * 10.7 + 2;
       }
       for (const paragraph of section.closing || []) {
         const lines = pdf.splitTextToSize(paragraph, columnWidth);
         pdf.text(lines, x, y);
-        y += lines.length * 9.3 + 3;
+        y += lines.length * 10.7 + 3;
       }
       y += 4;
     }
@@ -69,14 +69,14 @@ export function addCustomerTermsPage(pdf: jsPDF) {
   pdf.text(CUSTOMER_ACKNOWLEDGEMENT, margin, acknowledgementY);
   acknowledgementY += 10;
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(7.9);
+  pdf.setFontSize(8.8);
   const noticeLines = pdf.splitTextToSize(CUSTOMER_ACCEPTANCE_NOTICE, contentWidth);
   pdf.text(noticeLines, margin, acknowledgementY);
-  acknowledgementY += noticeLines.length * 9.2 + 4;
+  acknowledgementY += noticeLines.length * 10.5 + 4;
   for (const point of CUSTOMER_ACCEPTANCE_POINTS) {
     const lines = pdf.splitTextToSize(`- ${point}`, contentWidth - 5);
     pdf.text(lines, margin + 5, acknowledgementY);
-    acknowledgementY += lines.length * 9.2;
+    acknowledgementY += lines.length * 10.5;
   }
 
   pdf.setDrawColor(206, 216, 221);
