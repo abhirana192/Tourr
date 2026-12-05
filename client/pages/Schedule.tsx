@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { calculateInvoiceBalanceDue, invoicePaymentTotal } from "../../shared/invoicePayments";
-import { addCustomerTermsPage, addThirdPartyTermsPage } from "@/lib/customerTermsPdf";
+import { addCustomerTermsPage, addThirdPartyTermsPage, addWinterGearTermsPage } from "@/lib/customerTermsPdf";
 
 const createWalkInInvoicePdf = async (invoice: Record<string, any>) => {
   const { jsPDF } = await import("jspdf");
@@ -155,6 +155,7 @@ const createWalkInInvoicePdf = async (invoice: Record<string, any>) => {
   });
   addCustomerTermsPage(pdf);
   addThirdPartyTermsPage(pdf);
+  addWinterGearTermsPage(pdf);
   return pdf;
 };
 

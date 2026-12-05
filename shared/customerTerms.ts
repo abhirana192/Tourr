@@ -126,6 +126,33 @@ export const THIRD_PARTY_TERMS_SECTIONS = [
 
 export const THIRD_PARTY_TERMS_ACCEPTANCE = "By confirming my reservation or accepting this agreement, I acknowledge that I have read, understood, and accepted the above terms and conditions. I understand that the selected activities are operated by independent third-party tour companies and not directly operated by JiGuang Tour. I voluntarily accept the inherent risks associated with my participation and agree to comply with the respective tour operator's safety instructions and participation requirements.";
 
+export const WINTER_GEAR_TERMS_SECTIONS = [
+  {
+    heading: "1. Ownership",
+    paragraphs: ["All rental equipment remains the property of JiGuang Tour."],
+  },
+  {
+    heading: "2. Rental Period & Return",
+    paragraphs: ["All rental equipment will be collected upon completion of the customer's final scheduled activity with JiGuang Tour. Late returns are subject to additional charges."],
+  },
+  {
+    heading: "3. Sizes & Availability",
+    paragraphs: ["All sizes, brands, colours, and models are subject to availability. Winter gear is designed with a loose fit to accommodate additional clothing layers. Size exchanges are only permitted when the equipment is too small, subject to availability."],
+  },
+  {
+    heading: "4. Proper Use, Damage & Loss",
+    paragraphs: ["Customers must use the rental equipment properly and follow staff instructions. Customers are responsible for loss, theft, misuse, or damage beyond normal wear and tear. Applicable repair or replacement costs will be charged."],
+  },
+  {
+    heading: "5. Cancellation & Refund",
+    paragraphs: ["All winter gear rental bookings are non-refundable, including cancellations, flight delays or cancellations, no-shows, early returns, and unused rental periods, except where otherwise required by law."],
+  },
+  {
+    heading: "6. Assumption of Risk & Liability",
+    paragraphs: ["Rental equipment does not guarantee complete protection against extreme cold, frostbite, hypothermia, slipping, or other winter-related risks. Customers are responsible for wearing appropriate clothing layers and using the equipment correctly."],
+  },
+] as const;
+
 export const CUSTOMER_TERMS_TEXT = [
   "JIGUANG TOUR",
   "4708 NWT Ltd. c/o JiGuang Tour",
@@ -139,6 +166,9 @@ export const CUSTOMER_TERMS_TEXT = [
   ...THIRD_PARTY_TERMS_SECTIONS.flatMap((section) => [section.heading, ...section.paragraphs]),
   "CUSTOMER ACKNOWLEDGEMENT & ACCEPTANCE",
   THIRD_PARTY_TERMS_ACCEPTANCE,
+  "WINTER GEAR RENTAL",
+  "TERMS & CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT",
+  ...WINTER_GEAR_TERMS_SECTIONS.flatMap((section) => [section.heading, ...section.paragraphs]),
   "JIGUANG TOUR",
   "159 Curry Drive, Yellowknife, NT, Canada X1A 0G4",
   "www.jiguang.ca",

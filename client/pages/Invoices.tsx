@@ -17,8 +17,8 @@ import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALO
 import { normalizeGroupId } from "../../shared/api";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
-import { CustomerTermsPage, ThirdPartyTermsPage } from "@/components/CustomerTermsPage";
-import { addCustomerTermsPage, addThirdPartyTermsPage } from "@/lib/customerTermsPdf";
+import { CustomerTermsPage, ThirdPartyTermsPage, WinterGearTermsPage } from "@/components/CustomerTermsPage";
+import { addCustomerTermsPage, addThirdPartyTermsPage, addWinterGearTermsPage } from "@/lib/customerTermsPdf";
 import {
   Dialog,
   DialogContent,
@@ -1400,6 +1400,7 @@ export default function Invoices() {
 
     addCustomerTermsPage(pdf);
     addThirdPartyTermsPage(pdf);
+    addWinterGearTermsPage(pdf);
     return pdf.output("blob");
   };
 
@@ -1894,6 +1895,16 @@ export default function Invoices() {
           .invoice-third-party-terms-page .invoice-terms-ack-title { margin: 0 !important; padding-top: 6px; }
           .invoice-third-party-terms-page .invoice-terms-acceptance-notice { margin: 0; font-size: 10px; line-height: 1.3; }
           .invoice-third-party-terms-page .invoice-terms-page-footer { margin-top: 0; }
+          .invoice-winter-gear-terms-page { display: grid !important; box-sizing: border-box; height: 10in; grid-template-rows: auto auto auto minmax(0, 1fr) auto; row-gap: 5px; break-inside: avoid; page-break-inside: avoid; }
+          .invoice-winter-gear-terms-page .invoice-terms-page-header { margin-bottom: 0; padding-bottom: 6px; }
+          .invoice-winter-gear-terms-page h2 { margin: 0; font-size: 14px; }
+          .invoice-winter-gear-terms-page h3 { margin: 0; font-size: 10px; }
+          .invoice-winter-gear-terms-page .invoice-winter-gear-terms-columns { display: grid; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+          .invoice-winter-gear-terms-page .invoice-winter-gear-terms-column { display: flex; min-height: 0; flex-direction: column; justify-content: space-between; }
+          .invoice-winter-gear-terms-page .invoice-terms-section { margin: 0; break-inside: avoid; }
+          .invoice-winter-gear-terms-page .invoice-terms-section h4 { margin: 0 0 5px; font-size: 10px; }
+          .invoice-winter-gear-terms-page .invoice-terms-section p { margin: 0; font-size: 11px; line-height: 1.45; }
+          .invoice-winter-gear-terms-page .invoice-terms-page-footer { margin-top: 0; }
           .invoice-remarks-print { font-size: 9px; line-height: 1.3; }
           .invoice-remarks-box { border-color: #b8c6cf !important; border-radius: 3px; padding: 6px !important; }
           .invoice-table { margin-top: 7px; }
@@ -2447,6 +2458,7 @@ export default function Invoices() {
         </article>
         <CustomerTermsPage />
         <ThirdPartyTermsPage />
+        <WinterGearTermsPage />
         </div>
       )}
 

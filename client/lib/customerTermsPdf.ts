@@ -1,5 +1,5 @@
 import type { jsPDF } from "jspdf";
-import { CUSTOMER_ACCEPTANCE_NOTICE, CUSTOMER_ACCEPTANCE_POINTS, CUSTOMER_ACKNOWLEDGEMENT, CUSTOMER_TERMS_SECTIONS, THIRD_PARTY_TERMS_ACCEPTANCE, THIRD_PARTY_TERMS_SECTIONS } from "../../shared/customerTerms";
+import { CUSTOMER_ACCEPTANCE_NOTICE, CUSTOMER_ACCEPTANCE_POINTS, CUSTOMER_ACKNOWLEDGEMENT, CUSTOMER_TERMS_SECTIONS, THIRD_PARTY_TERMS_ACCEPTANCE, THIRD_PARTY_TERMS_SECTIONS, WINTER_GEAR_TERMS_SECTIONS } from "../../shared/customerTerms";
 
 export function addCustomerTermsPage(pdf: jsPDF) {
   pdf.addPage();
@@ -153,6 +153,70 @@ export function addThirdPartyTermsPage(pdf: jsPDF) {
   pdf.setTextColor(28, 51, 63);
   const acceptanceLines = pdf.splitTextToSize(THIRD_PARTY_TERMS_ACCEPTANCE, contentWidth);
   pdf.text(acceptanceLines, margin, acknowledgementY + 15);
+
+  pdf.setDrawColor(206, 216, 221);
+  pdf.setLineWidth(0.5);
+  pdf.line(margin, footerY - 15, pageWidth - margin, footerY - 15);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(8.2);
+  pdf.text("JIGUANG TOUR", margin, footerY);
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(7.6);
+  pdf.text("159 Curry Drive, Yellowknife, NT, Canada X1A 0G4 · www.jiguang.ca", pageWidth - margin, footerY, { align: "right" });
+}
+
+export function addWinterGearTermsPage(pdf: jsPDF) {
+  pdf.addPage();
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 30;
+  const contentWidth = pageWidth - margin * 2;
+  const columnGap = 24;
+  const columnWidth = (contentWidth - columnGap) / 2;
+  const columnStartY = 122;
+  const footerY = pageHeight - 24;
+  const sectionSplit = 3;
+
+  pdf.setTextColor(28, 51, 63);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(15);
+  pdf.text("JIGUANG TOUR", margin, 42);
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(8);
+  pdf.text("4708 NWT Ltd. c/o JiGuang Tour", margin, 58);
+  pdf.setDrawColor(36, 75, 96);
+  pdf.setLineWidth(0.8);
+  pdf.line(margin, 68, pageWidth - margin, 68);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(12);
+  pdf.text("WINTER GEAR RENTAL", margin, 88);
+  pdf.setFontSize(9.5);
+  pdf.text("TERMS & CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT", margin, 104);
+
+  const renderSections = (sections: typeof WINTER_GEAR_TERMS_SECTIONS[number][], x: number) => {
+    let y = columnStartY;
+    for (const section of sections) {
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(11);
+      pdf.setTextColor(36, 75, 96);
+      const headingLines = pdf.splitTextToSize(section.heading, columnWidth);
+      pdf.text(headingLines, x, y);
+      y += headingLines.length * 13 + 3;
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(10.2);
+      pdf.setTextColor(28, 51, 63);
+      for (const paragraph of section.paragraphs) {
+        const lines = pdf.splitTextToSize(paragraph, columnWidth);
+        pdf.text(lines, x, y);
+        y += lines.length * 12.2 + 6;
+      }
+      y += 12;
+    }
+    return y;
+  };
+
+  renderSections(WINTER_GEAR_TERMS_SECTIONS.slice(0, sectionSplit), margin);
+  renderSections(WINTER_GEAR_TERMS_SECTIONS.slice(sectionSplit), margin + columnWidth + columnGap);
 
   pdf.setDrawColor(206, 216, 221);
   pdf.setLineWidth(0.5);
