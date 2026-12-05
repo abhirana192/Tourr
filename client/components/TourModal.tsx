@@ -727,23 +727,22 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-lg max-w-6xl w-full max-h-[92vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center p-6 border-b border-gray-300 sticky top-0 bg-white">
-          <h2 className="text-2xl font-bold text-gray-900">
-            {initialWalkInInvoice ? "Edit Walk-in Tour & Invoice" : tour ? "Edit Tour" : "Add Walk-in Tour & Invoice"}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 p-1"
-          >
-            <X size={24} />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-2 backdrop-blur-sm sm:p-5">
+      <div role="dialog" aria-modal="true" aria-labelledby="tour-modal-title" className="flex max-h-[92vh] min-h-0 w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl shadow-slate-950/25">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-7">
+          <div className="min-w-0">
+            <h2 id="tour-modal-title" className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
+              {initialWalkInInvoice ? "Edit Walk-in Tour & Invoice" : tour ? "Edit Tour" : "Add Walk-in Tour & Invoice"}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">{initialWalkInInvoice ? "Update guest details, invoice items, and payments." : tour ? "Update guest and schedule information." : "Create a walk-in booking with its invoice and payment details."}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close dialog" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
+            <X size={21} />
           </button>
         </div>
 
         {/* Form */}
-        {!tour && !initialWalkInInvoice && walkInStep === "package" ? <div className="space-y-5 p-6">
+        {!tour && !initialWalkInInvoice && walkInStep === "package" ? <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-7">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Choose a package</h3>
             <p className="mt-1 text-sm text-slate-600">Select a package or No package to continue to guest and invoice details.</p>
@@ -766,11 +765,11 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
             {selectedWalkInPackage.activityAlternatives && <label className="text-xs font-semibold text-slate-700">Included activity<select value={walkInPackageActivityChoice} onChange={(event) => setWalkInPackageActivityChoice(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal">{selectedWalkInPackage.activityAlternatives.map((activity) => <option key={activity} value={activity}>{activity}</option>)}</select></label>}
             <p className="text-sm font-semibold text-slate-800 sm:col-span-2 lg:col-span-4">{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(getTourPackagePrice(selectedWalkInPackage.id, walkInDurationId, walkInOccupancyId, walkInPackageAccommodation))} per guest</p>
           </section>}
-          <div className="flex justify-end gap-3 border-t border-slate-200 pt-5">
+          <div className="sticky bottom-0 z-10 -mx-5 flex justify-end gap-3 border-t border-slate-200 bg-white/95 px-5 py-4 backdrop-blur sm:-mx-7 sm:px-7">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
             <Button type="button" onClick={continueWalkIn} disabled={!walkInPackageChoice}>Continue to guest details</Button>
           </div>
-        </div> : <form onSubmit={handleSubmit} className="space-y-6 p-6">
+        </div> : <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-7">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
             <div className="md:col-span-2 border-b border-slate-200 pb-2">
               <h3 className="text-sm font-bold text-slate-900">Booking</h3>
@@ -1206,7 +1205,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
           </Dialog>
 
           {/* Footer */}
-          <div className="flex justify-end gap-3 border-t border-gray-300 pt-6">
+          <div className="sticky bottom-0 z-10 -mx-5 flex justify-end gap-3 border-t border-slate-200 bg-white/95 px-5 py-4 backdrop-blur sm:-mx-7 sm:px-7">
             <Button
               type="button"
               onClick={onClose}
