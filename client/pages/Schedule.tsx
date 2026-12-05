@@ -335,6 +335,7 @@ export default function Schedule() {
   const [searchName, setSearchName] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTour, setEditingTour] = useState<Tour | null>(null);
+  const [editingWalkInInvoice, setEditingWalkInInvoice] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [tourToDelete, setTourToDelete] = useState<string | null>(null);
@@ -479,6 +480,7 @@ export default function Schedule() {
 
   const handleAddTour = async (tourData: Omit<Tour, "id" | "invoice">, walkInInvoice?: Record<string, unknown>) => {
     setPendingStatusChange(null);
+    setEditingWalkInInvoice(null);
     setIsModalOpen(false);
     setPendingTourData({
       tourData,
@@ -489,11 +491,12 @@ export default function Schedule() {
     setEmailDialogOpen(true);
   };
 
-  const handleUpdateTour = async (id: string, tourData: Omit<Tour, "id" | "invoice">) => {
+  const handleUpdateTour = async (id: string, tourData: Omit<Tour, "id" | "invoice">, walkInInvoice?: Record<string, unknown>) => {
     setPendingStatusChange(null);
     setIsModalOpen(false);
     setPendingTourData({
       tourData,
+      walkInInvoice,
       tourId: id,
       operation: "update",
       tourName: tourData.name,
@@ -560,6 +563,12 @@ export default function Schedule() {
             headers,
             body: JSON.stringify(payload),
           });
+        } else if (pendingTourData.walkInInvoice) {
+          response = await fetch(`/api/walk-in-invoices/${encodeURIComponent(String(pendingTourData.walkInInvoice.id || ""))}`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({ tour: payload, invoice: pendingTourData.walkInInvoice }),
+          });
         } else {
           response = await fetch(`/api/tours/${pendingTourData.tourId}`, {
             method: "PUT",
@@ -579,11 +588,13 @@ export default function Schedule() {
         }
 
         if (pendingTourData.operation === "create" && pendingTourData.walkInInvoice) {
-          setTours([...tours, result.tour]);
+          setTours((current) => [...current, result.tour]);
         } else if (pendingTourData.operation === "create") {
-          setTours([...tours, result]);
+          setTours((current) => [...current, result]);
+        } else if (pendingTourData.walkInInvoice && result.tour) {
+          setTours((current) => current.map((tour) => tour.id === pendingTourData.tourId ? result.tour : tour));
         } else {
-          setTours(tours.map((tour) => (tour.id === pendingTourData.tourId ? result : tour)));
+          setTours((current) => current.map((tour) => (tour.id === pendingTourData.tourId ? result : tour)));
         }
 
         if (result.emailSent) {
@@ -629,6 +640,19 @@ export default function Schedule() {
     } finally {
       setLoadingWalkInInvoiceId("");
     }
+  };
+
+  const editSavedWalkInInvoice = () => {
+    if (!savedWalkInInvoice) return;
+    const linkedTour = tours.find((tour) => tour.id === String(savedWalkInInvoice.tourId || ""));
+    if (!linkedTour) {
+      toast.error("The linked Schedule tour could not be found");
+      return;
+    }
+    setWalkInInvoiceActionsOpen(false);
+    setEditingTour(linkedTour);
+    setEditingWalkInInvoice(savedWalkInInvoice);
+    setIsModalOpen(true);
   };
 
   const downloadWalkInInvoice = async () => {
@@ -759,6 +783,7 @@ export default function Schedule() {
   };
 
   const handleEditClick = (tour: Tour) => {
+    setEditingWalkInInvoice(null);
     setEditingTour(tour);
     setIsModalOpen(true);
   };
@@ -766,6 +791,7 @@ export default function Schedule() {
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setEditingTour(null);
+    setEditingWalkInInvoice(null);
   };
 
   const handlePrintClick = () => {
@@ -1116,6 +1142,7 @@ export default function Schedule() {
           <Button
             onClick={() => {
               setEditingTour(null);
+              setEditingWalkInInvoice(null);
               setIsModalOpen(true);
             }}
             className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 text-sm py-1 px-3"
@@ -1376,12 +1403,13 @@ export default function Schedule() {
       <TourModal
         isOpen={isModalOpen}
         tour={editingTour}
+        initialWalkInInvoice={editingWalkInInvoice}
         associatedInvoiceNumbers={editingTour ? getTourInvoiceNumbers(editingTour, savedInvoices) : []}
         existingTours={safeTours}
         onClose={handleCloseModal}
         onSubmit={
           editingTour
-            ? (data) => handleUpdateTour(editingTour.id, data)
+            ? (data, invoice) => handleUpdateTour(editingTour.id, data, invoice)
             : handleAddTour
         }
       />
@@ -1544,6 +1572,7 @@ export default function Schedule() {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setWalkInInvoiceActionsOpen(false)}>Done</Button>
+            <Button type="button" variant="outline" onClick={editSavedWalkInInvoice}>Edit invoice</Button>
             <Button type="button" onClick={() => void emailWalkInInvoice()} disabled={sendingWalkInInvoice || !/^\S+@\S+\.\S+$/.test(walkInInvoiceRecipient.trim())}>{sendingWalkInInvoice ? "Sending…" : <><Mail className="mr-2 h-4 w-4" />Email invoice</>}</Button>
           </DialogFooter>
         </DialogContent>

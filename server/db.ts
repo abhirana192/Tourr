@@ -548,7 +548,7 @@ export async function createTour(data: any, persist = true): Promise<any> {
   return getTourById(tour.id);
 }
 
-export async function updateTour(id: string, updates: any) {
+export async function updateTour(id: string, updates: any, persist = true) {
   const database = await getDatabase();
   const current = await getTourById(id);
   if (!current) return null;
@@ -591,7 +591,7 @@ export async function updateTour(id: string, updates: any) {
     }
   }
 
-  saveDatabase();
+  if (persist) saveDatabase();
   return getTourById(id);
 }
 
@@ -1159,6 +1159,40 @@ export async function createWalkInInvoice(tourData: Record<string, unknown>, inv
       customerName,
       customerEmail: tourDataWithIdentity.email,
       guestCount: tourDataWithIdentity.pax,
+    }, false);
+    database.run("COMMIT");
+  } catch (error) {
+    database.run("ROLLBACK");
+    throw error;
+  }
+  saveDatabase();
+  return { tour: await getTourById(tourId), invoice: savedInvoice };
+}
+
+export async function updateWalkInInvoice(invoiceId: string, tourData: Record<string, unknown>, invoiceData: Record<string, unknown>) {
+  const database = await getDatabase();
+  const existing = queryOne<{ tour_id: string; invoice_number: string; document_json: string }>(
+    database,
+    "SELECT tour_id, invoice_number, document_json FROM invoices WHERE id = ? AND document_type = 'invoice'",
+    [invoiceId],
+  );
+  if (!existing?.tour_id) throw new Error("Walk-in invoice not found");
+  const tourId = existing.tour_id;
+  if (!(await getTourById(tourId))) throw new Error("Walk-in tour not found");
+  const existingDocument = JSON.parse(existing.document_json);
+  if (!existingDocument.walkInCreatedBy) throw new Error("Invoice was not created from a walk-in booking");
+
+  database.run("BEGIN TRANSACTION");
+  let savedInvoice: Awaited<ReturnType<typeof saveInvoice>>;
+  try {
+    await updateTour(tourId, tourData, false);
+    savedInvoice = await saveInvoice({
+      ...invoiceData,
+      id: invoiceId,
+      documentType: "invoice",
+      invoiceNumber: existing.invoice_number,
+      tourId,
+      walkInCreatedBy: existingDocument.walkInCreatedBy,
     }, false);
     database.run("COMMIT");
   } catch (error) {

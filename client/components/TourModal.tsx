@@ -134,13 +134,14 @@ const walkInTerms = "Booking Payment Policy:\nA full payment or a 50% deposit is
 interface TourModalProps {
   isOpen: boolean;
   tour: Tour | null;
+  initialWalkInInvoice?: Record<string, unknown> | null;
   associatedInvoiceNumbers?: string[];
   existingTours?: Array<Pick<Tour, "id" | "group_id">>;
   onClose: () => void;
   onSubmit: (tour: Omit<Tour, "id" | "invoice">, invoice?: WalkInInvoice) => void;
 }
 
-export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [], existingTours = [], onClose, onSubmit }: TourModalProps) {
+export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, associatedInvoiceNumbers = [], existingTours = [], onClose, onSubmit }: TourModalProps) {
   const [formData, setFormData] = useState<Omit<Tour, "id" | "invoice">>({
     start_date: "",
     language: "",
@@ -383,6 +384,31 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
         notes[key] = activityDetail.notes;
       });
       setActivityNotes(notes);
+      if (initialWalkInInvoice) {
+        const invoice = initialWalkInInvoice as Partial<WalkInInvoice> & { id?: string; tourId?: string };
+        setWalkInStep("details");
+        setWalkInPackageChoice(invoice.winterPackageId || "none");
+        setWalkInDurationId(invoice.winterPackageDurationId || "");
+        setWalkInOccupancyId(invoice.winterPackageOccupancyId || TOUR_PACKAGE_OCCUPANCIES[0].id);
+        setWalkInPackageAccommodation(invoice.winterPackageAccommodation || TOUR_PACKAGE_ACCOMMODATIONS[0]);
+        setWalkInPackageActivityChoice(invoice.winterPackageActivityChoice || "");
+        setWalkInCompanyName(invoice.companyName || "JiGuang Tour");
+        setWalkInCompanyAddress(invoice.companyAddress || "");
+        setWalkInCompanyPhones(invoice.companyPhones || "");
+        setWalkInCompanyEmail(invoice.companyEmail || "");
+        setWalkInGstNumber(invoice.gstNumber || "");
+        setWalkInInvoiceDate(invoice.invoiceDate || localDate());
+        setWalkInYourRef(invoice.yourRef || "");
+        setWalkInOrderRep(invoice.orderRep || "");
+        setWalkInOrderRef(invoice.orderRef || "");
+        setWalkInDescription(invoice.description || "");
+        setWalkInPeriodStart(invoice.periodStart || rest.start_date || "");
+        setWalkInPeriodEnd(invoice.periodEnd || "");
+        setWalkInRemarks(invoice.remarks || "");
+        setWalkInTermsText(invoice.terms || walkInTerms);
+        setWalkInItems(Array.isArray(invoice.items) && invoice.items.length ? invoice.items.map((item) => ({ ...item, id: item.id || walkInId(), quantity: Number(item.quantity) || 0, unitPrice: Number(item.unitPrice) || 0, discount: Number(item.discount) || 0 })) : [emptyWalkInInvoiceItem()]);
+        setWalkInPayments(Array.isArray(invoice.payments) ? invoice.payments : []);
+      }
     } else {
       setWalkInStep("package");
       setWalkInPackageChoice("");
@@ -449,7 +475,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       setDepartureTime("");
       setDepartureFlight("");
     }
-  }, [tour, isOpen]);
+  }, [tour, initialWalkInInvoice, isOpen]);
 
   useEffect(() => {
     setHotelStays((current) => {
@@ -632,7 +658,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
       ...(updatedSchedule && { activity_schedule: updatedSchedule }),
     };
 
-    if (!tour) {
+    if (!tour || initialWalkInInvoice) {
       const invoiceItems = walkInItems.filter((item) => item.description.trim());
       if (!invoiceItems.length) {
         alert("Add at least one activity or package item before creating the invoice");
@@ -646,7 +672,8 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
         companyEmail: walkInCompanyEmail,
         gstNumber: walkInGstNumber,
         invoiceDate: walkInInvoiceDate,
-        invoiceNumber: "",
+        invoiceNumber: initialWalkInInvoice?.invoiceNumber ? String(initialWalkInInvoice.invoiceNumber) : "",
+        ...(initialWalkInInvoice?.id ? { id: String(initialWalkInInvoice.id), tourId: String(initialWalkInInvoice.tourId || tour?.id || "") } : {}),
         yourRef: walkInYourRef,
         orderRep: walkInOrderRep,
         orderRef: walkInOrderRef,
@@ -705,7 +732,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
         {/* Header */}
         <div className="flex justify-between items-center p-6 border-b border-gray-300 sticky top-0 bg-white">
           <h2 className="text-2xl font-bold text-gray-900">
-            {tour ? "Edit Tour" : "Add Walk-in Tour & Invoice"}
+            {initialWalkInInvoice ? "Edit Walk-in Tour & Invoice" : tour ? "Edit Tour" : "Add Walk-in Tour & Invoice"}
           </h2>
           <button
             onClick={onClose}
@@ -716,7 +743,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
         </div>
 
         {/* Form */}
-        {!tour && walkInStep === "package" ? <div className="space-y-5 p-6">
+        {!tour && !initialWalkInInvoice && walkInStep === "package" ? <div className="space-y-5 p-6">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Choose a package</h3>
             <p className="mt-1 text-sm text-slate-600">Select a package or No package to continue to guest and invoice details.</p>
@@ -769,7 +796,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               <div className="min-h-10 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
                 {associatedInvoiceNumbers.length > 0 ? associatedInvoiceNumbers.join(", ") : tour ? "Not assigned yet" : "Automatically assigned when saved"}
               </div>
-              <p className="mt-1 text-xs text-gray-500">{tour ? "Assign or change invoices on the Invoices page." : "This walk-in will receive a JGT invoice number."}</p>
+              <p className="mt-1 text-xs text-gray-500">{initialWalkInInvoice ? "This saved walk-in invoice can be edited from Schedule." : tour ? "Assign or change other invoices on the Invoices page." : "This walk-in will receive a JGT invoice number."}</p>
             </div>
 
             <div>
@@ -777,13 +804,13 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               <Input
                 type="text"
                 name="payment"
-                value={tour ? formData.payment : walkInBalance.toFixed(2)}
+                value={initialWalkInInvoice || !tour ? walkInBalance.toFixed(2) : formData.payment}
                 onChange={handleChange}
-                readOnly={!tour}
+                readOnly={!tour || Boolean(initialWalkInInvoice)}
                 placeholder="Amount still due"
                 className="border border-gray-300 rounded px-3 py-2 w-full read-only:bg-gray-100"
               />
-              <p className="mt-1 text-xs text-gray-500">{tour ? "Invoice saves update this amount automatically. You can also edit it here." : "Calculated from the invoice total and recorded payments."}</p>
+              <p className="mt-1 text-xs text-gray-500">{tour && !initialWalkInInvoice ? "Invoice saves update this amount automatically. You can also edit it here." : "Calculated from the invoice total and recorded payments."}</p>
             </div>
 
             <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
@@ -1117,10 +1144,10 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
             </div>
           </div>
 
-          {!tour && <section className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+          {(!tour || initialWalkInInvoice) && <section className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h3 className="text-lg font-bold text-slate-900">Invoice details</h3><p className="mt-1 text-sm text-slate-600">This creates an official invoice and links it to the Schedule tour. Invoice number is assigned when saved.</p></div>
-              <Button type="button" variant="outline" size="sm" onClick={() => setWalkInStep("package")}>Change package</Button>
+              <div><h3 className="text-lg font-bold text-slate-900">Invoice details</h3><p className="mt-1 text-sm text-slate-600">{initialWalkInInvoice ? "Edit the saved invoice and its linked Schedule tour." : "This creates an official invoice and links it to the Schedule tour. Invoice number is assigned when saved."}</p></div>
+              {!initialWalkInInvoice && <Button type="button" variant="outline" size="sm" onClick={() => setWalkInStep("package")}>Change package</Button>}
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <label className="text-sm font-medium">Invoice date<Input type="date" value={walkInInvoiceDate} onChange={(event) => setWalkInInvoiceDate(event.target.value)} className="mt-1 bg-white" required /></label>
@@ -1192,7 +1219,7 @@ export default function TourModal({ isOpen, tour, associatedInvoiceNumbers = [],
               type="submit"
               className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
             >
-              {tour ? "Update Tour" : "Create Tour & Invoice"}
+              {initialWalkInInvoice ? "Save Tour & Invoice" : tour ? "Update Tour" : "Create Tour & Invoice"}
             </Button>
           </div>
         </form>}
