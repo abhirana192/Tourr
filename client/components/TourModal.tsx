@@ -143,7 +143,7 @@ interface TourModalProps {
 
 export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, associatedInvoiceNumbers = [], existingTours = [], onClose, onSubmit }: TourModalProps) {
   const [formData, setFormData] = useState<Omit<Tour, "id" | "invoice">>({
-    start_date: "",
+    start_date: localDate(),
     language: "",
     name: "",
     email: "",
@@ -433,7 +433,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
       setWalkInItems([emptyWalkInInvoiceItem()]);
       setWalkInPayments([]);
       setFormData({
-        start_date: "",
+        start_date: localDate(),
         language: "",
     name: "",
     email: "",
