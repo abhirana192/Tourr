@@ -29,7 +29,7 @@ export function CustomerTermsPage() {
 }
 
 export function ThirdPartyTermsPage() {
-  return <section className="invoice-terms-page" aria-label="Third-party tour terms and acknowledgement">
+  return <section className="invoice-terms-page invoice-third-party-terms-page" aria-label="Third-party tour terms and acknowledgement">
     <header className="invoice-terms-page-header">
       <strong>JIGUANG TOUR</strong>
       <span>4708 NWT Ltd. c/o JiGuang Tour</span>

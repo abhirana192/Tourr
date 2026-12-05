@@ -101,7 +101,7 @@ export function addThirdPartyTermsPage(pdf: jsPDF) {
   const columnWidth = (contentWidth - columnGap) / 2;
   const columnStartY = 119;
   const footerY = pageHeight - 24;
-  const sectionSplit = Math.ceil(THIRD_PARTY_TERMS_SECTIONS.length / 2);
+  const sectionSplit = Math.floor(THIRD_PARTY_TERMS_SECTIONS.length / 2);
 
   pdf.setTextColor(28, 51, 63);
   pdf.setFont("helvetica", "bold");
@@ -123,36 +123,36 @@ export function addThirdPartyTermsPage(pdf: jsPDF) {
     let y = columnStartY;
     for (const section of sections) {
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(9);
+      pdf.setFontSize(11.3);
       pdf.setTextColor(36, 75, 96);
       const headingLines = pdf.splitTextToSize(section.heading, columnWidth);
       pdf.text(headingLines, x, y);
-      y += headingLines.length * 10 + 2;
+      y += headingLines.length * 12.3 + 2;
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8.2);
+      pdf.setFontSize(10.3);
       pdf.setTextColor(28, 51, 63);
       for (const paragraph of section.paragraphs) {
         const lines = pdf.splitTextToSize(paragraph, columnWidth);
         pdf.text(lines, x, y);
-        y += lines.length * 9.4 + 3;
+        y += lines.length * 12.2 + 8;
       }
-      y += 5;
+      y += 10;
     }
     return y;
   };
 
   const leftEnd = renderSections(THIRD_PARTY_TERMS_SECTIONS.slice(0, sectionSplit), margin);
   const rightEnd = renderSections(THIRD_PARTY_TERMS_SECTIONS.slice(sectionSplit), margin + columnWidth + columnGap);
-  const acknowledgementY = Math.max(leftEnd, rightEnd) + 5;
+  const acknowledgementY = Math.max(leftEnd, rightEnd) + 8;
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(9);
+  pdf.setFontSize(10.3);
   pdf.setTextColor(36, 75, 96);
   pdf.text("CUSTOMER ACKNOWLEDGEMENT & ACCEPTANCE", margin, acknowledgementY);
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8.2);
+  pdf.setFontSize(10.3);
   pdf.setTextColor(28, 51, 63);
   const acceptanceLines = pdf.splitTextToSize(THIRD_PARTY_TERMS_ACCEPTANCE, contentWidth);
-  pdf.text(acceptanceLines, margin, acknowledgementY + 13);
+  pdf.text(acceptanceLines, margin, acknowledgementY + 15);
 
   pdf.setDrawColor(206, 216, 221);
   pdf.setLineWidth(0.5);

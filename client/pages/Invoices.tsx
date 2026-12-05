@@ -1882,6 +1882,14 @@ export default function Invoices() {
           .invoice-terms-acceptance-notice { margin-bottom: 5px; }
           .invoice-terms-acceptance-points { gap: 5px 15px; }
           .invoice-terms-page-footer { margin-top: 11px; padding-top: 8px; font-size: 8px; }
+          .invoice-third-party-terms-page h2 { margin-bottom: 7px; font-size: 15px; }
+          .invoice-third-party-terms-page h3 { margin-bottom: 13px; font-size: 11px; }
+          .invoice-third-party-terms-page .invoice-terms-columns { column-gap: 24px; }
+          .invoice-third-party-terms-page .invoice-terms-section { margin-bottom: 12px; }
+          .invoice-third-party-terms-page .invoice-terms-section h4 { margin-bottom: 4px; font-size: 10px; }
+          .invoice-third-party-terms-page .invoice-terms-section p { margin-bottom: 6px; font-size: 11px; line-height: 1.35; }
+          .invoice-third-party-terms-page .invoice-terms-acceptance-notice { font-size: 11px; line-height: 1.35; }
+          .invoice-third-party-terms-page .invoice-terms-page-footer { margin-top: 16px; }
           .invoice-remarks-print { font-size: 9px; line-height: 1.3; }
           .invoice-remarks-box { border-color: #b8c6cf !important; border-radius: 3px; padding: 6px !important; }
           .invoice-table { margin-top: 7px; }
