@@ -5,12 +5,12 @@ export function addCustomerTermsPage(pdf: jsPDF) {
   pdf.addPage();
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
-  const margin = 34;
+  const margin = 30;
   const contentWidth = pageWidth - margin * 2;
-  const columnGap = 18;
+  const columnGap = 20;
   const columnWidth = (contentWidth - columnGap) / 2;
   const columnStartY = 104;
-  const footerY = pageHeight - margin;
+  const footerY = pageHeight - 24;
   const sectionSplit = Math.ceil(CUSTOMER_TERMS_SECTIONS.length / 2);
 
   pdf.setTextColor(28, 51, 63);
@@ -35,52 +35,54 @@ export function addCustomerTermsPage(pdf: jsPDF) {
     let y = columnStartY;
     for (const section of sections) {
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(8.3);
+      pdf.setFontSize(8.6);
+      pdf.setTextColor(36, 75, 96);
       const headingLines = pdf.splitTextToSize(section.heading, columnWidth);
       pdf.text(headingLines, x, y);
-      y += headingLines.length * 9.2 + 1;
+      y += headingLines.length * 9.6 + 2;
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(7.5);
+      pdf.setFontSize(7.7);
+      pdf.setTextColor(28, 51, 63);
       for (const paragraph of section.paragraphs) {
         const lines = pdf.splitTextToSize(paragraph, columnWidth);
         pdf.text(lines, x, y);
-        y += lines.length * 8.4 + 1.5;
+        y += lines.length * 8.6 + 2;
       }
       for (const bullet of section.bullets || []) {
-        const lines = pdf.splitTextToSize(`- ${bullet}`, columnWidth - 5);
-        pdf.text(lines, x + 5, y);
-        y += lines.length * 8.4 + 1;
+        const lines = pdf.splitTextToSize(`- ${bullet}`, columnWidth - 7);
+        pdf.text(lines, x + 7, y);
+        y += lines.length * 8.6 + 2;
       }
       for (const paragraph of section.closing || []) {
         const lines = pdf.splitTextToSize(paragraph, columnWidth);
         pdf.text(lines, x, y);
-        y += lines.length * 8.4 + 1.5;
+        y += lines.length * 8.6 + 2;
       }
-      y += 1.5;
+      y += 2.5;
     }
     return y;
   };
 
   const leftEnd = renderSections(CUSTOMER_TERMS_SECTIONS.slice(0, sectionSplit), margin);
   const rightEnd = renderSections(CUSTOMER_TERMS_SECTIONS.slice(sectionSplit), margin + columnWidth + columnGap);
-  let acknowledgementY = Math.max(leftEnd, rightEnd) + 3;
+  let acknowledgementY = Math.max(leftEnd, rightEnd) + 4;
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(8.3);
+  pdf.setFontSize(8.6);
   pdf.text(CUSTOMER_ACKNOWLEDGEMENT, margin, acknowledgementY);
   acknowledgementY += 9;
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(7.5);
+  pdf.setFontSize(7.7);
   const noticeLines = pdf.splitTextToSize(CUSTOMER_ACCEPTANCE_NOTICE, contentWidth);
   pdf.text(noticeLines, margin, acknowledgementY);
-  acknowledgementY += noticeLines.length * 8.7 + 2;
-  const acknowledgementColumnWidth = (contentWidth - 12) / 2;
+  acknowledgementY += noticeLines.length * 9 + 2;
+  const acknowledgementColumnWidth = (contentWidth - 18) / 2;
   const acknowledgementColumnEnds = [acknowledgementY, acknowledgementY];
   CUSTOMER_ACCEPTANCE_POINTS.forEach((point, index) => {
     const column = index < 4 ? 0 : 1;
-    const x = margin + column * (acknowledgementColumnWidth + 12);
-    const lines = pdf.splitTextToSize(`- ${point}`, acknowledgementColumnWidth - 4);
+    const x = margin + column * (acknowledgementColumnWidth + 18);
+    const lines = pdf.splitTextToSize(`- ${point}`, acknowledgementColumnWidth - 6);
     pdf.text(lines, x, acknowledgementColumnEnds[column]);
-    acknowledgementColumnEnds[column] += lines.length * 8.7 + 1.5;
+    acknowledgementColumnEnds[column] += lines.length * 9 + 2;
   });
 
   pdf.setDrawColor(206, 216, 221);
