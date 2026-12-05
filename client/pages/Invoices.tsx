@@ -1279,7 +1279,16 @@ export default function Invoices() {
     };
 
     const logo = invoicePaperRef.current?.querySelector<HTMLImageElement>(".invoice-logo");
-    if (logo?.complete && logo.naturalWidth > 0) pdf.addImage(logo, "WEBP", margin, 23, 132, 42);
+    if (logo?.complete && logo.naturalWidth > 0) {
+      const canvas = document.createElement("canvas");
+      canvas.width = logo.naturalWidth;
+      canvas.height = logo.naturalHeight;
+      const context = canvas.getContext("2d");
+      if (context) {
+        context.drawImage(logo, 0, 0);
+        pdf.addImage(canvas.toDataURL("image/png"), "PNG", margin, 23, 132, 42);
+      }
+    }
     text(invoice.companyName, margin, 78, companyWidth, 14, true);
     text(invoice.companyAddress, margin, 91, companyWidth, 8, false, muted);
     text(invoice.companyPhones, margin, 102, companyWidth, 8, false, muted);
@@ -2258,7 +2267,7 @@ export default function Invoices() {
           <fieldset disabled={readOnlyMode} className="m-0 min-w-0 border-0 p-0">
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
             <div className="invoice-company-block">
-              <img src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="JiGuang Tour logo" className="invoice-logo h-[56px] w-[190px] object-contain object-left" />
+              <img crossOrigin="anonymous" src="https://cdn.builder.io/api/v1/image/assets%2F009a270434b94ee6bd377e5857c4f325%2Fe258920ba0ea4a8e95e9472be8b9c602?format=webp&width=800" alt="JiGuang Tour logo" className="invoice-logo h-[56px] w-[190px] object-contain object-left" />
               <div className="invoice-company-details min-w-0">
                 <input aria-label="Company name" value={invoice.companyName} onChange={(event) => updateInvoice("companyName", event.target.value)} className={`invoice-field invoice-company-name ${invoice.companyName.trim().toLowerCase() === "jiguang tour" ? "no-print" : ""} !p-0 text-xl font-extrabold tracking-tight`} />
                 <input aria-label="Company address" value={invoice.companyAddress} onChange={(event) => updateInvoice("companyAddress", event.target.value)} className="invoice-field !p-0 text-xs" />
