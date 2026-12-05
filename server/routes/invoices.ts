@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { createWalkInInvoice as createWalkInInvoiceInSqlite, deleteInvoice as deleteInvoiceFromSqlite, deleteQuotationPreset as deleteQuotationPresetFromSqlite, getInvoicePaymentReceipt, getInvoices as getInvoicesFromSqlite, getQuotationPresets as getQuotationPresetsFromSqlite, getTourById, saveInvoice as saveInvoiceToSqlite, saveQuotationPreset as saveQuotationPresetToSqlite, updateQuotationStatus as updateQuotationStatusInSqlite, updateWalkInInvoice as updateWalkInInvoiceInSqlite } from "../db";
 import { sendInvoiceEmail, sendNotificationEmail, type EmailNotification } from "../email";
 import { getSessionFromRequest } from "./auth";
+import { invoicePaymentTotal } from "../../shared/invoicePayments";
 
 const getAdminSession = (req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1]) => {
   const session = getSessionFromRequest(req);
@@ -30,6 +31,7 @@ export const getInvoiceReferences: RequestHandler = async (req, res) => {
       invoiceNumber: invoice.invoiceNumber || "",
       customerName: invoice.customerName || "",
       customerEmail: invoice.customerEmail || "",
+      paidAmount: (Number(invoice.paymentCredit) || 0) + invoicePaymentTotal(invoice.payments),
       scheduleActionsAvailable: Boolean(invoice.walkInCreatedBy && (session.role === "admin" || session.role === "staff" && invoice.walkInCreatedBy === session.userId)),
     })));
   } catch (error) {

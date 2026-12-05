@@ -177,14 +177,16 @@ const getHotelStaySummary = (tour: Tour) => {
   return tour.accommodation || "-";
 };
 
-const paymentStatus = (value?: string | null) => {
+const paymentStatus = (value?: string | null, paidAmount = 0) => {
   const payment = String(value ?? "").trim();
   if (!payment) return "-";
   const amount = Number(payment);
   if (!Number.isFinite(amount)) return payment;
-  if (amount > 0) return `Still needs to pay $${amount.toFixed(2)}`;
-  if (amount < 0) return `Credit balance $${Math.abs(amount).toFixed(2)}`;
-  return "No balance due";
+  const paid = Number(paidAmount) || 0;
+  const paidLabel = paid > 0 ? `Paid $${paid.toFixed(2)} · ` : paid < 0 ? `Net refunded $${Math.abs(paid).toFixed(2)} · ` : "";
+  if (amount > 0) return `${paidLabel}Still needs to pay $${amount.toFixed(2)}`;
+  if (amount < 0) return `${paidLabel}Credit balance $${Math.abs(amount).toFixed(2)}`;
+  return paid > 0 ? `${paidLabel}Paid in full` : "No balance due";
 };
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
@@ -219,7 +221,11 @@ const getTourMembers = (tour: Tour) => getTourFlightGroups(tour)
   .map((member) => formatScheduleMemberName(member.trim()))
   .filter(Boolean);
 
-type SavedInvoice = { id: string; tourId: string; invoiceNumber: string; customerName: string; customerEmail: string; scheduleActionsAvailable: boolean };
+type SavedInvoice = { id: string; tourId: string; invoiceNumber: string; customerName: string; customerEmail: string; paidAmount: number; scheduleActionsAvailable: boolean };
+
+const getTourPaidAmount = (tour: Tour, invoices: SavedInvoice[]) => invoices
+  .filter((invoice) => invoice.tourId === tour.id)
+  .reduce((total, invoice) => total + (Number(invoice.paidAmount) || 0), 0);
 
 const getTourInvoiceNumbers = (tour: Tour, invoices: SavedInvoice[]) => {
   const customerName = `${tour.leader_first_name || ""} ${tour.leader_last_name || ""}`.trim().toLowerCase() || (tour.leader || tour.name || "").trim().toLowerCase();
@@ -847,7 +853,7 @@ export default function Schedule() {
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.dog_sledging}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.snowmobile_atv}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.aurora_village}</td>
-          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(paymentStatus(tour.payment))}</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(paymentStatus(tour.payment, getTourPaidAmount(tour, savedInvoices)))}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.reservation_number}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.remarks}</td>
         </tr>
@@ -1007,7 +1013,7 @@ export default function Schedule() {
         activityCell("snowmobile_atv"),
         activityCell("aurora_village"),
         activityCell("aurora_village_activity"),
-        paymentStatus(tour.payment),
+        paymentStatus(tour.payment, getTourPaidAmount(tour, savedInvoices)),
         tour.reservation_number,
         tour.remarks,
         tour.is_cancelled ? "CANCELLED" : "Active",
@@ -1361,7 +1367,7 @@ export default function Schedule() {
                           </td>
                         );
                       })()}
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{paymentStatus(tour.payment)}</td>
+                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{paymentStatus(tour.payment, getTourPaidAmount(tour, savedInvoices))}</td>
                       <td className="px-1 py-1 text-[9px] font-mono tracking-tight text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap" title={tour.reservation_number}>{tour.reservation_number}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.remarks}</td>
                       <td className="px-1 py-1 text-[10px] border-r border-gray-300 min-w-20 whitespace-nowrap">{tour.is_cancelled ? <span className="rounded bg-red-200 px-1 font-bold text-red-800">CANCELLED</span> : "Active"}</td>
