@@ -32,6 +32,7 @@ export const getInvoiceReferences: RequestHandler = async (req, res) => {
       customerName: invoice.customerName || "",
       customerEmail: invoice.customerEmail || "",
       paidAmount: (Number(invoice.paymentCredit) || 0) + invoicePaymentTotal(invoice.payments),
+      isWalkIn: Boolean(invoice.walkInCreatedBy),
       scheduleActionsAvailable: Boolean(invoice.walkInCreatedBy && (session.role === "admin" || session.role === "staff" && invoice.walkInCreatedBy === session.userId)),
     })));
   } catch (error) {
