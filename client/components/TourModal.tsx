@@ -740,6 +740,19 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
             <X size={21} />
           </button>
         </div>
+        {(!tour || initialWalkInInvoice) && <div role="group" aria-label="Walk-in booking progress" className="shrink-0 border-b border-slate-200 bg-slate-50/90 px-5 py-3 sm:px-7">
+          <div className="mx-auto flex max-w-xl items-center">
+            {([ ["package", "Package"], ["details", "Guest & invoice"] ] as const).map(([step, label], index) => {
+              const complete = initialWalkInInvoice ? step === "package" : walkInStep === "details" && step === "package";
+              const active = !complete && (initialWalkInInvoice ? step === "details" : walkInStep === step);
+              return <div key={step} aria-current={active ? "step" : undefined} className={`flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold sm:text-sm ${active ? "text-blue-700" : complete ? "text-emerald-700" : "text-slate-400"}`}>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs ${active ? "border-blue-600 bg-blue-600 text-white" : complete ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white"}`}>{complete ? <Check size={14} /> : index + 1}</span>
+                <span className="truncate">{label}</span>
+                {index === 0 && <span className={`mx-2 h-px min-w-6 flex-1 sm:mx-4 ${complete ? "bg-emerald-400" : "bg-slate-200"}`} />}
+              </div>;
+            })}
+          </div>
+        </div>}
 
         {/* Form */}
         {!tour && !initialWalkInInvoice && walkInStep === "package" ? <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-7">
@@ -748,11 +761,11 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
             <p className="mt-1 text-sm text-slate-600">Select a package or No package to continue to guest and invoice details.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <button type="button" onClick={() => selectWalkInPackage("none")} className={`min-h-28 rounded-xl border p-4 text-left transition-colors ${walkInPackageChoice === "none" ? "border-blue-600 bg-blue-50 ring-2 ring-blue-200" : "border-slate-200 hover:border-slate-400"}`}>
+            <button type="button" onClick={() => selectWalkInPackage("none")} className={`min-h-28 rounded-xl border p-4 text-left shadow-sm transition-all ${walkInPackageChoice === "none" ? "border-blue-600 bg-blue-50 ring-2 ring-blue-200 shadow-blue-100" : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"}`}>
               <span className="block text-sm font-bold text-slate-900">No package</span>
               <span className="mt-1 block text-xs text-slate-600">Start with a blank invoice and add activities manually.</span>
             </button>
-            {TOUR_PACKAGES.map((tourPackage) => <button key={`${tourPackage.season}-${tourPackage.id}`} type="button" onClick={() => selectWalkInPackage(tourPackage.id)} className={`min-h-28 rounded-xl border p-4 text-left transition-colors ${walkInPackageChoice === tourPackage.id ? "border-blue-600 bg-blue-50 ring-2 ring-blue-200" : "border-slate-200 hover:border-slate-400"}`}>
+            {TOUR_PACKAGES.map((tourPackage) => <button key={`${tourPackage.season}-${tourPackage.id}`} type="button" onClick={() => selectWalkInPackage(tourPackage.id)} className={`min-h-28 rounded-xl border p-4 text-left shadow-sm transition-all ${walkInPackageChoice === tourPackage.id ? "border-blue-600 bg-blue-50 ring-2 ring-blue-200 shadow-blue-100" : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"}`}>
               <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">{tourPackage.season} package #{tourPackage.id}</span>
               <span className="mt-1 block text-sm font-bold text-slate-900">{tourPackage.name}</span>
               <span className="mt-1 block text-xs text-slate-600">{tourPackage.durations.map((duration) => duration.label).join(" · ")}</span>
@@ -771,7 +784,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
           </div>
         </div> : <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-7">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
-            <div className="md:col-span-2 border-b border-slate-200 pb-2">
+            <div className="md:col-span-2 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 px-4 py-3">
               <h3 className="text-sm font-bold text-slate-900">Booking</h3>
               <p className="mt-0.5 text-xs text-slate-500">Schedule date, invoice, and balance.</p>
             </div>
@@ -812,7 +825,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               <p className="mt-1 text-xs text-gray-500">{tour && !initialWalkInInvoice ? "Invoice saves update this amount automatically. You can also edit it here." : "Calculated from the invoice total and recorded payments."}</p>
             </div>
 
-            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+            <div className="md:col-span-2 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 px-4 py-3">
               <h3 className="text-sm font-bold text-slate-900">Guest &amp; group</h3>
               <p className="mt-0.5 text-xs text-slate-500">{!tour || initialWalkInInvoice ? "Guest names, contact, and group information." : "Guest names, contact, group, and agent details."}</p>
             </div>
@@ -974,7 +987,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               />
             </div>}
 
-            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+            <div className="md:col-span-2 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 px-4 py-3">
               <h3 className="text-sm font-bold text-slate-900">Flights</h3>
               <p className="mt-0.5 text-xs text-slate-500">Arrival and departure flight details.</p>
             </div>
@@ -1038,7 +1051,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               </div>
             </div>
 
-            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+            <div className="md:col-span-2 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 px-4 py-3">
               <h3 className="text-sm font-bold text-slate-900">Accommodation</h3>
               <p className="mt-0.5 text-xs text-slate-500">Set a default hotel and customize each night.</p>
             </div>
@@ -1078,7 +1091,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               </div>
             </div>
 
-            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+            <div className="md:col-span-2 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 px-4 py-3">
               <h3 className="text-sm font-bold text-slate-900">Tour details</h3>
               <p className="mt-0.5 text-xs text-slate-500">Gear, snowshoe, and reservation information.</p>
             </div>
@@ -1124,7 +1137,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               />
             </div>
 
-            <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
+            <div className="md:col-span-2 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 px-4 py-3">
               <h3 className="text-sm font-bold text-slate-900">Notes</h3>
               <p className="mt-0.5 text-xs text-slate-500">Internal notes for the team.</p>
             </div>
