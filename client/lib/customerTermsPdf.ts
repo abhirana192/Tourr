@@ -26,11 +26,6 @@ export function addCustomerTermsPage(pdf: jsPDF) {
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(11);
   pdf.text("TERMS & CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT", margin, 86);
-  pdf.setFontSize(8);
-  pdf.setTextColor(71, 94, 106);
-  pdf.text("DIRECTLY OPERATED TOURS & ACTIVITIES", margin, 101);
-  pdf.setTextColor(28, 51, 63);
-
   const renderSections = (sections: typeof CUSTOMER_TERMS_SECTIONS[number][], x: number) => {
     let y = columnStartY;
     for (const section of sections) {

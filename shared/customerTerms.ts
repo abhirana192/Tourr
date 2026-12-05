@@ -81,7 +81,6 @@ export const CUSTOMER_TERMS_TEXT = [
   "JIGUANG TOUR",
   "4708 NWT Ltd. c/o JiGuang Tour",
   "TERMS & CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT",
-  "DIRECTLY OPERATED TOURS & ACTIVITIES",
   ...CUSTOMER_TERMS_SECTIONS.flatMap((section) => [section.heading, ...section.paragraphs, ...(section.bullets || []).map((bullet) => `- ${bullet}`), ...(section.closing || [])]),
   CUSTOMER_ACKNOWLEDGEMENT,
   CUSTOMER_ACCEPTANCE_NOTICE,

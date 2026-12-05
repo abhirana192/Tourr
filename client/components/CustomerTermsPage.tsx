@@ -7,7 +7,6 @@ export function CustomerTermsPage() {
       <span>4708 NWT Ltd. c/o JiGuang Tour</span>
     </header>
     <h2>TERMS &amp; CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT</h2>
-    <h3>DIRECTLY OPERATED TOURS &amp; ACTIVITIES</h3>
     <div className="invoice-terms-columns">
       {CUSTOMER_TERMS_SECTIONS.map((section) => <section key={section.heading} className="invoice-terms-section">
         <h4>{section.heading}</h4>
