@@ -1162,7 +1162,7 @@ export default function Schedule() {
             }}
             className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 text-sm py-1 px-3"
           >
-            <Plus size={16} /> Add Tour
+            <Plus size={16} /> Add Walk-in Tour
           </Button>
         </div>
 

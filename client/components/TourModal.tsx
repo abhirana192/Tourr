@@ -815,7 +815,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
 
             <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
               <h3 className="text-sm font-bold text-slate-900">Guest &amp; group</h3>
-              <p className="mt-0.5 text-xs text-slate-500">Guest names, contact, group, and agent details.</p>
+              <p className="mt-0.5 text-xs text-slate-500">{!tour || initialWalkInInvoice ? "Guest names, contact, and group information." : "Guest names, contact, group, and agent details."}</p>
             </div>
             {/* LANGUAGE */}
             <div>
@@ -960,8 +960,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               />
             </div>
 
-            {/* AGENT */}
-            <div>
+            {tour && !initialWalkInInvoice && <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Agent
               </label>
@@ -974,7 +973,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
                 required
                 className="mt-2"
               />
-            </div>
+            </div>}
 
             <div className="md:col-span-2 border-b border-slate-200 pb-2 pt-2">
               <h3 className="text-sm font-bold text-slate-900">Flights</h3>
