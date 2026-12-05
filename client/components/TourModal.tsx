@@ -728,7 +728,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-2 backdrop-blur-sm sm:p-5">
-      <div role="dialog" aria-modal="true" aria-labelledby="tour-modal-title" className="flex max-h-[92vh] min-h-0 w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl shadow-slate-950/25">
+      <div role="dialog" aria-modal="true" aria-labelledby="tour-modal-title" className="flex h-[calc(100dvh-1rem)] max-h-[850px] min-h-0 w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl shadow-slate-950/25 sm:h-[92vh]">
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-7">
           <div className="min-w-0">
             <h2 id="tour-modal-title" className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
@@ -755,7 +755,8 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
         </div>}
 
         {/* Form */}
-        {!tour && !initialWalkInInvoice && walkInStep === "package" ? <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-7">
+        {!tour && !initialWalkInInvoice && walkInStep === "package" ? <>
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-7">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Choose a package</h3>
             <p className="mt-1 text-sm text-slate-600">Select a package or No package to continue to guest and invoice details.</p>
@@ -778,12 +779,14 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
             {selectedWalkInPackage.activityAlternatives && <label className="text-xs font-semibold text-slate-700">Included activity<select value={walkInPackageActivityChoice} onChange={(event) => setWalkInPackageActivityChoice(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal">{selectedWalkInPackage.activityAlternatives.map((activity) => <option key={activity} value={activity}>{activity}</option>)}</select></label>}
             <p className="text-sm font-semibold text-slate-800 sm:col-span-2 lg:col-span-4">{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(getTourPackagePrice(selectedWalkInPackage.id, walkInDurationId, walkInOccupancyId, walkInPackageAccommodation))} per guest</p>
           </section>}
-          <div className="sticky bottom-0 z-10 -mx-5 flex justify-end gap-3 border-t border-slate-200 bg-white/95 px-5 py-4 backdrop-blur sm:-mx-7 sm:px-7">
+          </div>
+          <div className="flex shrink-0 justify-end gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
             <Button type="button" onClick={continueWalkIn} disabled={!walkInPackageChoice}>Continue to guest details</Button>
           </div>
-        </div> : <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-7">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+        </> : <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-7 sm:py-7">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="md:col-span-2 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 px-4 py-3">
               <h3 className="text-sm font-bold text-slate-900">Booking</h3>
               <p className="mt-0.5 text-xs text-slate-500">Schedule date, invoice, and balance.</p>
@@ -1216,9 +1219,9 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               <DialogFooter><Button type="button" variant="outline" onClick={() => setActivityPickerOpen(false)}>Cancel</Button><Button type="button" onClick={addWalkInActivities} disabled={!activityPickerSelected.length || activityPickerSelected.includes(WALKIN_CUSTOM_ACTIVITY_VALUE) && !activityPickerCustomName.trim()}><Plus className="mr-1 h-4 w-4" />Add {activityPickerSelected.length} item{activityPickerSelected.length === 1 ? "" : "s"}</Button></DialogFooter>
             </DialogContent>
           </Dialog>
+          </div>
 
-          {/* Footer */}
-          <div className="sticky bottom-0 z-10 -mx-5 flex justify-end gap-3 border-t border-slate-200 bg-white/95 px-5 py-4 backdrop-blur sm:-mx-7 sm:px-7">
+          <div className="flex shrink-0 justify-end gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
             <Button
               type="button"
               onClick={onClose}
