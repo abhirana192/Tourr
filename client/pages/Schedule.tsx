@@ -20,6 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { calculateInvoiceBalanceDue, invoicePaymentTotal } from "../../shared/invoicePayments";
 
 const createWalkInInvoicePdf = async (invoice: Record<string, any>) => {
   const { jsPDF } = await import("jspdf");
@@ -93,13 +94,21 @@ const createWalkInInvoicePdf = async (invoice: Record<string, any>) => {
     drawRow([String(item.description || ""), String(item.quantity || 0), formatMoney(Number(item.unitPrice) || 0), `${net < 0 ? "−" : ""}${formatMoney(Math.abs(net))}`], Math.max(8, lines.length * 4 + 2));
   }
   const gst = Number(invoice.gst) || Math.round(Math.max(0, taxableSubtotal) * 0.05 * 100) / 100;
-  const totals = [["Subtotal", subtotal], ["GST (5%)", gst], ["Total", subtotal + gst]] as const;
+  const total = subtotal + gst;
+  const paymentCredit = Number(invoice.paymentCredit) || 0;
+  const paid = paymentCredit + invoicePaymentTotal(invoice.payments);
+  const balanceDue = calculateInvoiceBalanceDue(total, paymentCredit, invoice.payments);
+  const totals = [["Subtotal", subtotal], ["GST (5%)", gst], ["Total", total], ["PAID", paid], ["Balance Due", balanceDue]] as const;
   y += 4;
+  if (y + totals.length * 5 > pdf.internal.pageSize.getHeight() - margin) { pdf.addPage(); y = margin; }
   totals.forEach(([label, amount]) => {
-    pdf.setFont("helvetica", label === "Total" ? "bold" : "normal");
+    const emphasized = label === "Total" || label === "PAID" || label === "Balance Due";
+    pdf.setFont("helvetica", emphasized ? "bold" : "normal");
     pdf.setFontSize(9);
+    if (label === "PAID") pdf.setTextColor(34, 100, 74);
     pdf.text(label, margin + width * 0.65, y);
     pdf.text(formatMoney(amount), margin + width, y, { align: "right" });
+    pdf.setTextColor(0, 0, 0);
     y += 5;
   });
   for (const [label, value] of [["Remarks", invoice.remarks], ["Terms and conditions", invoice.terms]] as const) {
