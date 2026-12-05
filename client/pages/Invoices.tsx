@@ -17,8 +17,8 @@ import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALO
 import { normalizeGroupId } from "../../shared/api";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
-import { CustomerTermsPage } from "@/components/CustomerTermsPage";
-import { addCustomerTermsPage } from "@/lib/customerTermsPdf";
+import { CustomerTermsPage, ThirdPartyTermsPage } from "@/components/CustomerTermsPage";
+import { addCustomerTermsPage, addThirdPartyTermsPage } from "@/lib/customerTermsPdf";
 import {
   Dialog,
   DialogContent,
@@ -1399,6 +1399,7 @@ export default function Invoices() {
     });
 
     addCustomerTermsPage(pdf);
+    addThirdPartyTermsPage(pdf);
     return pdf.output("blob");
   };
 
@@ -2433,6 +2434,7 @@ export default function Invoices() {
           </fieldset>
         </article>
         <CustomerTermsPage />
+        <ThirdPartyTermsPage />
         </div>
       )}
 

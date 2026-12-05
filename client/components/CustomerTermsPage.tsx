@@ -1,4 +1,4 @@
-import { CUSTOMER_ACCEPTANCE_NOTICE, CUSTOMER_ACCEPTANCE_POINTS, CUSTOMER_ACKNOWLEDGEMENT, CUSTOMER_TERMS_SECTIONS } from "../../shared/customerTerms";
+import { CUSTOMER_ACCEPTANCE_NOTICE, CUSTOMER_ACCEPTANCE_POINTS, CUSTOMER_ACKNOWLEDGEMENT, CUSTOMER_TERMS_SECTIONS, THIRD_PARTY_TERMS_ACCEPTANCE, THIRD_PARTY_TERMS_SECTIONS } from "../../shared/customerTerms";
 
 export function CustomerTermsPage() {
   return <section className="invoice-terms-page" aria-label="Terms and customer acknowledgement">
@@ -20,6 +20,30 @@ export function CustomerTermsPage() {
     <ul className="invoice-terms-acceptance-points">
       {CUSTOMER_ACCEPTANCE_POINTS.map((point) => <li key={point}>{point}</li>)}
     </ul>
+    <footer className="invoice-terms-page-footer">
+      <strong>JIGUANG TOUR</strong>
+      <span>159 Curry Drive, Yellowknife, NT, Canada X1A 0G4</span>
+      <span>www.jiguang.ca</span>
+    </footer>
+  </section>;
+}
+
+export function ThirdPartyTermsPage() {
+  return <section className="invoice-terms-page" aria-label="Third-party tour terms and acknowledgement">
+    <header className="invoice-terms-page-header">
+      <strong>JIGUANG TOUR</strong>
+      <span>4708 NWT Ltd. c/o JiGuang Tour</span>
+    </header>
+    <h2>THIRD-PARTY TOUR &amp; ACTIVITIES</h2>
+    <h3>TERMS &amp; CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT</h3>
+    <div className="invoice-terms-columns">
+      {THIRD_PARTY_TERMS_SECTIONS.map((section) => <section key={section.heading} className="invoice-terms-section">
+        <h4>{section.heading}</h4>
+        {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+      </section>)}
+    </div>
+    <h3 className="invoice-terms-ack-title">CUSTOMER ACKNOWLEDGEMENT &amp; ACCEPTANCE</h3>
+    <p className="invoice-terms-acceptance-notice">{THIRD_PARTY_TERMS_ACCEPTANCE}</p>
     <footer className="invoice-terms-page-footer">
       <strong>JIGUANG TOUR</strong>
       <span>159 Curry Drive, Yellowknife, NT, Canada X1A 0G4</span>

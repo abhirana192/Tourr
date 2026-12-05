@@ -77,6 +77,55 @@ export const CUSTOMER_ACCEPTANCE_POINTS = [
   "I agree to follow all safety instructions and accept responsibility for my own actions, decisions, and personal belongings.",
 ] as const;
 
+export const THIRD_PARTY_TERMS_SECTIONS = [
+  {
+    heading: "1. Third-Party Tour Operator",
+    paragraphs: ["Certain activities, including net ice fishing, dog sledding, and snowmobile tours, are operated by independent third-party tour companies. JiGuang Tour acts solely as a booking agent or service coordinator for these activities and does not directly operate the activities or provide transportation for them."],
+  },
+  {
+    heading: "2. Tour Arrangements & Changes",
+    paragraphs: ["Activity schedules, pickup and drop-off arrangements, transportation, equipment, routes, duration, and operational procedures are determined by the respective tour operator. Arrangements may be modified due to weather, safety, or operational requirements."],
+  },
+  {
+    heading: "3. Weather & Activity Availability",
+    paragraphs: ["All activities are subject to suitable weather, snow coverage, ice conditions, and safety requirements. The respective tour operator reserves the right to modify, postpone, or cancel activities when conditions are unsuitable. Activity availability cannot be guaranteed."],
+  },
+  {
+    heading: "4. Cancellation & Refund",
+    paragraphs: ["Cancellations, amendments, refunds, and no-shows are subject to the applicable cancellation policy disclosed at the time of booking. Flight delays, flight cancellations, personal illness, late arrivals, and missed pickups do not automatically qualify for refunds. If an activity is cancelled by the third-party operator, applicable refund or rescheduling arrangements will be communicated."],
+  },
+  {
+    heading: "5. Safety & Participant Responsibility",
+    paragraphs: ["Customers must follow all instructions, safety regulations, age restrictions, and participation requirements established by the respective tour operator. Customers are responsible for ensuring that they are physically capable of participating and are appropriately dressed for the activity."],
+  },
+  {
+    heading: "6. Assumption of Risk",
+    paragraphs: ["Customers acknowledge that outdoor winter activities involve inherent risks, including extreme cold, frostbite, hypothermia, slippery surfaces, animal-related incidents, vehicle accidents, equipment failure, personal injury, disability, or death. Customers voluntarily accept the inherent risks associated with their participation."],
+  },
+  {
+    heading: "7. Travel Insurance",
+    paragraphs: ["Customers are strongly advised to purchase comprehensive travel, medical, accident, emergency evacuation, and trip cancellation insurance covering their selected activities. JiGuang Tour does not provide personal travel or medical insurance."],
+  },
+  {
+    heading: "8. Flight & Travel Disruptions",
+    paragraphs: ["JiGuang Tour is not responsible for flight delays, cancellations, missed connections, hotel cancellations, lost luggage, or additional travel expenses arising from circumstances beyond its reasonable control."],
+  },
+  {
+    heading: "9. Liability & Third-Party Responsibility",
+    paragraphs: ["The respective tour operator is responsible for the operation, transportation, equipment, staff, and safety procedures of its activities. To the extent permitted by law, JiGuang Tour shall not be responsible for injuries, accidents, losses, damages, delays, or service failures attributable exclusively to the independent tour operator. Nothing in these terms excludes liability that cannot legally be waived."],
+  },
+  {
+    heading: "10. Personal Belongings & Property Damage",
+    paragraphs: ["Customers are responsible for their personal belongings and any loss or damage caused by their own negligence, misconduct, or improper use of equipment."],
+  },
+  {
+    heading: "11. Third-Party Terms & Waivers",
+    paragraphs: ["Customers may be required to accept additional terms and conditions or sign a separate liability waiver required by the respective tour operator before participating."],
+  },
+] as const;
+
+export const THIRD_PARTY_TERMS_ACCEPTANCE = "By confirming my reservation or accepting this agreement, I acknowledge that I have read, understood, and accepted the above terms and conditions. I understand that the selected activities are operated by independent third-party tour companies and not directly operated by JiGuang Tour. I voluntarily accept the inherent risks associated with my participation and agree to comply with the respective tour operator's safety instructions and participation requirements.";
+
 export const CUSTOMER_TERMS_TEXT = [
   "JIGUANG TOUR",
   "4708 NWT Ltd. c/o JiGuang Tour",
@@ -85,6 +134,11 @@ export const CUSTOMER_TERMS_TEXT = [
   CUSTOMER_ACKNOWLEDGEMENT,
   CUSTOMER_ACCEPTANCE_NOTICE,
   ...CUSTOMER_ACCEPTANCE_POINTS.map((point) => `- ${point}`),
+  "THIRD-PARTY TOUR & ACTIVITIES",
+  "TERMS & CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT",
+  ...THIRD_PARTY_TERMS_SECTIONS.flatMap((section) => [section.heading, ...section.paragraphs]),
+  "CUSTOMER ACKNOWLEDGEMENT & ACCEPTANCE",
+  THIRD_PARTY_TERMS_ACCEPTANCE,
   "JIGUANG TOUR",
   "159 Curry Drive, Yellowknife, NT, Canada X1A 0G4",
   "www.jiguang.ca",
