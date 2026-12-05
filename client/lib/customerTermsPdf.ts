@@ -9,7 +9,7 @@ export function addCustomerTermsPage(pdf: jsPDF) {
   const contentWidth = pageWidth - margin * 2;
   const columnGap = 20;
   const columnWidth = (contentWidth - columnGap) / 2;
-  const columnStartY = 104;
+  const columnStartY = 110;
   const footerY = pageHeight - 24;
   const sectionSplit = Math.ceil(CUSTOMER_TERMS_SECTIONS.length / 2);
 
@@ -19,16 +19,16 @@ export function addCustomerTermsPage(pdf: jsPDF) {
   pdf.text("JIGUANG TOUR", margin, 42);
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(8);
-  pdf.text("4708 NWT Ltd. c/o JiGuang Tour", margin, 56);
+  pdf.text("4708 NWT Ltd. c/o JiGuang Tour", margin, 58);
   pdf.setDrawColor(36, 75, 96);
   pdf.setLineWidth(0.8);
-  pdf.line(margin, 65, pageWidth - margin, 65);
+  pdf.line(margin, 68, pageWidth - margin, 68);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(11);
-  pdf.text("TERMS & CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT", margin, 83);
+  pdf.text("TERMS & CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT", margin, 86);
   pdf.setFontSize(8);
   pdf.setTextColor(71, 94, 106);
-  pdf.text("DIRECTLY OPERATED TOURS & ACTIVITIES", margin, 97);
+  pdf.text("DIRECTLY OPERATED TOURS & ACTIVITIES", margin, 101);
   pdf.setTextColor(28, 51, 63);
 
   const renderSections = (sections: typeof CUSTOMER_TERMS_SECTIONS[number][], x: number) => {
