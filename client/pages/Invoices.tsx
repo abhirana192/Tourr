@@ -1871,15 +1871,15 @@ export default function Invoices() {
           .invoice-terms-page h2 { font-size: 13px; }
           .invoice-terms-page h3 { margin-bottom: 11px; font-size: 9.5px; }
           .invoice-terms-columns { column-gap: 16px; }
-          .invoice-terms-section { margin-bottom: 8px; }
-          .invoice-terms-section h4 { margin-bottom: 3px; font-size: 9px; }
-          .invoice-terms-section p, .invoice-terms-section li, .invoice-terms-acceptance-notice, .invoice-terms-acceptance-points li { font-size: 9.2px; line-height: 1.28; }
-          .invoice-terms-section p { margin-bottom: 4.5px; }
-          .invoice-terms-section ul, .invoice-terms-acceptance-points { margin: 4px 0 7px; padding-left: 17px; }
-          .invoice-terms-ack-title { margin: 11px 0 5px !important; padding-top: 9px; }
-          .invoice-terms-acceptance-notice { margin-bottom: 5px; }
-          .invoice-terms-acceptance-points { gap: 5px 17px; }
-          .invoice-terms-page-footer { margin-top: 12px; padding-top: 9px; font-size: 8px; }
+          .invoice-terms-section { margin-bottom: 9px; }
+          .invoice-terms-section h4 { margin-bottom: 3px; font-size: 9.3px; }
+          .invoice-terms-section p, .invoice-terms-section li, .invoice-terms-acceptance-notice, .invoice-terms-acceptance-points li { font-size: 9.5px; line-height: 1.32; }
+          .invoice-terms-section p { margin-bottom: 5px; }
+          .invoice-terms-section ul, .invoice-terms-acceptance-points { margin: 4px 0 8px; padding-left: 17px; }
+          .invoice-terms-ack-title { margin: 12px 0 6px !important; padding-top: 10px; }
+          .invoice-terms-acceptance-notice { margin-bottom: 6px; }
+          .invoice-terms-acceptance-points { gap: 6px 17px; }
+          .invoice-terms-page-footer { margin-top: 13px; padding-top: 9px; font-size: 8.2px; }
           .invoice-remarks-print { font-size: 9px; line-height: 1.3; }
           .invoice-remarks-box { border-color: #b8c6cf !important; border-radius: 3px; padding: 6px !important; }
           .invoice-table { margin-top: 7px; }
