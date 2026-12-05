@@ -1243,12 +1243,19 @@ export default function Invoices() {
     const { jsPDF } = await import("jspdf");
     const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter" });
     const pageWidth = pdf.internal.pageSize.getWidth();
-    const margin = 28;
+    const margin = 30;
     const contentWidth = pageWidth - margin * 2;
-    const companyX = margin + 62;
-    const metaX = margin + contentWidth * 0.55;
-    const metaWidth = contentWidth * 0.45;
+    const metaWidth = 230;
+    const metaX = pageWidth - margin - metaWidth;
+    const companyWidth = metaX - margin - 20;
+    const ink: [number, number, number] = [29, 43, 54];
+    const muted: [number, number, number] = [83, 99, 108];
+    const teal: [number, number, number] = [36, 75, 96];
+    const border: [number, number, number] = [197, 208, 214];
+    const pale: [number, number, number] = [234, 241, 244];
     const cell = (x: number, y: number, width: number, height: number, fill?: [number, number, number]) => {
+      pdf.setDrawColor(...border);
+      pdf.setLineWidth(0.5);
       if (fill) {
         pdf.setFillColor(...fill);
         pdf.rect(x, y, width, height, "FD");
@@ -1256,43 +1263,28 @@ export default function Invoices() {
         pdf.rect(x, y, width, height, "S");
       }
     };
-    const text = (value: unknown, x: number, y: number, width: number, size = 8, bold = false) => {
+    const text = (value: unknown, x: number, y: number, width: number, size = 8, bold = false, color: [number, number, number] = ink) => {
       pdf.setFont("helvetica", bold ? "bold" : "normal");
       pdf.setFontSize(size);
+      pdf.setTextColor(...color);
       const lines = pdf.splitTextToSize(String(value ?? ""), width);
       pdf.text(lines, x, y);
-      return Math.max(1, lines.length) * size * 1.2;
+      return Math.max(1, lines.length) * size * 1.25;
     };
-    const rightText = (value: unknown, x: number, y: number, size = 8, bold = false) => {
+    const rightText = (value: unknown, x: number, y: number, size = 8, bold = false, color: [number, number, number] = ink) => {
       pdf.setFont("helvetica", bold ? "bold" : "normal");
       pdf.setFontSize(size);
+      pdf.setTextColor(...color);
       pdf.text(String(value ?? ""), x, y, { align: "right" });
     };
-    const dateText = (value: string) => value || "";
 
-    pdf.setDrawColor(92, 121, 95);
-    pdf.setLineWidth(1.5);
-    pdf.setFillColor(227, 185, 87);
-    pdf.circle(margin + 39, 38, 6, "F");
-    pdf.setFillColor(220, 233, 223);
-    pdf.triangle(margin + 2, 76, margin + 22, 43, margin + 34, 76, "F");
-    pdf.triangle(margin + 23, 76, margin + 42, 37, margin + 60, 76, "F");
-    pdf.setDrawColor(92, 121, 95);
-    pdf.line(margin + 2, 76, margin + 22, 43);
-    pdf.line(margin + 22, 43, margin + 34, 76);
-    pdf.line(margin + 23, 76, margin + 42, 37);
-    pdf.line(margin + 42, 37, margin + 60, 76);
-    pdf.setDrawColor(189, 154, 67);
-    pdf.line(margin + 8, 83, margin + 56, 83);
-    pdf.line(margin + 12, 87, margin + 25, 84);
-    pdf.line(margin + 25, 84, margin + 38, 88);
-    pdf.line(margin + 38, 88, margin + 53, 84);
-
-    text(invoice.companyName, companyX, 39, metaX - companyX - 12, 15, true);
-    text(invoice.companyAddress, companyX, 55, metaX - companyX - 12, 7.5);
-    text(invoice.companyPhones, companyX, 66, metaX - companyX - 12, 7.5);
-    text(invoice.companyEmail, companyX, 77, metaX - companyX - 12, 7.5);
-    text(`GST No.: ${invoice.gstNumber}`, companyX, 90, metaX - companyX - 12, 7.5, true);
+    const logo = invoicePaperRef.current?.querySelector<HTMLImageElement>(".invoice-logo");
+    if (logo?.complete && logo.naturalWidth > 0) pdf.addImage(logo, "WEBP", margin, 23, 132, 42);
+    text(invoice.companyName, margin, 78, companyWidth, 14, true);
+    text(invoice.companyAddress, margin, 91, companyWidth, 8, false, muted);
+    text(invoice.companyPhones, margin, 102, companyWidth, 8, false, muted);
+    text(invoice.companyEmail, margin, 113, companyWidth, 8, false, muted);
+    text(`GST No.: ${invoice.gstNumber}`, margin, 125, companyWidth, 8, true, muted);
 
     const metadata = [
       [`${documentLabel} Date`, invoice.invoiceDate],
@@ -1302,100 +1294,100 @@ export default function Invoices() {
       ["O/Ref", invoice.orderRef],
     ];
     metadata.forEach(([label, value], index) => {
-      const y = 25 + index * 16;
-      cell(metaX, y, 80, 16);
-      cell(metaX + 80, y, metaWidth - 80, 16);
-      text(`${label}:`, metaX + 4, y + 11, 72, 7.5, true);
-      text(value, metaX + 84, y + 11, metaWidth - 88, 7.5);
+      const y = 24 + index * 19;
+      cell(metaX, y, 86, 19, pale);
+      cell(metaX + 86, y, metaWidth - 86, 19, [255, 255, 255]);
+      text(`${label}:`, metaX + 6, y + 12, 76, 7.5, true, muted);
+      text(value, metaX + 92, y + 12, metaWidth - 100, 8, true);
     });
 
-    text("BILL TO:", margin, 122, contentWidth, 11, true);
-    text(invoice.customerName, margin, 138, contentWidth, 10, true);
-    text(invoice.customerEmail, margin, 150, contentWidth, 8);
+    pdf.setDrawColor(...teal);
+    pdf.setLineWidth(1.2);
+    pdf.line(margin, 140, pageWidth - margin, 140);
+    text("BILL TO:", margin, 158, contentWidth, 8, true, muted);
+    text(invoice.customerName, margin, 175, contentWidth, 12, true);
+    if (invoice.customerEmail.trim()) text(invoice.customerEmail, margin, 188, contentWidth, 8, false, muted);
 
-    let y = 175;
-    const descriptionWidth = contentWidth / 2;
+    let y = 205;
+    const descriptionWidth = contentWidth * 0.5;
     const dateWidth = (contentWidth - descriptionWidth) / 2;
-    const topHeaders = [["Description", descriptionWidth], ["Period of Tour", dateWidth + dateWidth]] as const;
+    const topHeaders = [["Description", descriptionWidth], ["Period of Tour", dateWidth * 2]] as const;
     let headerX = margin;
     topHeaders.forEach(([label, width]) => {
-      cell(headerX, y, width, 18, [243, 244, 246]);
-      text(label, headerX + 3, y + 12, width - 6, 8, true);
+      cell(headerX, y, width, 19, teal);
+      text(label, headerX + 6, y + 13, width - 12, 8, true, [255, 255, 255]);
       headerX += width;
     });
-    y += 18;
+    y += 19;
     const descriptionHeaders = [["Details", descriptionWidth], ["Arrival Date", dateWidth], ["Departure Date", dateWidth]] as const;
     headerX = margin;
     descriptionHeaders.forEach(([label, width]) => {
-      cell(headerX, y, width, 17);
-      text(label, headerX + 3, y + 11, width - 6, 7.5, true);
+      cell(headerX, y, width, 18, pale);
+      text(label, headerX + 6, y + 12, width - 12, 7.5, true, muted);
       headerX += width;
     });
-    y += 17;
-    const descriptionLines = pdf.splitTextToSize(withGuestCount(invoice.description, Number(invoice.guestCount) || 1), descriptionWidth - 10);
-    const detailsHeight = Math.max(45, descriptionLines.length * 9 + 8);
+    y += 18;
+    const description = withGuestCount(invoice.description, Number(invoice.guestCount) || 1);
+    const descriptionLines = pdf.splitTextToSize(description, descriptionWidth - 12);
+    const detailsHeight = Math.max(44, descriptionLines.length * 10 + 10);
     cell(margin, y, descriptionWidth, detailsHeight);
     cell(margin + descriptionWidth, y, dateWidth, detailsHeight);
     cell(margin + descriptionWidth + dateWidth, y, dateWidth, detailsHeight);
-    text(withGuestCount(invoice.description, Number(invoice.guestCount) || 1), margin + 5, y + 12, descriptionWidth - 10, 8);
-    text(dateText(invoice.periodStart), margin + descriptionWidth + 4, y + 17, dateWidth - 8, 8);
-    text(dateText(invoice.periodEnd), margin + descriptionWidth + dateWidth + 4, y + 17, dateWidth - 8, 8);
+    text(description, margin + 6, y + 14, descriptionWidth - 12, 8);
+    text(invoice.periodStart, margin + descriptionWidth + 6, y + 16, dateWidth - 12, 8);
+    text(invoice.periodEnd, margin + descriptionWidth + dateWidth + 6, y + 16, dateWidth - 12, 8);
     y += detailsHeight + 10;
 
     const itemColumns = [contentWidth * 0.47, contentWidth * 0.12, contentWidth * 0.17, contentWidth * 0.24];
     const itemHeaders = ["Items", "Unit", "Amount", "Net Amount (CAD)"];
     let columnX = margin;
     itemHeaders.forEach((label, index) => {
-      cell(columnX, y, itemColumns[index], 21, [243, 244, 246]);
-      text(label, columnX + 3, y + 14, itemColumns[index] - 6, 7.5, true);
+      cell(columnX, y, itemColumns[index], 21, teal);
+      text(label, columnX + 5, y + 14, itemColumns[index] - 10, 7.5, true, [255, 255, 255]);
       columnX += itemColumns[index];
     });
     y += 21;
-    const itemCount = Math.max(3, visibleInvoiceItems.length);
-    for (let index = 0; index < itemCount; index += 1) {
-      const item = visibleInvoiceItems[index];
-      const itemText = item ? item.description : "";
-      const itemLines = pdf.splitTextToSize(itemText, itemColumns[0] - 10);
-      const rowHeight = Math.max(18, itemLines.length * 9 + 6);
+    for (const item of visibleInvoiceItems) {
+      const itemLines = pdf.splitTextToSize(item.description, itemColumns[0] - 12);
+      const rowHeight = Math.max(20, itemLines.length * 10 + 8);
       columnX = margin;
       itemColumns.forEach((width) => {
         cell(columnX, y, width, rowHeight);
         columnX += width;
       });
-      if (item) {
-        text(itemText, margin + 4, y + 12, itemColumns[0] - 8, 7.5);
-        rightText(item.quantity, margin + itemColumns[0] + itemColumns[1] - 5, y + 12, 7.5);
-        rightText(currency(item.unitPrice), margin + itemColumns[0] + itemColumns[1] + itemColumns[2] - 5, y + 12, 7.5);
-        const net = invoiceItemAmount(item);
-        rightText(currency(net), margin + contentWidth - 5, y + 12, 7.5);
-      }
+      text(item.description, margin + 6, y + 13, itemColumns[0] - 12, 8);
+      rightText(item.quantity, margin + itemColumns[0] + itemColumns[1] - 6, y + 13, 8);
+      rightText(currency(item.unitPrice), margin + itemColumns[0] + itemColumns[1] + itemColumns[2] - 6, y + 13, 8);
+      rightText(currency(invoiceItemAmount(item)), margin + contentWidth - 6, y + 13, 8);
       y += rowHeight;
     }
+
+    y += 8;
     const summaryTop = y;
     const remarkWidth = contentWidth * 0.54;
     const totalsWidth = contentWidth - remarkWidth;
-    const summaryHeight = 78;
-    cell(margin, summaryTop, remarkWidth, summaryHeight);
-    text("Remarks:", margin + 4, summaryTop + 11, remarkWidth - 8, 7.5, true);
-    text(invoice.remarks, margin + 4, summaryTop + 22, remarkWidth - 8, 7);
     const totalRows = isQuotation ? [
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
       ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
-      ["Estimated Total", currency(totalAfterTax), [132, 204, 22] as [number, number, number]],
+      ["Estimated Total", currency(totalAfterTax), [226, 242, 210] as [number, number, number]],
     ] as const : [
       ["Sub Total", currency(subtotal), [255, 255, 255] as [number, number, number]],
       ["GST (5%)", currency(taxAmount), [255, 255, 255] as [number, number, number]],
       ["Total", currency(totalAfterTax), [255, 255, 255] as [number, number, number]],
       ["PAID", currency(amountPaid), [255, 255, 255] as [number, number, number]],
-      ["Balance Due", currency(balanceDue), (balanceDue < 0 ? [239, 68, 68] : [132, 204, 22]) as [number, number, number]],
+      ["Balance Due", currency(balanceDue), balanceDue < 0 ? [254, 226, 226] as [number, number, number] : [226, 242, 210] as [number, number, number]],
     ] as const;
+    const summaryHeight = Math.max(78, totalRows.length * 17);
+    cell(margin, summaryTop, remarkWidth, summaryHeight);
+    text("Remarks:", margin + 7, summaryTop + 14, remarkWidth - 14, 8, true, muted);
+    text(invoice.remarks, margin + 7, summaryTop + 27, remarkWidth - 14, 8);
     totalRows.forEach(([label, value, fill], index) => {
-      const rowY = summaryTop + index * (summaryHeight / totalRows.length);
-      cell(margin + remarkWidth, rowY, totalsWidth, summaryHeight / totalRows.length, fill);
-      text(label, margin + remarkWidth + 5, rowY + 11, totalsWidth * 0.62, 7.5, true);
-      rightText(value, margin + contentWidth - 5, rowY + 11, 7.5, true);
+      const rowHeight = summaryHeight / totalRows.length;
+      const rowY = summaryTop + index * rowHeight;
+      cell(margin + remarkWidth, rowY, totalsWidth, rowHeight, fill);
+      text(label, margin + remarkWidth + 8, rowY + rowHeight / 2 + 3, totalsWidth * 0.62, 8, true, muted);
+      rightText(value, margin + contentWidth - 8, rowY + rowHeight / 2 + 3, 8, true);
     });
-    y += summaryHeight + 10;
 
     addCustomerTermsPage(pdf);
     return pdf.output("blob");
