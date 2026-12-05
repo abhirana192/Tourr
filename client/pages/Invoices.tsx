@@ -1817,13 +1817,16 @@ export default function Invoices() {
         .invoice-table td { border: 1px solid #555; padding: 1px 3px; }
         .invoice-total-row td { border: 1px solid #555; padding: 3px 6px; font-weight: 700; }
         .invoice-page input[type=number]::-webkit-inner-spin-button, .invoice-page input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+        .invoice-terms-page { display: none; }
         @media (max-width: 700px) { .invoice-paper { padding: 16px; } .invoice-head { grid-template-columns: 1fr !important; align-items: start; gap: 16px; } }
         @media print {
           @page { size: letter portrait; margin: .2in .35in .35in; }
           html, body { width: 100%; margin: 0 !important; background: white !important; }
           body * { visibility: hidden !important; }
-          #invoice-paper, #invoice-paper *, .invoice-terms-page, .invoice-terms-page * { visibility: visible !important; }
-          #invoice-paper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+          #invoice-print-root, #invoice-print-root * { visibility: visible !important; }
+          .invoice-page { min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: white !important; }
+          #invoice-print-root { position: static; width: 100%; margin: 0; }
+          #invoice-paper { position: static; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
           .invoice-head { grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr) !important; align-items: start; column-gap: 24px; row-gap: 0; margin-top: 0; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid #244b60; }
@@ -1862,23 +1865,21 @@ export default function Invoices() {
           .invoice-terms-acceptance-notice { margin: 0 0 6px; }
           .invoice-terms-acceptance-points { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 20px; }
           .invoice-terms-page-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 14px; margin-top: 15px; padding-top: 9px; border-top: 1px solid #cbd5e1; color: #53636c; font-size: 9px; }
-          @media print {
-            .invoice-terms-page { break-before: page; page-break-before: always; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
-            .invoice-terms-page-header { flex-direction: row; justify-content: space-between; font-size: 7.5px; }
-            .invoice-terms-page-header strong { font-size: 14px; }
-            .invoice-terms-page h2 { font-size: 11px; }
-            .invoice-terms-page h3 { margin-bottom: 8px; font-size: 8px; }
-            .invoice-terms-columns { column-gap: 16px; }
-            .invoice-terms-section { margin-bottom: 5px; }
-            .invoice-terms-section h4 { margin-bottom: 2px; font-size: 7px; }
-            .invoice-terms-section p, .invoice-terms-section li, .invoice-terms-acceptance-notice, .invoice-terms-acceptance-points li { font-size: 6.4px; line-height: 1.2; }
-            .invoice-terms-section p { margin-bottom: 3px; }
-            .invoice-terms-section ul, .invoice-terms-acceptance-points { margin: 2px 0 4px; padding-left: 13px; }
-            .invoice-terms-ack-title { margin: 8px 0 3px !important; padding-top: 6px; }
-            .invoice-terms-acceptance-notice { margin-bottom: 3px; }
-            .invoice-terms-acceptance-points { gap: 2px 14px; }
-            .invoice-terms-page-footer { margin-top: 8px; padding-top: 6px; font-size: 6.5px; }
-          }
+          .invoice-terms-page { display: block !important; box-sizing: border-box; break-before: page; page-break-before: always; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+          .invoice-terms-page-header { flex-direction: row; justify-content: space-between; font-size: 7.5px; }
+          .invoice-terms-page-header strong { font-size: 14px; }
+          .invoice-terms-page h2 { font-size: 11px; }
+          .invoice-terms-page h3 { margin-bottom: 8px; font-size: 8px; }
+          .invoice-terms-columns { column-gap: 16px; }
+          .invoice-terms-section { margin-bottom: 5px; }
+          .invoice-terms-section h4 { margin-bottom: 2px; font-size: 7px; }
+          .invoice-terms-section p, .invoice-terms-section li, .invoice-terms-acceptance-notice, .invoice-terms-acceptance-points li { font-size: 6.4px; line-height: 1.2; }
+          .invoice-terms-section p { margin-bottom: 3px; }
+          .invoice-terms-section ul, .invoice-terms-acceptance-points { margin: 2px 0 4px; padding-left: 13px; }
+          .invoice-terms-ack-title { margin: 8px 0 3px !important; padding-top: 6px; }
+          .invoice-terms-acceptance-notice { margin-bottom: 3px; }
+          .invoice-terms-acceptance-points { gap: 2px 14px; }
+          .invoice-terms-page-footer { margin-top: 8px; padding-top: 6px; font-size: 6.5px; }
           .invoice-remarks-print { font-size: 9px; line-height: 1.3; }
           .invoice-remarks-box { border-color: #b8c6cf !important; border-radius: 3px; padding: 6px !important; }
           .invoice-table { margin-top: 7px; }
@@ -2260,7 +2261,7 @@ export default function Invoices() {
       {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : !documentStarted ? (
         <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Create a quotation or invoice, or search for an existing guest or saved quotation.</div>
       ) : (
-        <>
+        <div id="invoice-print-root">
         <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-1 ring-blue-400 ring-offset-1" : ""}`}>
           <fieldset disabled={readOnlyMode} className="m-0 min-w-0 border-0 p-0">
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
@@ -2431,7 +2432,7 @@ export default function Invoices() {
           </fieldset>
         </article>
         <CustomerTermsPage />
-        </>
+        </div>
       )}
 
 
