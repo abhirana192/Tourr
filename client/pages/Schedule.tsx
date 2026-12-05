@@ -1309,11 +1309,11 @@ export default function Schedule() {
                   {(sortedTours || []).map((tour) => (
                     <tr
                       key={tour.id}
-                      className={`border-b border-gray-300 ${tour.is_cancelled ? "bg-red-100" : savedInvoices.some((invoice) => invoice.tourId === tour.id && invoice.isWalkIn) ? "bg-green-100 hover:bg-green-200" : "hover:bg-gray-100"}`}
+                      className={`border-b border-gray-300 ${tour.is_cancelled ? "bg-red-100" : "hover:bg-gray-100"}`}
                     >
-                      <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${tour.is_cancelled ? "bg-red-100" : savedInvoices.some((invoice) => invoice.tourId === tour.id && invoice.isWalkIn) ? "bg-green-100" : "bg-white"}`}>{getBookingDate(tour)}</td>
+                      <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${tour.is_cancelled ? "bg-red-100" : "bg-white"}`}>{getBookingDate(tour)}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-20 whitespace-normal">
-                        {savedInvoices.some((invoice) => invoice.tourId === tour.id && invoice.isWalkIn) && <div className="mb-0.5 inline-flex rounded bg-green-200 px-1 font-bold text-green-900">WALK-IN</div>}
+                        {savedInvoices.some((invoice) => invoice.tourId === tour.id && invoice.isWalkIn) && <div className="mb-1 inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-sky-800"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" />WALK-IN</div>}
                         {getTourInvoiceNumbers(tour, savedInvoices).length ? getTourInvoiceNumbers(tour, savedInvoices).map((number) => <div key={number}>{number}</div>) : "Not assigned yet"}
                         {savedInvoices.filter((invoice) => invoice.tourId === tour.id && invoice.scheduleActionsAvailable).map((invoice) => <button key={invoice.id} type="button" onClick={() => void openWalkInInvoiceActions(invoice.id)} disabled={loadingWalkInInvoiceId === invoice.id} aria-label={`Download, print, or email invoice ${invoice.invoiceNumber}`} title={`Download, print, or email invoice ${invoice.invoiceNumber}`} className="mt-1 inline-flex items-center gap-1 rounded border border-blue-200 px-1.5 py-0.5 font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50">{loadingWalkInInvoiceId === invoice.id ? "Loading…" : <><Download size={10} /> Actions</>}</button>)}
                       </td>
