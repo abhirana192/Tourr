@@ -1882,14 +1882,18 @@ export default function Invoices() {
           .invoice-terms-acceptance-notice { margin-bottom: 5px; }
           .invoice-terms-acceptance-points { gap: 5px 15px; }
           .invoice-terms-page-footer { margin-top: 11px; padding-top: 8px; font-size: 8px; }
-          .invoice-third-party-terms-page h2 { margin-bottom: 7px; font-size: 15px; }
-          .invoice-third-party-terms-page h3 { margin-bottom: 13px; font-size: 11px; }
-          .invoice-third-party-terms-page .invoice-terms-columns { column-gap: 24px; }
-          .invoice-third-party-terms-page .invoice-terms-section { margin-bottom: 14px; }
-          .invoice-third-party-terms-page .invoice-terms-section h4 { margin-bottom: 5px; font-size: 10px; }
-          .invoice-third-party-terms-page .invoice-terms-section p { margin-bottom: 7px; font-size: 11px; line-height: 1.45; }
-          .invoice-third-party-terms-page .invoice-terms-acceptance-notice { font-size: 11px; line-height: 1.45; }
-          .invoice-third-party-terms-page .invoice-terms-page-footer { margin-top: 16px; }
+          .invoice-third-party-terms-page { display: grid !important; box-sizing: border-box; height: 10.2in; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto; row-gap: 4px; }
+          .invoice-third-party-terms-page .invoice-terms-page-header { margin-bottom: 0; padding-bottom: 8px; }
+          .invoice-third-party-terms-page h2 { margin: 0; font-size: 15px; }
+          .invoice-third-party-terms-page h3 { margin: 0; font-size: 11px; }
+          .invoice-third-party-terms-page .invoice-third-party-terms-columns { display: grid; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+          .invoice-third-party-terms-page .invoice-third-party-terms-column { display: flex; min-height: 0; flex-direction: column; justify-content: space-between; }
+          .invoice-third-party-terms-page .invoice-terms-section { margin: 0; break-inside: avoid; }
+          .invoice-third-party-terms-page .invoice-terms-section h4 { margin: 0 0 5px; font-size: 10px; }
+          .invoice-third-party-terms-page .invoice-terms-section p { margin: 0; font-size: 11px; line-height: 1.45; }
+          .invoice-third-party-terms-page .invoice-terms-ack-title { margin: 0 !important; padding-top: 8px; }
+          .invoice-third-party-terms-page .invoice-terms-acceptance-notice { margin: 0; font-size: 11px; line-height: 1.45; }
+          .invoice-third-party-terms-page .invoice-terms-page-footer { margin-top: 0; }
           .invoice-remarks-print { font-size: 9px; line-height: 1.3; }
           .invoice-remarks-box { border-color: #b8c6cf !important; border-radius: 3px; padding: 6px !important; }
           .invoice-table { margin-top: 7px; }

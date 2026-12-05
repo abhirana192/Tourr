@@ -29,6 +29,11 @@ export function CustomerTermsPage() {
 }
 
 export function ThirdPartyTermsPage() {
+  const renderSections = (sections: typeof THIRD_PARTY_TERMS_SECTIONS) => sections.map((section) => <section key={section.heading} className="invoice-terms-section">
+    <h4>{section.heading}</h4>
+    {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+  </section>);
+
   return <section className="invoice-terms-page invoice-third-party-terms-page" aria-label="Third-party tour terms and acknowledgement">
     <header className="invoice-terms-page-header">
       <strong>JIGUANG TOUR</strong>
@@ -36,11 +41,9 @@ export function ThirdPartyTermsPage() {
     </header>
     <h2>THIRD-PARTY TOUR &amp; ACTIVITIES</h2>
     <h3>TERMS &amp; CONDITIONS AND CUSTOMER ACKNOWLEDGEMENT</h3>
-    <div className="invoice-terms-columns">
-      {THIRD_PARTY_TERMS_SECTIONS.map((section) => <section key={section.heading} className="invoice-terms-section">
-        <h4>{section.heading}</h4>
-        {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-      </section>)}
+    <div className="invoice-third-party-terms-columns">
+      <div className="invoice-third-party-terms-column">{renderSections(THIRD_PARTY_TERMS_SECTIONS.slice(0, 5))}</div>
+      <div className="invoice-third-party-terms-column">{renderSections(THIRD_PARTY_TERMS_SECTIONS.slice(5))}</div>
     </div>
     <h3 className="invoice-terms-ack-title">CUSTOMER ACKNOWLEDGEMENT &amp; ACCEPTANCE</h3>
     <p className="invoice-terms-acceptance-notice">{THIRD_PARTY_TERMS_ACCEPTANCE}</p>
