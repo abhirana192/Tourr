@@ -134,7 +134,7 @@ export function addThirdPartyTermsPage(pdf: jsPDF) {
       for (const paragraph of section.paragraphs) {
         const lines = pdf.splitTextToSize(paragraph, columnWidth);
         pdf.text(lines, x, y);
-        y += lines.length * 12.2 + 8;
+        y += lines.length * 12.4 + 8.5;
       }
       y += 10;
     }
