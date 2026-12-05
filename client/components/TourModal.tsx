@@ -11,6 +11,7 @@ import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { calculateInvoiceBalanceDue, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import { normalizeGroupId } from "../../shared/api";
 import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
+import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
 
 interface Tour {
   id: string;
@@ -226,6 +227,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   const walkInTotal = walkInSubtotal + walkInGst;
   const walkInPaid = invoicePaymentTotal(walkInPayments);
   const walkInBalance = calculateInvoiceBalanceDue(walkInTotal, 0, walkInPayments);
+  const walkInDnr = mealVoucherDnr(formData.dnr, getMealVoucherPurchases(walkInItems));
   const activityPickerOptions = activityPickerCategory === "activities"
     ? [
       ...WALKIN_PRICED_OPTIONS.filter((entry) => !/^(Winter Gear|Parka|Snow Pants|Mittens|Winter Boots|Tripod)/i.test(entry.description)).map((entry) => ({ value: entry.value, label: entry.description, detail: `${entry.duration} · $${entry.beforeGst.toFixed(2)}` })),
@@ -646,6 +648,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
     const updatedTourData = {
       ...formData,
       ...(tour ? {} : { payment: walkInBalance.toFixed(2), start_date: walkInPeriodStart || formData.start_date }),
+      dnr: !tour || initialWalkInInvoice ? walkInDnr : formData.dnr,
       name: fullLeaderName,
       leader: fullLeaderName,
       leader_first_name: leaderFirstName.trim(),
@@ -702,7 +705,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
         tourDetails: {
           language: formData.language,
           groupId: formData.group_id,
-          dnr: formData.dnr,
+          dnr: walkInDnr,
           agent: formData.agent,
           arrivalDate,
           arrivalTime,
@@ -969,10 +972,12 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               <Input
                 type="text"
                 name="dnr"
-                value={formData.dnr}
+                value={!tour || initialWalkInInvoice ? walkInDnr : formData.dnr}
                 onChange={handleChange}
-                className="border border-gray-300 rounded px-3 py-2 w-full"
+                readOnly={!tour || Boolean(initialWalkInInvoice)}
+                className="border border-gray-300 rounded px-3 py-2 w-full read-only:bg-slate-100 read-only:text-slate-600"
               />
+              {(!tour || initialWalkInInvoice) && <p className="mt-1 text-xs text-slate-500">Automatically based on meal vouchers added to the invoice.</p>}
             </div>
 
             {tour && !initialWalkInInvoice && <div>
