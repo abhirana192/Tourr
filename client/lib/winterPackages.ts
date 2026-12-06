@@ -16,6 +16,14 @@ export const TOUR_PACKAGE_OCCUPANCIES = [
 
 export type TourPackageId = "A" | "B" | "C" | "D" | "E" | "F";
 type OccupancyId = (typeof TOUR_PACKAGE_OCCUPANCIES)[number]["id"];
+export type TourPackageRoom = { id: string; guestCount: number };
+
+export function isTourPackageRoomAllocationValid(rooms: TourPackageRoom[], pax: number): boolean {
+  return Number.isInteger(pax) && pax > 0 && rooms.length > 0 &&
+    rooms.every((room) => Number.isInteger(room.guestCount) && room.guestCount >= 1 && room.guestCount <= TOUR_PACKAGE_OCCUPANCIES.length) &&
+    rooms.reduce((total, room) => total + room.guestCount, 0) === pax;
+}
+
 type PackageDuration = {
   id: string;
   label: string;
@@ -105,6 +113,17 @@ export function getTourPackageDisplayName(tourPackage: TourPackage, selectedActi
   const alternatives = tourPackage.activityAlternatives.map((activity) => activity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const choicePattern = new RegExp(`${alternatives[0]}\\s+or\\s+${alternatives[1]}|${alternatives[1]}\\s+or\\s+${alternatives[0]}`, "i");
   return tourPackage.name.replace(choicePattern, selectedActivity);
+}
+
+export function getTourPackageRoomPrice(
+  packageId: string,
+  durationId: string,
+  guestCount: number,
+  accommodation: string,
+): number {
+  const occupancy = TOUR_PACKAGE_OCCUPANCIES[guestCount - 1];
+  if (!occupancy || !Number.isInteger(guestCount)) return 0;
+  return getTourPackagePrice(packageId, durationId, occupancy.id, accommodation);
 }
 
 export function getTourPackagePrice(
