@@ -855,7 +855,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
                 value={leaderFirstName}
                 onChange={(e) => setLeaderFirstName(e.target.value)}
                 placeholder="Enter leader first name"
-                className="border border-gray-300 rounded px-3 py-2 w-full"
+                className="border border-gray-300 rounded px-3 py-2 w-full uppercase"
                 required
               />
             </div>
@@ -869,7 +869,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
                 value={leaderLastName}
                 onChange={(e) => setLeaderLastName(e.target.value)}
                 placeholder="Enter leader last name"
-                className="border border-gray-300 rounded px-3 py-2 w-full"
+                className="border border-gray-300 rounded px-3 py-2 w-full uppercase"
                 required
               />
             </div>

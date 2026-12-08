@@ -1800,9 +1800,9 @@ export default function Arrival() {
     const leaderNameParts = (selectedTour.leader || selectedTour.name || "").trim().split(/\s+/);
     const guestInfo = [
       ["Guest Arrival Information"],
-      ["Guest Name", selectedTour.leader || selectedTour.name],
-      ["Leader First Name", selectedTour.leader_first_name || leaderNameParts[0] || ""],
-      ["Leader Last Name", selectedTour.leader_last_name || leaderNameParts.slice(1).join(" ")],
+      ["Guest Name", (selectedTour.leader || selectedTour.name || "").toUpperCase()],
+      ["Leader First Name", (selectedTour.leader_first_name || leaderNameParts[0] || "").toUpperCase()],
+      ["Leader Last Name", (selectedTour.leader_last_name || leaderNameParts.slice(1).join(" ")).toUpperCase()],
       ["Invoice", selectedTour.invoice],
       ["Pax", selectedTour.pax],
       ["Language", selectedTour.language],

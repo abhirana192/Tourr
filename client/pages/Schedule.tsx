@@ -244,8 +244,8 @@ const getLeaderNameParts = (tour: Tour) => {
   if (groups.length === 1 && groups[0].id === "primary") {
     const nameParts = (tour.leader || tour.name || "").trim().split(/\s+/);
     return {
-      firstName: tour.leader_first_name?.trim() || nameParts[0] || "",
-      lastName: tour.leader_last_name?.trim() || nameParts.slice(1).join(" "),
+      firstName: (tour.leader_first_name?.trim() || nameParts[0] || "").toUpperCase(),
+      lastName: (tour.leader_last_name?.trim() || nameParts.slice(1).join(" ")).toUpperCase(),
     };
   }
   const leaders = groups.map((group) => {
@@ -253,8 +253,8 @@ const getLeaderNameParts = (tour: Tour) => {
     return { firstName: parts[0] || "", lastName: parts.slice(1).join(" ") };
   });
   return {
-    firstName: leaders.map((leader) => leader.firstName).filter(Boolean).join(" / "),
-    lastName: leaders.map((leader) => leader.lastName).filter(Boolean).join(" / "),
+    firstName: leaders.map((leader) => leader.firstName).filter(Boolean).join(" / ").toUpperCase(),
+    lastName: leaders.map((leader) => leader.lastName).filter(Boolean).join(" / ").toUpperCase(),
   };
 };
 
