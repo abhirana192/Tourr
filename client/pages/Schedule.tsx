@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, Trash2, Edit2, Search, AlertTriangle, RotateCcw, Printer, FileSpreadsheet, Download, Mail, BookOpen } from "lucide-react";
@@ -159,6 +159,15 @@ const createWalkInInvoicePdf = async (invoice: Record<string, any>) => {
   addWinterGearTermsPage(pdf);
   return pdf;
 };
+
+interface ScheduleView {
+  selectedTourId: string | null;
+  showTodayArrivals: boolean;
+  searchDateFrom: string;
+  searchDateTo: string;
+  searchInvoice: string;
+  searchName: string;
+}
 
 interface Tour {
   id: string;
@@ -383,15 +392,17 @@ const getActivityDetails = (tour: Tour, activityKey: string): { text: string; no
 
 export default function Schedule() {
   const today = useToday();
+  const location = useLocation();
   const navigate = useNavigate();
+  const restoredView = (location.state as { scheduleView?: ScheduleView } | null)?.scheduleView;
   const [tours, setTours] = useState<Tour[]>([]);
-  const [selectedTourId, setSelectedTourId] = useState<string | null>(null);
-  const [showTodayArrivals, setShowTodayArrivals] = useState(false);
+  const [selectedTourId, setSelectedTourId] = useState<string | null>(restoredView?.selectedTourId ?? null);
+  const [showTodayArrivals, setShowTodayArrivals] = useState(restoredView?.showTodayArrivals ?? false);
   const [savedInvoices, setSavedInvoices] = useState<SavedInvoice[]>([]);
-  const [searchDateFrom, setSearchDateFrom] = useState("");
-  const [searchDateTo, setSearchDateTo] = useState("");
-  const [searchInvoice, setSearchInvoice] = useState("");
-  const [searchName, setSearchName] = useState("");
+  const [searchDateFrom, setSearchDateFrom] = useState(restoredView?.searchDateFrom ?? "");
+  const [searchDateTo, setSearchDateTo] = useState(restoredView?.searchDateTo ?? "");
+  const [searchInvoice, setSearchInvoice] = useState(restoredView?.searchInvoice ?? "");
+  const [searchName, setSearchName] = useState(restoredView?.searchName ?? "");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTour, setEditingTour] = useState<Tour | null>(null);
   const [editingWalkInInvoice, setEditingWalkInInvoice] = useState<Record<string, unknown> | null>(null);
@@ -450,7 +461,7 @@ export default function Schedule() {
   });
 
   useEffect(() => {
-    fetchTours();
+    fetchTours(searchDateFrom, searchDateTo, searchInvoice, searchName);
     fetchSavedInvoices();
   }, []);
 
@@ -1462,7 +1473,18 @@ export default function Schedule() {
                       <td className="px-1 py-1 text-[10px] border-r border-gray-300 min-w-20 whitespace-nowrap">{tour.is_cancelled ? <span className="rounded bg-red-200 px-1 font-bold text-red-800">CANCELLED</span> : "Active"}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 flex gap-1 min-w-12">
                         <button
-                          onClick={() => navigate(`/arrival?tourId=${encodeURIComponent(tour.id)}&from=schedule`)}
+                          onClick={() => navigate(`/arrival?tourId=${encodeURIComponent(tour.id)}&from=schedule`, {
+                            state: {
+                              scheduleView: {
+                                selectedTourId: tour.id,
+                                showTodayArrivals,
+                                searchDateFrom,
+                                searchDateTo,
+                                searchInvoice,
+                                searchName,
+                              } satisfies ScheduleView,
+                            },
+                          })}
                           aria-label={`Open Welcome Sheet for ${tour.name}`}
                           title="Open Welcome Sheet"
                           className="text-emerald-700 hover:text-emerald-900 p-0.5"

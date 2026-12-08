@@ -7,7 +7,7 @@ import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ActivityPickerModal } from "./ActivityPickerModal";
 import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLanguageDialog";
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
 import { getMealVoucherIssues, mealVoucherCardCount, mealVoucherPurchasesFromDnr } from "@shared/mealVouchers";
@@ -374,6 +374,7 @@ const getTranslatedText = (text: string, language: LanguageOption): string => {
 };
 
 export default function Arrival() {
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTourId = searchParams.get("tourId");
@@ -1885,7 +1886,7 @@ export default function Arrival() {
         <div className="mb-4 flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold text-gray-900">Welcome Sheet</h1>
           {searchParams.get("from") === "schedule" && (
-            <Button variant="outline" onClick={() => navigate("/schedule")} className="shrink-0">
+            <Button variant="outline" onClick={() => navigate("/schedule", { state: location.state })} className="shrink-0">
               <ArrowLeft size={16} className="mr-2" /> Back to Schedule
             </Button>
           )}
