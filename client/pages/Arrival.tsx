@@ -687,8 +687,8 @@ export default function Arrival() {
       const next = new URLSearchParams(current);
       next.delete("tourId");
       return next;
-    }, { replace: true });
-  }, [loading, requestedTourId, tours, setSearchParams]);
+    }, { replace: true, state: location.state });
+  }, [loading, requestedTourId, tours, setSearchParams, location.state]);
 
   const generateDayItinerary = (tour: Tour): DayItinerary[] => {
     const parentTour = tours.find((item) => item.id === tour.id) || tour;
