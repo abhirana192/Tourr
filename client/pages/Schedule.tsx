@@ -385,6 +385,7 @@ export default function Schedule() {
   const today = useToday();
   const navigate = useNavigate();
   const [tours, setTours] = useState<Tour[]>([]);
+  const [selectedTourId, setSelectedTourId] = useState<string | null>(null);
   const [showTodayArrivals, setShowTodayArrivals] = useState(false);
   const [savedInvoices, setSavedInvoices] = useState<SavedInvoice[]>([]);
   const [searchDateFrom, setSearchDateFrom] = useState("");
@@ -1344,9 +1345,19 @@ export default function Schedule() {
                   {displayedTours.map((tour) => (
                     <tr
                       key={tour.id}
-                      className={`border-b border-gray-300 ${tour.is_cancelled ? "bg-red-100" : "hover:bg-gray-100"}`}
+                      onClick={() => setSelectedTourId(tour.id)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setSelectedTourId(tour.id);
+                        }
+                      }}
+                      tabIndex={0}
+                      aria-selected={selectedTourId === tour.id}
+                      className={`cursor-pointer border-b border-gray-300 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${selectedTourId === tour.id ? "bg-blue-100" : tour.is_cancelled ? "bg-red-100 hover:bg-red-200" : "hover:bg-gray-100"}`}
                     >
-                      <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${tour.is_cancelled ? "bg-red-100" : "bg-white"}`}>{getBookingDate(tour)}</td>
+                      <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${selectedTourId === tour.id ? "bg-blue-100" : tour.is_cancelled ? "bg-red-100" : "bg-white"}`}>{getBookingDate(tour)}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-20 whitespace-normal">
                         {savedInvoices.some((invoice) => invoice.tourId === tour.id && invoice.isWalkIn) && <div className="mb-1 inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-sky-800"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" />WALK-IN</div>}
                         {getTourInvoiceNumbers(tour, savedInvoices).length ? getTourInvoiceNumbers(tour, savedInvoices).map((number) => <div key={number}>{number}</div>) : "Not assigned yet"}
