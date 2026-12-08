@@ -1462,7 +1462,7 @@ export default function Schedule() {
                       <td className="px-1 py-1 text-[10px] border-r border-gray-300 min-w-20 whitespace-nowrap">{tour.is_cancelled ? <span className="rounded bg-red-200 px-1 font-bold text-red-800">CANCELLED</span> : "Active"}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 flex gap-1 min-w-12">
                         <button
-                          onClick={() => navigate(`/arrival?tourId=${encodeURIComponent(tour.id)}`)}
+                          onClick={() => navigate(`/arrival?tourId=${encodeURIComponent(tour.id)}&from=schedule`)}
                           aria-label={`Open Welcome Sheet for ${tour.name}`}
                           title="Open Welcome Sheet"
                           className="text-emerald-700 hover:text-emerald-900 p-0.5"

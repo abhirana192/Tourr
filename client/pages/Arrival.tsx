@@ -1,13 +1,13 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AlertCircle, Edit2, RotateCcw, Printer, FileSpreadsheet } from "lucide-react";
+import { AlertCircle, ArrowLeft, Edit2, RotateCcw, Printer, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ActivityPickerModal } from "./ActivityPickerModal";
 import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLanguageDialog";
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
 import { getMealVoucherIssues, mealVoucherCardCount, mealVoucherPurchasesFromDnr } from "@shared/mealVouchers";
@@ -374,6 +374,7 @@ const getTranslatedText = (text: string, language: LanguageOption): string => {
 };
 
 export default function Arrival() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTourId = searchParams.get("tourId");
   const [tours, setTours] = useState<Tour[]>([]);
@@ -1881,8 +1882,13 @@ export default function Arrival() {
     <div className="min-h-screen bg-gray-50 flex flex-col p-2 pt-6">
       <div className="flex-1 flex flex-col">
         {/* Header */}
-        <div className="mb-4">
+        <div className="mb-4 flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold text-gray-900">Welcome Sheet</h1>
+          {searchParams.get("from") === "schedule" && (
+            <Button variant="outline" onClick={() => navigate("/schedule")} className="shrink-0">
+              <ArrowLeft size={16} className="mr-2" /> Back to Schedule
+            </Button>
+          )}
         </div>
 
         {/* Search Filter */}
