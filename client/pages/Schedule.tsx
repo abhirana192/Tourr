@@ -199,7 +199,14 @@ interface Tour {
   is_cancelled?: boolean;
 }
 
-const getBookingDate = (tour: Tour) => tour.created_at?.slice(0, 10) || "-";
+const bookingDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Yellowknife",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const getBookingDate = (tour: Tour) => tour.created_at ? bookingDateFormatter.format(new Date(tour.created_at)) : "-";
 
 const getHotelStaySummary = (tour: Tour) => {
   try {
@@ -1000,7 +1007,13 @@ export default function Schedule() {
   });
 
   const handleGoToToday = () => {
-    const todayDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const dateParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Yellowknife",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const todayDate = `${dateParts.find((part) => part.type === "year")?.value}-${dateParts.find((part) => part.type === "month")?.value}-${dateParts.find((part) => part.type === "day")?.value}`;
     const targetTour = sortedTours.find((tour) => getTourFirstArrivalDate(tour) === todayDate);
     if (!targetTour) {
       toast.info("No tours are arriving today.");
