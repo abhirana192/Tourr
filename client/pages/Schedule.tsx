@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, Trash2, Edit2, Search, AlertTriangle, RotateCcw, Printer, FileSpreadsheet, Download, Mail } from "lucide-react";
@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { useToday } from "@/hooks/useToday";
 import { getStayProgress } from "@/lib/tourStay";
-import { formatScheduleMemberName, getTourFirstArrivalDate, getTourFlightDetails, getTourFlightGroups } from "@/lib/flightGroups";
+import { formatScheduleMemberName, getTourFlightDetails, getTourFlightGroups } from "@/lib/flightGroups";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -383,6 +383,7 @@ const getActivityDetails = (tour: Tour, activityKey: string): { text: string; no
 export default function Schedule() {
   const today = useToday();
   const [tours, setTours] = useState<Tour[]>([]);
+  const [showTodayArrivals, setShowTodayArrivals] = useState(false);
   const [savedInvoices, setSavedInvoices] = useState<SavedInvoice[]>([]);
   const [searchDateFrom, setSearchDateFrom] = useState("");
   const [searchDateTo, setSearchDateTo] = useState("");
@@ -418,7 +419,6 @@ export default function Schedule() {
   const [walkInInvoiceMessage, setWalkInInvoiceMessage] = useState("");
   const [sendingWalkInInvoice, setSendingWalkInInvoice] = useState(false);
   const [loadingWalkInInvoiceId, setLoadingWalkInInvoiceId] = useState("");
-  const scheduleScrollRef = useRef<HTMLDivElement>(null);
 
   // Ensure tours is always an array
   const safeTours = Array.isArray(tours) ? tours : [];
@@ -1005,24 +1005,18 @@ export default function Schedule() {
     if (bookingDateB === "-") return -1;
     return bookingDateA.localeCompare(bookingDateB);
   });
+  const todayArrivalDate = bookingDateFormatter.format(today);
+  const todayArrivalTours = sortedTours.filter((tour) =>
+    getTourFlightGroups(tour).some((group) => group.arrival.split("|")[0].trim() === todayArrivalDate),
+  );
+  const displayedTours = showTodayArrivals ? todayArrivalTours : sortedTours;
 
-  const handleGoToToday = () => {
-    const dateParts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Yellowknife",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(new Date());
-    const todayDate = `${dateParts.find((part) => part.type === "year")?.value}-${dateParts.find((part) => part.type === "month")?.value}-${dateParts.find((part) => part.type === "day")?.value}`;
-    const targetTour = sortedTours.find((tour) => getTourFirstArrivalDate(tour) === todayDate);
-    if (!targetTour) {
+  const handleToggleTodayArrivals = () => {
+    if (!showTodayArrivals && todayArrivalTours.length === 0) {
       toast.info("No tours are arriving today.");
       return;
     }
-
-    const targetRow = Array.from(scheduleScrollRef.current?.querySelectorAll<HTMLElement>("[data-tour-id]") ?? [])
-      .find((row) => row.dataset.tourId === targetTour.id);
-    targetRow?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    setShowTodayArrivals((showing) => !showing);
   };
 
   const exportPreviewTours = sortedTours.filter(
@@ -1218,12 +1212,12 @@ export default function Schedule() {
           <h1 className="text-2xl font-bold text-gray-900">Tour Schedule</h1>
           <div className="flex items-center gap-2">
             <Button
-              onClick={handleGoToToday}
-              disabled={sortedTours.length === 0}
+              onClick={handleToggleTodayArrivals}
+              disabled={sortedTours.length === 0 && !showTodayArrivals}
               variant="outline"
               className="text-sm"
             >
-              Today’s Arrivals
+              {showTodayArrivals ? "Show All Tours" : "Today’s Arrivals"}
             </Button>
             <Button
               onClick={() => {
@@ -1305,10 +1299,10 @@ export default function Schedule() {
         <div className="flex-1 bg-white rounded shadow overflow-hidden flex flex-col">
           {loading ? (
             <div className="p-8 text-center text-gray-500">Loading tours...</div>
-          ) : tours.length === 0 ? (
-            <div className="p-8 text-center text-gray-500">No tours found</div>
+          ) : displayedTours.length === 0 ? (
+            <div className="p-8 text-center text-gray-500">{showTodayArrivals ? "No tours arriving today." : "No tours found"}</div>
           ) : (
-            <div ref={scheduleScrollRef} className="overflow-x-auto overflow-y-auto flex-1">
+            <div className="overflow-x-auto overflow-y-auto flex-1">
               <table className="border-collapse w-max min-w-full">
                 <thead>
                   <tr className="bg-gray-100 border-b border-gray-400 sticky top-0 z-30">
@@ -1345,10 +1339,9 @@ export default function Schedule() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(sortedTours || []).map((tour) => (
+                  {displayedTours.map((tour) => (
                     <tr
                       key={tour.id}
-                      data-tour-id={tour.id}
                       className={`border-b border-gray-300 ${tour.is_cancelled ? "bg-red-100" : "hover:bg-gray-100"}`}
                     >
                       <td className={`px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-16 whitespace-nowrap sticky left-0 ${tour.is_cancelled ? "bg-red-100" : "bg-white"}`}>{getBookingDate(tour)}</td>
