@@ -1930,11 +1930,11 @@ export default function Invoices() {
           .invoice-winter-gear-terms-page .invoice-terms-page-header { margin-bottom: 0; padding-bottom: 6px; }
           .invoice-winter-gear-terms-page h2 { margin: 0; font-size: 14px; }
           .invoice-winter-gear-terms-page h3 { margin: 0; font-size: 10px; }
-          .invoice-winter-gear-terms-page .invoice-winter-gear-terms-columns { display: grid; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
-          .invoice-winter-gear-terms-page .invoice-winter-gear-terms-column { display: flex; min-height: 0; flex-direction: column; justify-content: space-between; }
+          .invoice-winter-gear-terms-page .invoice-winter-gear-terms-columns { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+          .invoice-winter-gear-terms-page .invoice-winter-gear-terms-column { display: flex; min-height: 0; flex-direction: column; justify-content: flex-start; gap: 12px; }
           .invoice-winter-gear-terms-page .invoice-terms-section { margin: 0; break-inside: avoid; }
-          .invoice-winter-gear-terms-page .invoice-terms-section h4 { margin: 0 0 5px; font-size: 10px; }
-          .invoice-winter-gear-terms-page .invoice-terms-section p { margin: 0; font-size: 11px; line-height: 1.45; }
+          .invoice-winter-gear-terms-page .invoice-terms-section h4 { margin: 0 0 4px; font-size: 11px; }
+          .invoice-winter-gear-terms-page .invoice-terms-section p { margin: 0; font-size: 12px; line-height: 1.45; }
           .invoice-winter-gear-terms-page .invoice-terms-page-footer { margin-top: 0; }
           .invoice-remarks-print { font-size: 9px; line-height: 1.3; }
           .invoice-remarks-box { border-color: #b8c6cf !important; border-radius: 3px; padding: 6px !important; }
