@@ -228,6 +228,10 @@ export function InvoicePaymentsEditor({ invoiceId, payments, balanceDue, legacyC
             <DialogTitle ref={paymentDialogTitleRef} tabIndex={-1} className="focus:outline-none">{activePaymentIsSaved ? "Payment details" : "Add payment or refund"}</DialogTitle>
             <DialogDescription>{activePaymentIsSaved ? "Payment details are fixed; you can update the internal remark." : "Enter a positive amount for a payment or a negative amount for a refund."}</DialogDescription>
           </DialogHeader>
+          {!activePaymentIsSaved && <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3" aria-live="polite">
+            <div className="flex items-center justify-between gap-3 text-sm text-slate-600"><span>Current balance</span><span className="font-semibold tabular-nums">{currentBalance < 0 ? `${formatAmount(Math.abs(currentBalance))} credit` : formatAmount(currentBalance)}</span></div>
+            <div className="mt-2 flex items-center justify-between gap-3 border-t border-blue-200 pt-2 text-base font-bold text-blue-950"><span>{projectedBalance < 0 ? "Credit after this entry" : "Remaining after this payment"}</span><span className="tabular-nums">{formatAmount(Math.abs(projectedBalance))}</span></div>
+          </div>}
           {activePaymentIsSaved ? <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
             <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Amount</p><p className={`mt-1 text-lg font-semibold ${Number(activePayment.amount) < 0 ? "text-rose-700" : "text-slate-900"}`}>{formatAmount(Number(activePayment.amount) || 0)}</p></div>
             <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Date and time</p><p className="mt-1 text-sm text-slate-800">{activePayment.date} {paymentRecordedTime(activePayment)}</p></div>
@@ -237,10 +241,6 @@ export function InvoicePaymentsEditor({ invoiceId, payments, balanceDue, legacyC
           </div> : <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">Amount<Input className="mt-2 h-11 rounded-lg text-base" type="number" step="0.01" value={paymentDraft?.amount || ""} onChange={(event) => updatePaymentDraft({ amount: Number(event.target.value) || 0 })} placeholder="0.00" /></label>
             <label className="text-sm font-medium text-slate-700">Payment date<Input className="mt-2 h-11 rounded-lg text-sm" type="date" value={paymentDraft?.date || ""} onChange={(event) => updatePaymentDraft({ date: event.target.value })} /></label>
-            <div className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 sm:col-span-2" aria-live="polite">
-              <div className="flex items-center justify-between gap-3 text-sm text-slate-600"><span>Current balance</span><span className="font-semibold tabular-nums">{currentBalance < 0 ? `${formatAmount(Math.abs(currentBalance))} credit` : formatAmount(currentBalance)}</span></div>
-              <div className="mt-2 flex items-center justify-between gap-3 text-sm font-semibold text-blue-900"><span>{projectedBalance < 0 ? "Credit after this entry" : "Remaining after this entry"}</span><span className="tabular-nums">{formatAmount(Math.abs(projectedBalance))}</span></div>
-            </div>
             <label className="text-sm font-medium text-slate-700 sm:col-span-2">Payment method<select className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" value={paymentDraft?.method || "Cash"} onChange={(event) => updatePaymentDraft({ method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
               {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
             </select></label>
