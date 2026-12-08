@@ -2504,6 +2504,7 @@ export default function Invoices() {
           {!isQuotation && <InvoicePaymentsEditor
             invoiceId={invoice.id}
             payments={payments}
+            balanceDue={balanceDue}
             legacyCredit={Number(invoice.paymentCredit) || 0}
             onChange={(nextPayments) => updateInvoice("payments", nextPayments)}
             onSavePayment={async (paymentsOverride, successMessage) => Boolean(await saveInvoice({ successMessage, keepEditing: true, paymentsOverride }))}

@@ -1191,7 +1191,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
                 <div className="flex justify-between font-semibold"><span>Balance due</span><span>{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(walkInBalance)}</span></div>
               </div>
             </div>
-            <InvoicePaymentsEditor invoiceId={`walkin-${walkInInvoiceDate}-${leaderFirstName}`} payments={walkInPayments} onChange={setWalkInPayments} onSavePayment={async (nextPayments) => { setWalkInPayments(nextPayments); return true; }} />
+            <InvoicePaymentsEditor invoiceId={`walkin-${walkInInvoiceDate}-${leaderFirstName}`} payments={walkInPayments} balanceDue={walkInBalance} onChange={setWalkInPayments} onSavePayment={async (nextPayments) => { setWalkInPayments(nextPayments); return true; }} />
             <details className="rounded-xl border border-slate-200 bg-white p-4">
               <summary className="cursor-pointer text-sm font-semibold text-slate-900">Company details</summary>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">

@@ -11,6 +11,7 @@ import { invoicePaymentTotal, PAYMENT_METHODS, type InvoicePayment, type Invoice
 type Props = {
   invoiceId: string;
   payments: InvoicePayment[];
+  balanceDue: number;
   legacyCredit?: number;
   onChange: (payments: InvoicePayment[]) => void;
   onSavePayment: (payments: InvoicePayment[], successMessage: string) => Promise<boolean>;
@@ -54,7 +55,7 @@ const paymentActivityTime = (payment: InvoicePayment) => {
 };
 const paymentDateTime = (payment: InvoicePayment) => Date.parse(payment.date) || 0;
 
-export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, onChange, onSavePayment }: Props) {
+export function InvoicePaymentsEditor({ invoiceId, payments, balanceDue, legacyCredit = 0, onChange, onSavePayment }: Props) {
   const { user } = useAuth();
   const [savingPaymentId, setSavingPaymentId] = useState("");
   const [activePaymentId, setActivePaymentId] = useState("");
@@ -169,6 +170,8 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
   const activePayment = paymentDraft?.id === activePaymentId ? paymentDraft : payments.find((payment) => payment.id === activePaymentId) || null;
   const activePaymentHistory = activePayment?.history || [];
   const activePaymentIsSaved = Boolean(activePayment && !paymentDraft);
+  const currentBalance = Math.round(balanceDue * 100) / 100;
+  const projectedBalance = Math.round((balanceDue - (Number(paymentDraft?.amount) || 0)) * 100) / 100;
 
   return <>
     <section id="invoice-payments" className="no-print mt-5 scroll-mt-28 space-y-5 rounded-xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">
@@ -177,9 +180,15 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
           <h3 className="text-lg font-bold tracking-tight text-slate-900">Payments &amp; refunds</h3>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-slate-600">Add a payment or refund with its amount, date, and method. Saved details stay fixed; internal remarks can be updated anytime.</p>
         </div>
-        <div className="min-w-36 rounded-xl border border-emerald-100 bg-white px-4 py-2.5 text-right shadow-sm">
-          <span className="block text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Net paid</span>
-          <span className="text-lg font-bold tabular-nums text-emerald-950">{formatAmount(invoicePaymentTotal(payments) + legacyCredit)}</span>
+        <div className="flex flex-wrap gap-2">
+          <div className="min-w-36 rounded-xl border border-emerald-100 bg-white px-4 py-2.5 text-right shadow-sm">
+            <span className="block text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Net paid</span>
+            <span className="text-lg font-bold tabular-nums text-emerald-950">{formatAmount(invoicePaymentTotal(payments) + legacyCredit)}</span>
+          </div>
+          <div className="min-w-36 rounded-xl border border-blue-100 bg-white px-4 py-2.5 text-right shadow-sm" aria-live="polite">
+            <span className="block text-[11px] font-semibold uppercase tracking-wide text-blue-700">{currentBalance < 0 ? "Credit balance" : "Remaining amount"}</span>
+            <span className="text-lg font-bold tabular-nums text-blue-950">{formatAmount(Math.abs(currentBalance))}</span>
+          </div>
         </div>
       </div>
       {legacyCredit > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
@@ -228,6 +237,10 @@ export function InvoicePaymentsEditor({ invoiceId, payments, legacyCredit = 0, o
           </div> : <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">Amount<Input className="mt-2 h-11 rounded-lg text-base" type="number" step="0.01" value={paymentDraft?.amount || ""} onChange={(event) => updatePaymentDraft({ amount: Number(event.target.value) || 0 })} placeholder="0.00" /></label>
             <label className="text-sm font-medium text-slate-700">Payment date<Input className="mt-2 h-11 rounded-lg text-sm" type="date" value={paymentDraft?.date || ""} onChange={(event) => updatePaymentDraft({ date: event.target.value })} /></label>
+            <div className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 sm:col-span-2" aria-live="polite">
+              <div className="flex items-center justify-between gap-3 text-sm text-slate-600"><span>Current balance</span><span className="font-semibold tabular-nums">{currentBalance < 0 ? `${formatAmount(Math.abs(currentBalance))} credit` : formatAmount(currentBalance)}</span></div>
+              <div className="mt-2 flex items-center justify-between gap-3 text-sm font-semibold text-blue-900"><span>{projectedBalance < 0 ? "Credit after this entry" : "Remaining after this entry"}</span><span className="tabular-nums">{formatAmount(Math.abs(projectedBalance))}</span></div>
+            </div>
             <label className="text-sm font-medium text-slate-700 sm:col-span-2">Payment method<select className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" value={paymentDraft?.method || "Cash"} onChange={(event) => updatePaymentDraft({ method: event.target.value as InvoicePaymentMethod, otherMethod: "" })}>
               {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
             </select></label>
