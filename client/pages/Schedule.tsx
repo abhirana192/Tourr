@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, Edit2, Search, AlertTriangle, RotateCcw, Printer, FileSpreadsheet, Download, Mail } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, AlertTriangle, RotateCcw, Printer, FileSpreadsheet, Download, Mail, BookOpen } from "lucide-react";
 import TourModal from "@/components/TourModal";
 import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
 import { toast } from "sonner";
@@ -382,6 +383,7 @@ const getActivityDetails = (tour: Tour, activityKey: string): { text: string; no
 
 export default function Schedule() {
   const today = useToday();
+  const navigate = useNavigate();
   const [tours, setTours] = useState<Tour[]>([]);
   const [showTodayArrivals, setShowTodayArrivals] = useState(false);
   const [savedInvoices, setSavedInvoices] = useState<SavedInvoice[]>([]);
@@ -1448,6 +1450,14 @@ export default function Schedule() {
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.remarks}</td>
                       <td className="px-1 py-1 text-[10px] border-r border-gray-300 min-w-20 whitespace-nowrap">{tour.is_cancelled ? <span className="rounded bg-red-200 px-1 font-bold text-red-800">CANCELLED</span> : "Active"}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 flex gap-1 min-w-12">
+                        <button
+                          onClick={() => navigate(`/arrival?tourId=${encodeURIComponent(tour.id)}`)}
+                          aria-label={`Open Welcome Sheet for ${tour.name}`}
+                          title="Open Welcome Sheet"
+                          className="text-emerald-700 hover:text-emerald-900 p-0.5"
+                        >
+                          <BookOpen size={12} />
+                        </button>
                         <button onClick={() => handleEditClick(tour)} className="text-blue-600 hover:text-blue-800 p-0.5">
                           <Edit2 size={12} />
                         </button>

@@ -7,6 +7,7 @@ import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ActivityPickerModal } from "./ActivityPickerModal";
 import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
+import { useSearchParams } from "react-router-dom";
 import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLanguageDialog";
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
 import { getMealVoucherIssues, mealVoucherCardCount, mealVoucherPurchasesFromDnr } from "@shared/mealVouchers";
@@ -373,6 +374,8 @@ const getTranslatedText = (text: string, language: LanguageOption): string => {
 };
 
 export default function Arrival() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTourId = searchParams.get("tourId");
   const [tours, setTours] = useState<Tour[]>([]);
   const [selectedTour, setSelectedTour] = useState<Tour | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -668,6 +671,22 @@ export default function Arrival() {
           .some((value) => value.toLowerCase().includes(query));
       }),
   );
+
+  useEffect(() => {
+    if (loading || !requestedTourId) return;
+    const tour = tours.find((item) => item.id === requestedTourId);
+    if (!tour) return;
+
+    const firstFlightGroup = getTourFlightGroups(tour)[0];
+    setSelectedTour(firstFlightGroup ? getFlightGroupView(tour, firstFlightGroup) : tour);
+    setSearchQuery("");
+    setIsEditMode(false);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("tourId");
+      return next;
+    }, { replace: true });
+  }, [loading, requestedTourId, tours, setSearchParams]);
 
   const generateDayItinerary = (tour: Tour): DayItinerary[] => {
     const parentTour = tours.find((item) => item.id === tour.id) || tour;
