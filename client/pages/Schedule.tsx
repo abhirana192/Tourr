@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { useToday } from "@/hooks/useToday";
 import { getStayProgress } from "@/lib/tourStay";
-import { formatScheduleMemberName, getTourFlightDetails, getTourFlightGroups } from "@/lib/flightGroups";
+import { formatScheduleMemberName, getTourFirstArrivalDate, getTourFlightDetails, getTourFlightGroups } from "@/lib/flightGroups";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1001,11 +1001,11 @@ export default function Schedule() {
 
   const handleGoToToday = () => {
     const todayDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    const datedTours = sortedTours.filter((tour) => getBookingDate(tour) !== "-");
-    const targetTour = datedTours.find((tour) => getBookingDate(tour) >= todayDate)
-      ?? datedTours[datedTours.length - 1]
-      ?? sortedTours[0];
-    if (!targetTour) return;
+    const targetTour = sortedTours.find((tour) => getTourFirstArrivalDate(tour) === todayDate);
+    if (!targetTour) {
+      toast.info("No tours are arriving today.");
+      return;
+    }
 
     const targetRow = Array.from(scheduleScrollRef.current?.querySelectorAll<HTMLElement>("[data-tour-id]") ?? [])
       .find((row) => row.dataset.tourId === targetTour.id);
@@ -1210,7 +1210,7 @@ export default function Schedule() {
               variant="outline"
               className="text-sm"
             >
-              Today
+              Today’s Arrivals
             </Button>
             <Button
               onClick={() => {
