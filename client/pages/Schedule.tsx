@@ -1349,7 +1349,7 @@ export default function Schedule() {
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-gray-200 border-r border-gray-400 min-w-14 whitespace-nowrap">RES#</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-gray-200 border-r border-gray-400 min-w-14 whitespace-nowrap">RMK</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-gray-200 border-r border-gray-400 min-w-20 whitespace-nowrap">STATUS</th>
-                    <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-gray-200 min-w-12 whitespace-nowrap">ACT</th>
+                    <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-gray-200 min-w-28 whitespace-nowrap">ACT</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1471,7 +1471,7 @@ export default function Schedule() {
                       <td className="px-1 py-1 text-[9px] font-mono tracking-tight text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap" title={tour.reservation_number}>{tour.reservation_number}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{tour.remarks}</td>
                       <td className="px-1 py-1 text-[10px] border-r border-gray-300 min-w-20 whitespace-nowrap">{tour.is_cancelled ? <span className="rounded bg-red-200 px-1 font-bold text-red-800">CANCELLED</span> : "Active"}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 flex gap-1 min-w-12">
+                      <td className="px-1 py-1 text-[10px] text-gray-900 flex items-center gap-1 min-w-28 whitespace-nowrap">
                         <button
                           onClick={() => navigate(`/arrival?tourId=${encodeURIComponent(tour.id)}&from=schedule`, {
                             state: {
@@ -1487,12 +1487,17 @@ export default function Schedule() {
                           })}
                           aria-label={`Open Welcome Sheet for ${tour.name}`}
                           title="Open Welcome Sheet"
-                          className="text-emerald-700 hover:text-emerald-900 p-0.5"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-emerald-700 hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                         >
-                          <BookOpen size={12} />
+                          <BookOpen size={16} />
                         </button>
-                        <button onClick={() => handleEditClick(tour)} className="text-blue-600 hover:text-blue-800 p-0.5">
-                          <Edit2 size={12} />
+                        <button
+                          onClick={() => handleEditClick(tour)}
+                          aria-label={`Edit ${tour.name}`}
+                          title="Edit tour"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-blue-700 hover:bg-blue-50 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                        >
+                          <Edit2 size={16} />
                         </button>
                         {tour.is_cancelled && (
                           <button
@@ -1500,9 +1505,9 @@ export default function Schedule() {
                             disabled={isTourActionInProgress || sendingEmail}
                             aria-label="Restore canceled tour"
                             title="Restore canceled tour"
-                            className="text-green-700 hover:text-green-900 disabled:opacity-50 p-0.5"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-green-700 hover:bg-green-50 hover:text-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 disabled:opacity-50"
                           >
-                            <RotateCcw size={12} />
+                            <RotateCcw size={16} />
                           </button>
                         )}
                         <button
@@ -1510,9 +1515,9 @@ export default function Schedule() {
                           disabled={isTourActionInProgress || sendingEmail}
                           aria-label={tour.is_cancelled ? "Permanently delete canceled tour" : "Cancel tour"}
                           title={tour.is_cancelled ? "Permanently delete canceled tour" : "Cancel tour"}
-                          className="text-red-600 hover:text-red-800 disabled:opacity-50 p-0.5"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-red-600 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:opacity-50"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={16} />
                         </button>
                       </td>
                     </tr>
