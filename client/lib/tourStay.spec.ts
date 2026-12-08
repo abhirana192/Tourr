@@ -33,8 +33,9 @@ describe("tour stay progress", () => {
     expect(getStayProgress("2026-11-13", "2026-11-17", schedule, "", new Date("2026-11-16T12:00:00Z"))).toBe("2/4");
   });
 
-  it("does not advance before arrival", () => {
-    expect(getStayProgress("2026-11-13", "2026-11-17", {}, "", new Date("2026-11-12T12:00:00Z"))).toBe("1/4");
+  it("shows zero progress before arrival", () => {
+    expect(getStayProgress("2026-11-13", "2026-11-17", {}, "", new Date("2026-11-12T12:00:00Z"))).toBe("0/4");
+    expect(getStayProgress("2026-11-13", "2026-11-16", {}, "", new Date("2026-11-12T12:00:00Z"))).toBe("0/3");
   });
 
   it("does not count activity scheduled on departure day as a contact day", () => {

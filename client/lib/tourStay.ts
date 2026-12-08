@@ -63,6 +63,8 @@ export const getStayProgress = (
 
   const arrivalTime = new Date(`${arrivalDate}T00:00:00Z`).getTime();
   const currentDate = Date.UTC(asOf.getFullYear(), asOf.getMonth(), asOf.getDate());
+  if (currentDate < arrivalTime) return `0/${bookedNights}`;
+
   const currentDayIndex = Math.min(
     Math.max(0, Math.floor((currentDate - arrivalTime) / 86400000)),
     bookedNights - 1,
