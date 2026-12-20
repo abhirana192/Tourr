@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
+import { GroupIdPicker } from "@/components/GroupIdPicker";
 import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
 import { getAgentDisplayName, PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS, PREDEFINED_LANGUAGES } from "@/lib/tourOptions";
 import { useAuth } from "@/hooks/useAuth";
@@ -98,7 +99,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, existingGrou
           <label className="text-sm font-medium text-slate-700">Language<select aria-label="Language" className="mt-2 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal" value={PREDEFINED_LANGUAGES.includes(details.language) ? details.language : details.language ? "Other" : "English"} onChange={(event) => onChange({ language: event.target.value })}>{PREDEFINED_LANGUAGES.map((language) => <option key={language} value={language}>{language}</option>)}<option value="Other">Other language</option></select></label>
           {!PREDEFINED_LANGUAGES.includes(details.language) && <label className="text-sm font-medium text-slate-700">Other language (staff note)<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.language === "Other" ? "" : details.language} placeholder="e.g. Spanish" onChange={(event) => onChange({ language: event.target.value || "Other" })} /><span className="mt-1 block text-xs font-normal text-slate-500">Internal note for arranging a third-party guide if needed.</span></label>}
           <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Agent<AgentPicker className="mt-2" value={details.agent} onChange={(agent) => onChange({ agent })} /></label>
-          <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Group ID<InlineSuggestionInput label="Group ID" className="mt-2" value={details.groupId} onChange={(groupId) => onChange({ groupId })} placeholder="Choose an existing ID or enter a new one" suggestions={existingGroupIds.map((value) => ({ value }))} /><span className="mt-1 block text-xs font-normal text-slate-500">Reuse an ID to link separately billed bookings for shared activities.</span></label>
+          <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Group ID<GroupIdPicker className="mt-2" value={details.groupId} existingGroupIds={existingGroupIds} onChange={(groupId) => onChange({ groupId })} /><span className="mt-1 block text-xs font-normal text-slate-500">A new ID is generated automatically. Choose an existing ID to join that activity group.</span></label>
         </div>
         {guestCount > 1 && <div className="mt-5 border-t border-slate-100 pt-4">
           <h5 className="mb-3 text-sm font-semibold text-slate-800">Additional members <span className="font-normal text-slate-500">(main guest is Member #1)</span></h5>

@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
+import { generateGroupId } from "../../shared/api";
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
@@ -133,7 +134,7 @@ const localDate = () => {
 
 const newId = () => crypto.randomUUID();
 
-const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): InvoiceDocument => ({
+const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice", groupId = generateGroupId()): InvoiceDocument => ({
   id: newId(),
   documentType,
   quotationName: "",
@@ -162,7 +163,7 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
   paymentCredit: 0,
   payments: [],
   remarks: "",
-  tourDetails: emptyInvoiceTourDetails(),
+  tourDetails: { ...emptyInvoiceTourDetails(), groupId },
   terms: CUSTOMER_TERMS_TEXT,
 });
 
@@ -413,7 +414,7 @@ const tourDetailsFromTour = (tour?: Tour | null): InvoiceTourDetails => {
   return {
     ...details,
     language: tour.language || "English",
-    groupId: tour.group_id || "",
+    groupId: tour.group_id || generateGroupId(),
     dnr: tour.dnr || "",
     agent: tour.agent || "",
     arrivalDate: arrival.date || tour.start_date || "",
@@ -488,7 +489,7 @@ const sessionHeaders = (): HeadersInit => {
 
 export default function Invoices() {
   const [invoice, setInvoice] = useState<InvoiceDocument>(createEmptyInvoice);
-  const blankComparisonDocument = useMemo(() => createEmptyInvoice(invoice.documentType), [invoice.documentType]);
+  const blankComparisonDocument = useMemo(() => createEmptyInvoice(invoice.documentType, ""), [invoice.documentType]);
   const [documentStarted, setDocumentStarted] = useState(false);
   const [splitCustomerNameFields, setSplitCustomerNameFields] = useState(false);
   const invoicePaperRef = useRef<HTMLElement | null>(null);

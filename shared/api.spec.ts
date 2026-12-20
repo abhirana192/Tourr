@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { normalizeGroupId } from "./api";
+import { generateGroupId, normalizeGroupId } from "./api";
+
+describe("generateGroupId", () => {
+  it("creates an ID with the group prefix and avoids existing IDs", () => {
+    const existingIds = ["GRP-000000000000"];
+    const groupId = generateGroupId(existingIds);
+
+    expect(groupId).toMatch(/^GRP-[A-F0-9]{16}$/);
+    expect(existingIds.map(normalizeGroupId)).not.toContain(normalizeGroupId(groupId));
+  });
+});
 
 describe("normalizeGroupId", () => {
   it("ignores punctuation, symbols, and letter case", () => {

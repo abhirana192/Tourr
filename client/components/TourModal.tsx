@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
+import { GroupIdPicker } from "@/components/GroupIdPicker";
 import { Check, Plus, Search, Trash2, X } from "lucide-react";
 import { getAgentDisplayName, PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS, PREDEFINED_LANGUAGES } from "@/lib/tourOptions";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +11,7 @@ import { getTourPackageDisplayName, getTourPackagePrice, TOUR_PACKAGES, TOUR_PAC
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { calculateInvoiceBalanceDue, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
+import { generateGroupId } from "../../shared/api";
 import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
@@ -150,7 +152,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
     name: "",
     email: "",
     pax: 1,
-    group_id: "",
+    group_id: generateGroupId(),
     dnr: "",
     td: "",
     agent: "",
@@ -215,7 +217,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   const [activityPickerSelected, setActivityPickerSelected] = useState<string[]>([]);
   const [activityPickerCustomName, setActivityPickerCustomName] = useState("");
   const selectedWalkInPackage = TOUR_PACKAGES.find((tourPackage) => tourPackage.id === walkInPackageChoice);
-  const groupIdSuggestions = [...new Set(existingTours
+  const existingGroupIds = [...new Set(existingTours
     .filter((existingTour) => existingTour.id !== tour?.id)
     .map((existingTour) => existingTour.group_id?.trim())
     .filter((groupId): groupId is string => Boolean(groupId)))];
@@ -356,7 +358,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   useEffect(() => {
     if (tour) {
       const { id, invoice, ...rest } = tour;
-      setFormData({ ...rest, language: rest.language || "English", email: rest.email || "", hotel_stays: rest.hotel_stays || "" });
+      setFormData({ ...rest, group_id: rest.group_id || generateGroupId(existingGroupIds), language: rest.language || "English", email: rest.email || "", hotel_stays: rest.hotel_stays || "" });
       setHotelStays(parseHotelStays(rest.hotel_stays || ""));
       const leaderNameParts = (rest.leader || "").trim().split(/\s+/);
       setLeaderFirstName(rest.leader_first_name || leaderNameParts[0] || "");
@@ -435,7 +437,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
     name: "",
     email: "",
     pax: 1,
-        group_id: "",
+        group_id: generateGroupId(existingGroupIds),
         dnr: "",
         td: "",
         agent: "",
@@ -954,14 +956,12 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Group ID
               </label>
-              <InlineSuggestionInput
-                label="Group ID"
+              <GroupIdPicker
                 value={formData.group_id}
+                existingGroupIds={existingGroupIds}
                 onChange={(group_id) => setFormData((current) => ({ ...current, group_id }))}
-                suggestions={groupIdSuggestions.map((value) => ({ value }))}
-                placeholder="Choose an existing ID or enter a new one"
               />
-              <p className="mt-1 text-xs text-gray-500">Reuse an ID to link this booking with separately billed bookings for shared activities.</p>
+              <p className="mt-1 text-xs text-gray-500">A new ID is generated automatically. Choose an existing ID to join that activity group.</p>
             </div>
 
             {/* DNR */}

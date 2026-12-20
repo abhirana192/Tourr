@@ -13,3 +13,12 @@ export interface DemoResponse {
 
 export const normalizeGroupId = (value: string) =>
   value.normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+
+export const generateGroupId = (existingIds: string[] = []) => {
+  const normalizedExistingIds = new Set(existingIds.map(normalizeGroupId));
+  let groupId = "";
+  do {
+    groupId = `GRP-${crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase()}`;
+  } while (normalizedExistingIds.has(normalizeGroupId(groupId)));
+  return groupId;
+};

@@ -5,6 +5,7 @@ import path from "path";
 import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
 import { nextInvoiceNumber } from "../shared/invoiceNumbers";
+import { generateGroupId } from "../shared/api";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, normalizeInvoicePayments, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentReceipt } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
@@ -511,9 +512,11 @@ export async function getTourById(id: string) {
 
 export async function createTour(data: any, persist = true): Promise<any> {
   const database = await getDatabase();
+  const existingGroupIds = queryRows<{ group_id: string }>(database, "SELECT group_id FROM tours").map((row) => row.group_id || "");
   const tour = {
     ...data,
     id: data.id || `tour-${Date.now()}`,
+    group_id: String(data.group_id || "").trim() || generateGroupId(existingGroupIds),
     reservation_number: generateReservationNumber(database),
     is_cancelled: data.is_cancelled === true,
     created_at: data.created_at || new Date().toISOString(),
@@ -840,7 +843,7 @@ function syncTourMealVoucherFromInvoices(database: SqlJsDatabase, tourId: string
   database.run("UPDATE tours SET dnr = ?, meal_voucher = ?, updated_at = ? WHERE id = ?", [dnr, mealVoucher, updatedAt, tourId]);
 }
 
-function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
+function tourRegistrationFromInvoice(database: SqlJsDatabase, invoice: Record<string, unknown>) {
   const details = invoice.tourDetails && typeof invoice.tourDetails === "object"
     ? invoice.tourDetails as Record<string, any>
     : {};
@@ -875,7 +878,7 @@ function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
     name: customerName,
     email: String(invoice.customerEmail || "").trim(),
     pax: Math.max(1, Math.floor(Number(invoice.guestCount) || Number(items[0]?.quantity) || 1)),
-    group_id: text("groupId"),
+    group_id: text("groupId") || generateGroupId(queryRows<{ group_id: string }>(database, "SELECT group_id FROM tours").map((row) => row.group_id || "")),
     dnr: text("dnr"),
     agent: text("agent"),
     arrival: [arrivalDate, text("arrivalTime"), text("arrivalFlight")].filter(Boolean).join(" | "),
@@ -905,7 +908,7 @@ function createTourFromInvoice(
   const tour = {
     id: tourId,
     invoice: invoiceNumber,
-    ...tourRegistrationFromInvoice(invoice),
+    ...tourRegistrationFromInvoice(database, invoice),
     td: "",
     nlt: "",
     city_tour: "",
@@ -1017,6 +1020,12 @@ export async function saveInvoice(invoice: Record<string, unknown>, persist = tr
   let tourId = (typeof invoice.tourId === "string" && invoice.tourId) || existing?.tour_id || "";
   const createTour = documentType === "invoice" && !tourId;
   if (createTour) tourId = `invoice-tour-${crypto.randomUUID()}`;
+  const incomingTourDetails = invoice.tourDetails && typeof invoice.tourDetails === "object"
+    ? invoice.tourDetails as Record<string, unknown>
+    : {};
+  const groupId = String(incomingTourDetails.groupId || "").trim() || generateGroupId(
+    queryRows<{ group_id: string }>(database, "SELECT group_id FROM tours").map((row) => row.group_id || ""),
+  );
   const invoiceNumber = documentType === "invoice"
     ? ensureUniqueInvoiceNumber(database, existing?.invoice_number || generateNextInvoiceNumber(database), tourId, String(invoice.id))
     : "";
@@ -1046,6 +1055,7 @@ export async function saveInvoice(invoice: Record<string, unknown>, persist = tr
     : { payments: [] };
   const savedInvoice = {
     ...invoice,
+    tourDetails: { ...incomingTourDetails, groupId },
     ...savedPaymentDetails,
     gst: invoiceTax(invoice),
     tips: Math.max(0, Number(invoice.tips) || 0),
@@ -1085,7 +1095,7 @@ export async function saveInvoice(invoice: Record<string, unknown>, persist = tr
     syncTourPaymentFromInvoices(database, existing.tour_id, now);
   }
   if (documentType === "invoice" && tourId) {
-    const registration = tourRegistrationFromInvoice(savedInvoice);
+    const registration = tourRegistrationFromInvoice(database, savedInvoice);
     database.run(
       `UPDATE tours SET invoice = ?, name = ?, email = ?, pax = ?, group_id = ?, dnr = ?, agent = ?, arrival = ?, departure = ?,
        accommodation = ?, hotel_stays = ?, language = ?, gears = ?, snowshoe = ?, remarks = ?, start_date = ?, leader = ?,
