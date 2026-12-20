@@ -8,7 +8,7 @@ export const PREDEFINED_AGENTS: Array<{ code: string; name: string }> = [
   { code: "FE", name: "First Express Travel" },
   { code: "GO", name: "Just Go Holidays" },
   { code: "GYG", name: "GetYourGuide" },
-  { code: "IG", name: "JIGUANG TOUR" },
+  { code: "JG", name: "JIGUANG TOUR" },
   { code: "JT", name: "Jade Tours" },
   { code: "JY", name: "JOYINTOUR" },
   { code: "KK", name: "KKDAY" },
@@ -24,8 +24,7 @@ export const PREDEFINED_AGENTS: Array<{ code: string; name: string }> = [
 
 const LEGACY_AGENT_CODES: Record<string, string> = {
   "Dragon Palace": "DP",
-  "JiGuang Tour": "IG",
-  JG: "IG",
+  "JiGuang Tour": "JG",
   "Owen Travel": "OT",
   Trip: "ZA",
   Tripadvisor: "ZA",

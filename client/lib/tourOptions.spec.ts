@@ -11,7 +11,7 @@ describe("getAgentDisplayName", () => {
   });
 
   it("converts legacy agent names to their current abbreviations", () => {
-    expect(getAgentDisplayName("JiGuang Tour", false)).toBe("IG");
+    expect(getAgentDisplayName("JiGuang Tour", false)).toBe("JG");
     expect(getAgentDisplayName("Tripadvisor", true)).toBe("ZA - Trip Advisor");
   });
 
