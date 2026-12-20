@@ -2434,6 +2434,7 @@ export default function Invoices() {
           <InvoiceScheduleDetailsFields
             details={invoiceTourDetails}
             groupIdError={groupIdError}
+            hideAccommodation={Boolean(selectedTourPackage && invoice.winterPackageAccommodation && invoice.winterPackageAccommodation !== "No Accommodation")}
             guestCount={Math.max(1, Number(invoice.guestCount) || 1)}
             onChange={updateTourDetails}
             onArrivalDateChange={updateArrivalDate}

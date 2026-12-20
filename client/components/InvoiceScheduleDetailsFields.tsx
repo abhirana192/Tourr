@@ -47,6 +47,7 @@ type Props = {
   details: InvoiceTourDetails;
   guestCount: number;
   groupIdError?: string;
+  hideAccommodation?: boolean;
   onChange: (changes: Partial<InvoiceTourDetails>) => void;
   onArrivalDateChange: (date: string) => void;
   onDepartureDateChange: (date: string) => void;
@@ -76,7 +77,7 @@ function AgentPicker({ value, onChange, className = "" }: { value: string; onCha
   />;
 }
 
-export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError = "", onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
+export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError = "", hideAccommodation = false, onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
   const updateHotel = (index: number, hotel: string) => onChange({
     hotelStays: details.hotelStays.map((stay, stayIndex) => stayIndex === index ? { ...stay, hotel } : stay),
   });
@@ -139,7 +140,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
         </div>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+      {!hideAccommodation && <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
         <h4 className="mb-4 text-sm font-semibold text-slate-900">3. Accommodation</h4>
         <label className="block text-sm font-medium text-slate-700">Default hotel<HotelPicker className="mt-2" value={details.accommodation} label="Default hotel" onChange={(accommodation) => onChange({
           accommodation,
@@ -154,10 +155,10 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
             </label>)}
           </div>
         </div> : <p className="mt-2 text-xs text-slate-500">Set arrival and departure dates to add a hotel for each night.</p>}
-      </section>
+      </section>}
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h4 className="mb-4 text-sm font-semibold text-slate-900">4. Tour equipment</h4>
+        <h4 className="mb-4 text-sm font-semibold text-slate-900">{hideAccommodation ? "3." : "4."} Tour equipment</h4>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">Gears<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.gears} onChange={(event) => onChange({ gears: event.target.value })} /></label>
           <label className="text-sm font-medium text-slate-700">Snowshoe<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.snowshoe} onChange={(event) => onChange({ snowshoe: event.target.value })} /></label>
@@ -165,13 +166,13 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h4 className="mb-4 text-sm font-semibold text-slate-900">5. Meal vouchers</h4>
+        <h4 className="mb-4 text-sm font-semibold text-slate-900">{hideAccommodation ? "4." : "5."} Meal vouchers</h4>
         <label className="block text-sm font-medium text-slate-700">DNR<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.dnr} onChange={(event) => onChange({ dnr: event.target.value })} /></label>
         <p className="mt-2 text-xs leading-relaxed text-slate-500">Paid meal vouchers save here as B#, Y#, MP#.</p>
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
-        <h4 className="mb-4 text-sm font-semibold text-slate-900">6. Schedule notes</h4>
+        <h4 className="mb-4 text-sm font-semibold text-slate-900">{hideAccommodation ? "5." : "6."} Schedule notes</h4>
         <label className="block text-sm font-medium text-slate-700">Remarks<textarea className="mt-2 min-h-24 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm font-normal" value={details.remarks} onChange={(event) => onChange({ remarks: event.target.value })} /></label>
       </section>
     </div>

@@ -867,10 +867,12 @@ function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
   const items = Array.isArray(invoice.items) ? invoice.items as Array<Record<string, unknown>> : [];
   const arrivalDate = String(details.arrivalDate || invoice.periodStart || "");
   const departureDate = String(details.departureDate || invoice.periodEnd || "");
-  const hotelStays = Array.isArray(details.hotelStays)
+  const packageAccommodation = String(invoice.winterPackageAccommodation || "");
+  const packageHotelSelected = packageAccommodation && packageAccommodation !== "No Accommodation";
+  const hotelStays = packageHotelSelected ? [] : Array.isArray(details.hotelStays)
     ? details.hotelStays.filter((stay: any) => stay && typeof stay.date === "string" && typeof stay.hotel === "string")
     : [];
-  let accommodation = String(details.accommodation || (invoice.winterPackageAccommodation === "No Accommodation" ? "" : invoice.winterPackageAccommodation) || "");
+  let accommodation = packageHotelSelected ? packageAccommodation : String(details.accommodation || "");
   if (!hotelStays.length && accommodation && arrivalDate && departureDate && departureDate > arrivalDate) {
     const current = new Date(`${arrivalDate}T00:00:00Z`);
     const last = new Date(`${departureDate}T00:00:00Z`);
