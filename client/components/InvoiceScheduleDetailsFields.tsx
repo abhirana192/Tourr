@@ -1,7 +1,8 @@
 import { Input } from "@/components/ui/input";
 import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
 import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
-import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS, PREDEFINED_LANGUAGES } from "@/lib/tourOptions";
+import { getAgentDisplayName, PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS, PREDEFINED_LANGUAGES } from "@/lib/tourOptions";
+import { useAuth } from "@/hooks/useAuth";
 
 export type HotelStay = { date: string; hotel: string };
 
@@ -67,14 +68,17 @@ function HotelPicker({ value, label, onChange, className = "" }: HotelPickerProp
 }
 
 function AgentPicker({ value, onChange, className = "" }: { value: string; onChange: (value: string) => void; className?: string }) {
-  return <InlineSuggestionInput
-    label="Agent code or name"
-    value={value}
-    onChange={onChange}
-    placeholder="Enter or choose agent"
-    className={className}
-    suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: `${agent.name} (${agent.code})` }))}
-  />;
+  const { user } = useAuth();
+  return <div className={className}>
+    <InlineSuggestionInput
+      label="Agent code"
+      value={value ? getAgentDisplayName(value, false) : ""}
+      onChange={onChange}
+      placeholder="Enter or choose agent code"
+      suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: user?.role === "admin" ? `${agent.code} - ${agent.name}` : agent.code }))}
+    />
+    {user?.role === "admin" && value && <p className="mt-1 text-xs text-slate-500">{getAgentDisplayName(value, true)}</p>}
+  </div>;
 }
 
 export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError = "", hideAccommodation = false, onChange, onArrivalDateChange, onDepartureDateChange }: Props) {

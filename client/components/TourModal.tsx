@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
 import { Check, Plus, Search, Trash2, X } from "lucide-react";
-import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS, PREDEFINED_LANGUAGES } from "@/lib/tourOptions";
+import { getAgentDisplayName, PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS, PREDEFINED_LANGUAGES } from "@/lib/tourOptions";
+import { useAuth } from "@/hooks/useAuth";
 import { getTourPackageDisplayName, getTourPackagePrice, TOUR_PACKAGES, TOUR_PACKAGE_ACCOMMODATIONS, TOUR_PACKAGE_OCCUPANCIES } from "@/lib/winterPackages";
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
@@ -143,6 +144,7 @@ interface TourModalProps {
 }
 
 export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, associatedInvoiceNumbers = [], existingTours = [], onClose, onSubmit }: TourModalProps) {
+  const { user } = useAuth();
   const [formData, setFormData] = useState<Omit<Tour, "id" | "invoice">>({
     start_date: localDate(),
     language: "English",
@@ -994,13 +996,14 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               </label>
               <InlineSuggestionInput
                 label="Agent"
-                value={formData.agent}
+                value={formData.agent ? getAgentDisplayName(formData.agent, false) : ""}
                 onChange={(agent) => setFormData((current) => ({ ...current, agent }))}
-                suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: `${agent.code} - ${agent.name}` }))}
+                suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: user?.role === "admin" ? `${agent.code} - ${agent.name}` : agent.code }))}
                 placeholder="Select or enter agent"
                 required
                 className="mt-2"
               />
+              {user?.role === "admin" && formData.agent && <p className="mt-1 text-xs text-slate-500">{getAgentDisplayName(formData.agent, true)}</p>}
             </div>}
 
             <div className="md:col-span-2 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 px-4 py-3">

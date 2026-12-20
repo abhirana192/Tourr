@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { useToday } from "@/hooks/useToday";
+import { useAuth } from "@/hooks/useAuth";
+import { getAgentDisplayName } from "@/lib/tourOptions";
 import { AlertCircle, Loader2, Edit2, Save, X, Printer, FileSpreadsheet } from "lucide-react";
 import { ActivityVehicleAssignmentEditor, type ActivityVanAssignment } from "@/components/ActivityVehicleAssignmentEditor";
 import { getBookedNights, getLastContactDayIndex, getStayProgress } from "@/lib/tourStay";
@@ -221,6 +223,8 @@ const getVehicleAssignmentHtml = (assignment: TableAssignment) =>
 
 export default function Summary() {
   const today = useToday();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activitiesData, setActivitiesData] = useState<ActivityData[]>([]);
@@ -531,7 +535,7 @@ export default function Summary() {
             pax: tour.pax,
             tourName: tour.name,
             invoiceNumber: tour.invoice,
-            agent: tour.agent,
+            agent: getAgentDisplayName(tour.agent, isAdmin),
             tourDuration: getStayProgress(tour.arrival, tour.departure, tour.activity_schedule, tour.td, today),
             activitySchedule: tour.activity_schedule,
             fallbackDuration: tour.td,

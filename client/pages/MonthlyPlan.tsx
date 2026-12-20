@@ -1,19 +1,11 @@
 import { useState, useEffect } from "react";
 import { Calendar, AlertCircle, Printer, FileSpreadsheet } from "lucide-react";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { useAuth } from "@/hooks/useAuth";
+import { getAgentDisplayName, PREDEFINED_AGENTS } from "@/lib/tourOptions";
 import { toast } from "sonner";
 import { getTourFirstArrivalDate, getTourFlightGroups, getTourMealVoucherDates, getTourScheduleEndDate } from "@/lib/flightGroups";
 import { getMealVoucherIssues, mealVoucherPurchasesFromDnr } from "@shared/mealVouchers";
-
-const PREDEFINED_AGENTS = [
-  { code: "OT", name: "Owen Travel" },
-  { code: "DP", name: "Dragon Palace" },
-  { code: "KK", name: "KKDay" },
-  { code: "Trip", name: "Tripadvisor" },
-  { code: "T4F", name: "Tour 4 Fun" },
-  { code: "FE", name: "First Express Travel" },
-  { code: "JG", name: "JiGuang Tour" },
-];
 
 interface Tour {
   id: string;
@@ -79,6 +71,8 @@ interface MealVoucherRecord {
 }
 
 export default function MonthlyPlan() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth();
@@ -117,7 +111,7 @@ export default function MonthlyPlan() {
 
   useEffect(() => {
     fetchActivities();
-  }, [selectedMonth, isCustomRange, dateFrom, dateTo]);
+  }, [selectedMonth, isCustomRange, dateFrom, dateTo, isAdmin]);
 
   const fetchActivities = async () => {
     try {
@@ -376,7 +370,7 @@ export default function MonthlyPlan() {
       const agentCounts: AgentCount[] = [];
       PREDEFINED_AGENTS.forEach((agent) => {
         const count = agentMap.get(agent.code) || 0;
-        agentCounts.push({ agent: `${agent.code} | ${agent.name}`, total: count });
+        agentCounts.push({ agent: getAgentDisplayName(agent.code, isAdmin), total: count });
       });
 
       // Add Others at the end
