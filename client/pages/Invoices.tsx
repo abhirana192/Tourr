@@ -322,20 +322,32 @@ const packageRoomItems = (
   packageId: string,
   durationId: string,
   existingItems: InvoiceItem[],
-): InvoiceItem[] => rooms.map((room, index) => {
-  const occupancy = TOUR_PACKAGE_OCCUPANCIES[room.guestCount - 1];
-  const existing = existingItems.find((item) => item.kind === "package" && item.roomId === room.id);
-  return {
-    ...existing,
-    id: room.id,
-    roomId: room.id,
-    description: `${packageTitle} · ${durationLabel} · ${accommodation} · Room ${index + 1} · ${occupancy?.label || ""}`,
-    quantity: room.guestCount,
-    unitPrice: getTourPackageRoomPrice(packageId, durationId, room.guestCount, accommodation),
-    discount: 0,
-    kind: "package",
-  };
-});
+  pax: number,
+): InvoiceItem[] => accommodation === "No Accommodation"
+  ? [{
+      ...existingItems.find((item) => item.kind === "package"),
+      id: existingItems.find((item) => item.kind === "package")?.id || newId(),
+      roomId: undefined,
+      description: `${packageTitle} · ${durationLabel} · ${accommodation}`,
+      quantity: pax,
+      unitPrice: getTourPackageRoomPrice(packageId, durationId, 1, accommodation),
+      discount: 0,
+      kind: "package",
+    }]
+  : rooms.map((room, index) => {
+      const occupancy = TOUR_PACKAGE_OCCUPANCIES[room.guestCount - 1];
+      const existing = existingItems.find((item) => item.kind === "package" && item.roomId === room.id);
+      return {
+        ...existing,
+        id: room.id,
+        roomId: room.id,
+        description: `${packageTitle} · ${durationLabel} · ${accommodation} · Room ${index + 1} · ${occupancy?.label || ""}`,
+        quantity: room.guestCount,
+        unitPrice: getTourPackageRoomPrice(packageId, durationId, room.guestCount, accommodation),
+        discount: 0,
+        kind: "package",
+      };
+    });
 
 const normalizeInvoiceAdjustments = (document: InvoiceDocument): InvoiceDocument => {
   const sourceItems = Array.isArray(document.items) ? document.items : [];
@@ -603,9 +615,15 @@ export default function Invoices() {
   const selectedTourPackage = TOUR_PACKAGES.find((entry) => entry.id === invoice.winterPackageId);
   const selectedPackageDuration = selectedTourPackage?.durations.find((entry) => entry.id === invoice.winterPackageDurationId);
   const packageRooms = invoice.winterPackageRooms || [];
+  const packageUsesAccommodation = invoice.winterPackageAccommodation !== "No Accommodation";
   const allocatedPackageGuests = packageRooms.reduce((total, room) => total + (Number(room.guestCount) || 0), 0);
-  const packageRoomAllocationValid = isTourPackageRoomAllocationValid(packageRooms, Number(invoice.guestCount) || 0);
-  const packageRoomRatesValid = packageRooms.every((room) => getTourPackageRoomPrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", room.guestCount, invoice.winterPackageAccommodation || "") > 0);
+  const packageRoomAllocationValid = !packageUsesAccommodation || isTourPackageRoomAllocationValid(packageRooms, Number(invoice.guestCount) || 0);
+  const packageRoomRatesValid = packageUsesAccommodation
+    ? packageRooms.every((room) => getTourPackageRoomPrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", room.guestCount, invoice.winterPackageAccommodation || "") > 0)
+    : getTourPackageRoomPrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", 1, invoice.winterPackageAccommodation || "") > 0;
+  const packageTotal = packageUsesAccommodation
+    ? packageRooms.reduce((sum, room) => sum + getTourPackageRoomPrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", room.guestCount, invoice.winterPackageAccommodation || "") * room.guestCount, 0)
+    : getTourPackageRoomPrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", 1, invoice.winterPackageAccommodation || "") * (Number(invoice.guestCount) || 0);
   const isEditingSavedDocument = Boolean(selectedSavedId && savedInvoices.some((entry) => entry.id === selectedSavedId));
   const savedVersion = savedInvoices.find((entry) => entry.id === invoice.id);
   const pendingChanges = invoiceChangeSummary(savedVersion || blankComparisonDocument, invoice);
@@ -708,9 +726,15 @@ export default function Invoices() {
   };
   const updateGuestCount = (guestCount: number) => {
     updateInvoice("guestCount", guestCount);
-    updateItemsAndActivityDescription(invoice.items.map((item) =>
+    let nextItems = invoice.items.map((item) =>
       item.kind === "included-activity" ? { ...item, quantity: guestCount } : item,
-    ), invoice.description, guestCount);
+    );
+    if (selectedTourPackage && !packageUsesAccommodation && selectedPackageDuration) {
+      const packageTitle = `${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${getTourPackageDisplayName(selectedTourPackage, invoice.winterPackageActivityChoice || "")}`;
+      const packageItems = packageRoomItems([], packageTitle, selectedPackageDuration.label, invoice.winterPackageAccommodation || "", selectedTourPackage.id, selectedPackageDuration.id, invoice.items, guestCount);
+      nextItems = [...packageItems, ...nextItems.filter((item) => item.kind !== "package")];
+    }
+    updateItemsAndActivityDescription(nextItems, invoice.description, guestCount);
     updateTourDetails({ members: Array.from({ length: Math.max(0, guestCount - 1) }, (_, index) => invoice.tourDetails?.members?.[index] || "") });
   };
   const updatePackageConfiguration = (
@@ -718,12 +742,14 @@ export default function Invoices() {
     value: string,
   ) => {
     const nextInvoice = { ...invoice, [key]: value };
+    const nextRooms = key === "winterPackageAccommodation" && value === "No Accommodation" ? [] : packageRooms;
     const packageDetails = TOUR_PACKAGES.find((entry) => entry.id === nextInvoice.winterPackageId);
     const duration = packageDetails?.durations.find((entry) => entry.id === nextInvoice.winterPackageDurationId);
     const packageTitle = packageDetails ? `${packageDetails.season} Package #${packageDetails.id} · ${getTourPackageDisplayName(packageDetails, nextInvoice.winterPackageActivityChoice || "")}` : "";
     updateInvoice(key, value);
+    if (nextRooms !== packageRooms) updateInvoice("winterPackageRooms", nextRooms);
     const nextItems = [
-      ...packageRoomItems(packageRooms, packageTitle, duration?.label || "", nextInvoice.winterPackageAccommodation || "", nextInvoice.winterPackageId || "", nextInvoice.winterPackageDurationId || "", invoice.items),
+      ...packageRoomItems(nextRooms, packageTitle, duration?.label || "", nextInvoice.winterPackageAccommodation || "", nextInvoice.winterPackageId || "", nextInvoice.winterPackageDurationId || "", invoice.items, Number(nextInvoice.guestCount) || 1),
       ...invoice.items.filter((item) => item.kind !== "package"),
     ];
     if (key === "winterPackageDurationId") {
@@ -767,7 +793,7 @@ export default function Invoices() {
     const savedPackage = savedVersion?.winterPackageId === tourPackage.id ? savedVersion : undefined;
     const duration = tourPackage.durations.find((entry) => entry.id === savedPackage?.winterPackageDurationId) || tourPackage.durations[0];
     const accommodation = TOUR_PACKAGE_ACCOMMODATIONS.find((entry) => entry === savedPackage?.winterPackageAccommodation) || TOUR_PACKAGE_ACCOMMODATIONS[0];
-    const rooms = invoice.winterPackageRooms || savedPackage?.winterPackageRooms || [];
+    const rooms = accommodation === "No Accommodation" ? [] : invoice.winterPackageRooms || savedPackage?.winterPackageRooms || [];
     const activityChoice = tourPackage.activityAlternatives?.includes(savedPackage?.winterPackageActivityChoice || "")
       ? savedPackage!.winterPackageActivityChoice!
       : tourPackage.activityAlternatives?.[0] || "";
@@ -779,7 +805,7 @@ export default function Invoices() {
       ? savedVersion!.items.filter((item) => item.kind === "included-activity")
       : [];
     const packageItems: InvoiceItem[] = [
-      ...packageRoomItems(rooms, packageTitle, duration.label, accommodation, tourPackage.id, duration.id, invoice.items),
+      ...packageRoomItems(rooms, packageTitle, duration.label, accommodation, tourPackage.id, duration.id, invoice.items, guestCount),
       ...savedPackageItems.map((item) => ({ ...item, quantity: guestCount })),
     ];
     const customItems = invoice.items.filter((item) =>
@@ -806,10 +832,11 @@ export default function Invoices() {
     updateItemsAndActivityDescription([...packageItems, ...customItems], withGuestCount(packageDescription, guestCount), guestCount);
   };
   const updatePackageRooms = (rooms: TourPackageRoom[]) => {
+    if (!packageUsesAccommodation) return;
     updateInvoice("winterPackageRooms", rooms);
     if (!selectedTourPackage || !selectedPackageDuration) return;
     const packageTitle = `${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${getTourPackageDisplayName(selectedTourPackage, invoice.winterPackageActivityChoice || "")}`;
-    const roomItems = packageRoomItems(rooms, packageTitle, selectedPackageDuration.label, invoice.winterPackageAccommodation || "", selectedTourPackage.id, selectedPackageDuration.id, invoice.items);
+    const roomItems = packageRoomItems(rooms, packageTitle, selectedPackageDuration.label, invoice.winterPackageAccommodation || "", selectedTourPackage.id, selectedPackageDuration.id, invoice.items, Number(invoice.guestCount) || 1);
     updateItemsAndActivityDescription([...roomItems, ...invoice.items.filter((item) => item.kind !== "package")]);
   };
 
@@ -817,7 +844,7 @@ export default function Invoices() {
     updateInvoice("winterPackageActivityChoice", activityChoice);
     if (selectedTourPackage && selectedPackageDuration) {
       const packageTitle = `${selectedTourPackage.season} Package #${selectedTourPackage.id} · ${getTourPackageDisplayName(selectedTourPackage, activityChoice)}`;
-      const roomItems = packageRoomItems(packageRooms, packageTitle, selectedPackageDuration.label, invoice.winterPackageAccommodation || "", selectedTourPackage.id, selectedPackageDuration.id, invoice.items);
+      const roomItems = packageRoomItems(packageRooms, packageTitle, selectedPackageDuration.label, invoice.winterPackageAccommodation || "", selectedTourPackage.id, selectedPackageDuration.id, invoice.items, Number(invoice.guestCount) || 1);
       updateItemsAndActivityDescription([...roomItems, ...invoice.items.filter((item) => item.kind !== "package").map((item) => item.activityKey === "alternative" ? { ...item, description: activityChoice } : item)], withGuestCount(`${packageTitle} · ${selectedPackageDuration.label}\nIncluded activities: ${[...selectedTourPackage.activities, activityChoice].join(", ")}`, Number(invoice.guestCount) || 1));
     }
   };
@@ -2345,7 +2372,7 @@ export default function Invoices() {
                 <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">Tour package</h3>
                 <p className="text-[10px] text-slate-600">Selecting a package fills its included activities and per-person package price.</p>
               </div>
-              {selectedTourPackage && <span className="text-xs font-semibold text-slate-700">{currency(packageRooms.reduce((sum, room) => sum + getTourPackageRoomPrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", room.guestCount, invoice.winterPackageAccommodation || "") * room.guestCount, 0))} room package total</span>}
+              {selectedTourPackage && <span className="text-xs font-semibold text-slate-700">{currency(packageTotal)} package total</span>}
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="text-xs font-semibold">Package
@@ -2367,7 +2394,7 @@ export default function Invoices() {
               <label className="text-xs font-semibold">Pax
                 <Input aria-label="Pax" className="mt-1 h-8 w-full bg-white text-xs font-normal" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} />
               </label>
-              {selectedTourPackage && <div className="sm:col-span-2 rounded border border-slate-200 bg-white p-2">
+              {selectedTourPackage && packageUsesAccommodation && <div className="sm:col-span-2 rounded border border-slate-200 bg-white p-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-slate-800">Room allocation</p>
@@ -2392,7 +2419,7 @@ export default function Invoices() {
                 </div>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px]">
                   <span className={packageRoomAllocationValid ? "font-semibold text-emerald-700" : "font-semibold text-amber-700"}>Assigned {allocatedPackageGuests} of {Number(invoice.guestCount) || 0} pax</span>
-                  <span className="font-semibold text-slate-700">Room package total: {currency(packageRooms.reduce((sum, room) => sum + getTourPackageRoomPrice(invoice.winterPackageId || "", invoice.winterPackageDurationId || "", room.guestCount, invoice.winterPackageAccommodation || "") * room.guestCount, 0))}</span>
+                  <span className="font-semibold text-slate-700">Room package total: {currency(packageTotal)}</span>
                 </div>
               </div>}
               {selectedTourPackage?.activityAlternatives && <label className="text-xs font-semibold">Choose included activity
