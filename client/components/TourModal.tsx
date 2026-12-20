@@ -358,7 +358,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   useEffect(() => {
     if (tour) {
       const { id, invoice, ...rest } = tour;
-      setFormData({ ...rest, language: PREDEFINED_LANGUAGES.includes(rest.language || "") ? rest.language : "English", email: rest.email || "", hotel_stays: rest.hotel_stays || "" });
+      setFormData({ ...rest, language: rest.language || "English", email: rest.email || "", hotel_stays: rest.hotel_stays || "" });
       setHotelStays(parseHotelStays(rest.hotel_stays || ""));
       const leaderNameParts = (rest.leader || "").trim().split(/\s+/);
       setLeaderFirstName(rest.leader_first_name || leaderNameParts[0] || "");
@@ -840,12 +840,21 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               <select
                 aria-label="Language"
                 name="language"
-                value={PREDEFINED_LANGUAGES.includes(formData.language) ? formData.language : "English"}
-                onChange={handleChange}
+                value={PREDEFINED_LANGUAGES.includes(formData.language) ? formData.language : formData.language ? "Other" : "English"}
+                onChange={(event) => setFormData((current) => ({ ...current, language: event.target.value }))}
                 className="border border-gray-300 rounded px-3 py-2 w-full"
               >
                 {PREDEFINED_LANGUAGES.map((language) => <option key={language} value={language}>{language}</option>)}
+                <option value="Other">Other language</option>
               </select>
+              {!PREDEFINED_LANGUAGES.includes(formData.language) && <Input
+                type="text"
+                aria-label="Other language staff note"
+                value={formData.language === "Other" ? "" : formData.language}
+                onChange={(event) => setFormData((current) => ({ ...current, language: event.target.value || "Other" }))}
+                placeholder="Other language (e.g. Spanish)"
+                className="mt-2 border border-gray-300 rounded px-3 py-2 w-full"
+              />}
             </div>
 
             <div>
