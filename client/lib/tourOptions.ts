@@ -1,3 +1,5 @@
+export const PREDEFINED_LANGUAGES = ["English", "Chinese", "Cantonese", "Japanese"];
+
 export const PREDEFINED_AGENTS: Array<{ code: string; name: string }> = [
   { code: "OT", name: "Owen Travel" },
   { code: "DP", name: "Dragon Palace" },

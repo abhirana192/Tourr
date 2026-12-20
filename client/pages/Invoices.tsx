@@ -16,6 +16,7 @@ import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, 
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
+import { PREDEFINED_LANGUAGES } from "@/lib/tourOptions";
 import { normalizeGroupId } from "../../shared/api";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
@@ -413,7 +414,7 @@ const tourDetailsFromTour = (tour?: Tour | null): InvoiceTourDetails => {
   }
   return {
     ...details,
-    language: tour.language || "",
+    language: PREDEFINED_LANGUAGES.includes(tour.language || "") ? tour.language! : "English",
     groupId: tour.group_id || "",
     dnr: tour.dnr || "",
     agent: tour.agent || "",
@@ -976,7 +977,7 @@ export default function Invoices() {
     }
     setSaving(true);
     try {
-      const documentToSave = { ...invoice, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0, terms: CUSTOMER_TERMS_TEXT };
+      const documentToSave = { ...invoice, tourDetails: { ...invoice.tourDetails, language: PREDEFINED_LANGUAGES.includes(invoice.tourDetails.language) ? invoice.tourDetails.language : "English" }, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0, terms: CUSTOMER_TERMS_TEXT };
       const response = await fetch("/api/invoices", {
         method: "POST",
         headers: sessionHeaders(),

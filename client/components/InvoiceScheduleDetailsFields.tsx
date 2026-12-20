@@ -1,7 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
 import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
-import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS } from "@/lib/tourOptions";
+import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS, PREDEFINED_LANGUAGES } from "@/lib/tourOptions";
 
 export type HotelStay = { date: string; hotel: string };
 
@@ -25,7 +25,7 @@ export type InvoiceTourDetails = {
 };
 
 export const emptyInvoiceTourDetails = (): InvoiceTourDetails => ({
-  language: "",
+  language: "English",
   groupId: "",
   dnr: "",
   agent: "",
@@ -91,7 +91,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
         <h4 className="mb-4 text-sm font-semibold text-slate-900">1. Group setup</h4>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700">Language<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.language} onChange={(event) => onChange({ language: event.target.value })} /></label>
+          <label className="text-sm font-medium text-slate-700">Language<select aria-label="Language" className="mt-2 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal" value={PREDEFINED_LANGUAGES.includes(details.language) ? details.language : "English"} onChange={(event) => onChange({ language: event.target.value })}>{PREDEFINED_LANGUAGES.map((language) => <option key={language} value={language}>{language}</option>)}</select></label>
           <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Agent<AgentPicker className="mt-2" value={details.agent} onChange={(agent) => onChange({ agent })} /></label>
           <label className="text-sm font-medium text-slate-700 sm:col-span-2">Group ID<Input aria-invalid={Boolean(groupIdError)} aria-describedby={groupIdError ? "invoice-group-id-error" : undefined} className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.groupId} onChange={(event) => onChange({ groupId: event.target.value })} />{groupIdError && <span id="invoice-group-id-error" className="mt-1 block text-xs font-medium text-red-700">{groupIdError}</span>}</label>
         </div>

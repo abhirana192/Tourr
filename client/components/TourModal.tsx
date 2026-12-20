@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InlineSuggestionInput } from "@/components/InlineSuggestionInput";
 import { Check, Plus, Search, Trash2, X } from "lucide-react";
-import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS } from "@/lib/tourOptions";
+import { PREDEFINED_ACCOMMODATIONS, PREDEFINED_AGENTS, PREDEFINED_LANGUAGES } from "@/lib/tourOptions";
 import { getTourPackageDisplayName, getTourPackagePrice, TOUR_PACKAGES, TOUR_PACKAGE_ACCOMMODATIONS, TOUR_PACKAGE_OCCUPANCIES } from "@/lib/winterPackages";
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
@@ -145,7 +145,7 @@ interface TourModalProps {
 export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, associatedInvoiceNumbers = [], existingTours = [], onClose, onSubmit }: TourModalProps) {
   const [formData, setFormData] = useState<Omit<Tour, "id" | "invoice">>({
     start_date: localDate(),
-    language: "",
+    language: "English",
     name: "",
     email: "",
     pax: 1,
@@ -358,7 +358,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   useEffect(() => {
     if (tour) {
       const { id, invoice, ...rest } = tour;
-      setFormData({ ...rest, email: rest.email || "", hotel_stays: rest.hotel_stays || "" });
+      setFormData({ ...rest, language: PREDEFINED_LANGUAGES.includes(rest.language || "") ? rest.language : "English", email: rest.email || "", hotel_stays: rest.hotel_stays || "" });
       setHotelStays(parseHotelStays(rest.hotel_stays || ""));
       const leaderNameParts = (rest.leader || "").trim().split(/\s+/);
       setLeaderFirstName(rest.leader_first_name || leaderNameParts[0] || "");
@@ -433,7 +433,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
       setWalkInPayments([]);
       setFormData({
         start_date: localDate(),
-        language: "",
+        language: "English",
     name: "",
     email: "",
     pax: 1,
@@ -837,13 +837,15 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Language
               </label>
-              <Input
-                type="text"
+              <select
+                aria-label="Language"
                 name="language"
-                value={formData.language}
+                value={PREDEFINED_LANGUAGES.includes(formData.language) ? formData.language : "English"}
                 onChange={handleChange}
                 className="border border-gray-300 rounded px-3 py-2 w-full"
-              />
+              >
+                {PREDEFINED_LANGUAGES.map((language) => <option key={language} value={language}>{language}</option>)}
+              </select>
             </div>
 
             <div>
