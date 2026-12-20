@@ -10,9 +10,17 @@ import {
 } from "../db";
 import { sendNotificationEmail, EmailNotification } from "../email";
 import { getSessionFromRequest } from "./auth";
+import { normalizeGroupId } from "../../shared/api";
 
 async function getToursFromDb(dateFrom?: string, dateTo?: string, invoice?: string, name?: string) {
   return searchTours(dateFrom, dateTo, invoice, name);
+}
+
+async function getToursInActivityGroup(tour: any) {
+  const groupId = normalizeGroupId(String(tour.group_id || ""));
+  if (!groupId) return [tour];
+  const tours = await getToursFromDb();
+  return tours.filter((candidate: any) => normalizeGroupId(String(candidate.group_id || "")) === groupId);
 }
 
 export const getTours: RequestHandler = async (req, res) => {
@@ -81,9 +89,8 @@ export const createTour: RequestHandler = async (req, res) => {
     res.status(201).json({ ...newTour, emailSent: emailResult });
   } catch (error) {
     console.error("Error creating tour:", error);
-    const duplicateGroupId = error instanceof Error && error.message.includes("Group ID already exists");
     const duplicateInvoice = error instanceof Error && error.message === "Invoice number already exists. Enter a unique invoice number.";
-    const conflict = duplicateGroupId || duplicateInvoice;
+    const conflict = duplicateInvoice;
     res.status(conflict ? 409 : 500).json({ error: conflict ? error.message : "Failed to create tour" });
   }
 };
@@ -144,9 +151,8 @@ export const updateTour: RequestHandler = async (req, res) => {
     res.json({ ...updated, emailSent: emailResult });
   } catch (error) {
     console.error("Error updating tour:", error);
-    const duplicateGroupId = error instanceof Error && error.message.includes("Group ID already exists");
     const duplicateInvoice = error instanceof Error && error.message === "Invoice number already exists. Enter a unique invoice number.";
-    const conflict = duplicateGroupId || duplicateInvoice;
+    const conflict = duplicateInvoice;
     res.status(conflict ? 409 : 500).json({ error: conflict ? error.message : "Failed to update tour" });
   }
 };
@@ -398,7 +404,8 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
     }
 
     const scheduleJson = JSON.stringify(schedule);
-    const oldSchedule = tour.activity_schedule;
+    const linkedTours = await getToursInActivityGroup(tour);
+    const oldSchedule = tour.activity_schedule || linkedTours.find((linkedTour: any) => linkedTour.activity_schedule)?.activity_schedule;
     const hotelStays = Array.isArray(hotel_stays)
       ? hotel_stays.filter((stay: any) => typeof stay?.date === "string" && typeof stay?.hotel === "string")
       : undefined;
@@ -421,13 +428,15 @@ export const saveTourSchedule: RequestHandler = async (req, res) => {
       nlt: presentActivities.has("nlt") ? "Yes" : "No",
     };
 
-    await updateTourInSqlite(id, {
-      ...activityFlags,
-      ...(hotelStaysJson !== undefined ? { hotel_stays: hotelStaysJson } : {}),
-      ...(typeof arrival === "string" ? { arrival } : {}),
-      ...(typeof departure === "string" ? { departure } : {}),
-    });
-    await saveScheduleInSqlite(id, schedule);
+    for (const linkedTour of linkedTours) {
+      await updateTourInSqlite(linkedTour.id, {
+        ...activityFlags,
+        ...(linkedTour.id === id && hotelStaysJson !== undefined ? { hotel_stays: hotelStaysJson } : {}),
+        ...(linkedTour.id === id && typeof arrival === "string" ? { arrival } : {}),
+        ...(linkedTour.id === id && typeof departure === "string" ? { departure } : {}),
+      });
+      await saveScheduleInSqlite(linkedTour.id, schedule);
+    }
     const updated = await getTourByIdInSqlite(id);
 
     if (!updated) {
@@ -496,13 +505,15 @@ export const getTourSchedule: RequestHandler = async (req, res) => {
       return;
     }
 
-    if (!tour.activity_schedule) {
+    const linkedTours = await getToursInActivityGroup(tour);
+    const scheduleJson = linkedTours.find((linkedTour: any) => linkedTour.id !== id && linkedTour.activity_schedule)?.activity_schedule || tour.activity_schedule;
+    if (!scheduleJson) {
       res.status(404).json({ error: "No schedule found" });
       return;
     }
 
     try {
-      const schedule = JSON.parse(tour.activity_schedule);
+      const schedule = JSON.parse(scheduleJson);
       res.json({ schedule });
     } catch {
       res.status(400).json({ error: "Invalid schedule data" });

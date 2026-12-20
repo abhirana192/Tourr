@@ -10,7 +10,6 @@ import { getTourPackageDisplayName, getTourPackagePrice, TOUR_PACKAGES, TOUR_PAC
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { calculateInvoiceBalanceDue, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
-import { normalizeGroupId } from "../../shared/api";
 import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
@@ -216,13 +215,10 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   const [activityPickerSelected, setActivityPickerSelected] = useState<string[]>([]);
   const [activityPickerCustomName, setActivityPickerCustomName] = useState("");
   const selectedWalkInPackage = TOUR_PACKAGES.find((tourPackage) => tourPackage.id === walkInPackageChoice);
-  const normalizedGroupId = normalizeGroupId(formData.group_id);
-  const conflictingGroup = normalizedGroupId
-    ? existingTours.find((existingTour) => existingTour.id !== tour?.id && normalizeGroupId(existingTour.group_id || "") === normalizedGroupId)
-    : undefined;
-  const groupIdError = conflictingGroup
-    ? `This matches existing Group ID “${conflictingGroup.group_id}” when punctuation is ignored.`
-    : "";
+  const groupIdSuggestions = [...new Set(existingTours
+    .filter((existingTour) => existingTour.id !== tour?.id)
+    .map((existingTour) => existingTour.group_id?.trim())
+    .filter((groupId): groupId is string => Boolean(groupId)))];
   const walkInSubtotal = walkInItems.reduce((sum, item) => sum + walkInItemNet(item), 0);
   const walkInGst = walkInTax(walkInItems);
   const walkInTotal = walkInSubtotal + walkInGst;
@@ -588,10 +584,6 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
 
     if (!leaderFirstName.trim() || !leaderLastName.trim()) {
       alert("Leader first and last name are required");
-      return;
-    }
-    if (groupIdError) {
-      alert(groupIdError);
       return;
     }
 
@@ -962,16 +954,14 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Group ID
               </label>
-              <Input
-                type="text"
-                name="group_id"
+              <InlineSuggestionInput
+                label="Group ID"
                 value={formData.group_id}
-                onChange={handleChange}
-                aria-invalid={Boolean(groupIdError)}
-                aria-describedby={groupIdError ? "schedule-group-id-error" : undefined}
-                className="border border-gray-300 rounded px-3 py-2 w-full"
+                onChange={(group_id) => setFormData((current) => ({ ...current, group_id }))}
+                suggestions={groupIdSuggestions.map((value) => ({ value }))}
+                placeholder="Choose an existing ID or enter a new one"
               />
-              {groupIdError && <p id="schedule-group-id-error" className="mt-1 text-xs font-medium text-red-700">{groupIdError}</p>}
+              <p className="mt-1 text-xs text-gray-500">Reuse an ID to link this booking with separately billed bookings for shared activities.</p>
             </div>
 
             {/* DNR */}

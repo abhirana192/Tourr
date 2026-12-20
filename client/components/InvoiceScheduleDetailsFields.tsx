@@ -47,7 +47,7 @@ export const emptyInvoiceTourDetails = (): InvoiceTourDetails => ({
 type Props = {
   details: InvoiceTourDetails;
   guestCount: number;
-  groupIdError?: string;
+  existingGroupIds: string[];
   hideAccommodation?: boolean;
   onChange: (changes: Partial<InvoiceTourDetails>) => void;
   onArrivalDateChange: (date: string) => void;
@@ -81,7 +81,7 @@ function AgentPicker({ value, onChange, className = "" }: { value: string; onCha
   </div>;
 }
 
-export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError = "", hideAccommodation = false, onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
+export function InvoiceScheduleDetailsFields({ details, guestCount, existingGroupIds, hideAccommodation = false, onChange, onArrivalDateChange, onDepartureDateChange }: Props) {
   const updateHotel = (index: number, hotel: string) => onChange({
     hotelStays: details.hotelStays.map((stay, stayIndex) => stayIndex === index ? { ...stay, hotel } : stay),
   });
@@ -98,7 +98,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupIdError
           <label className="text-sm font-medium text-slate-700">Language<select aria-label="Language" className="mt-2 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal" value={PREDEFINED_LANGUAGES.includes(details.language) ? details.language : details.language ? "Other" : "English"} onChange={(event) => onChange({ language: event.target.value })}>{PREDEFINED_LANGUAGES.map((language) => <option key={language} value={language}>{language}</option>)}<option value="Other">Other language</option></select></label>
           {!PREDEFINED_LANGUAGES.includes(details.language) && <label className="text-sm font-medium text-slate-700">Other language (staff note)<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.language === "Other" ? "" : details.language} placeholder="e.g. Spanish" onChange={(event) => onChange({ language: event.target.value || "Other" })} /><span className="mt-1 block text-xs font-normal text-slate-500">Internal note for arranging a third-party guide if needed.</span></label>}
           <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Agent<AgentPicker className="mt-2" value={details.agent} onChange={(agent) => onChange({ agent })} /></label>
-          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Group ID<Input aria-invalid={Boolean(groupIdError)} aria-describedby={groupIdError ? "invoice-group-id-error" : undefined} className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.groupId} onChange={(event) => onChange({ groupId: event.target.value })} />{groupIdError && <span id="invoice-group-id-error" className="mt-1 block text-xs font-medium text-red-700">{groupIdError}</span>}</label>
+          <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Group ID<InlineSuggestionInput label="Group ID" className="mt-2" value={details.groupId} onChange={(groupId) => onChange({ groupId })} placeholder="Choose an existing ID or enter a new one" suggestions={existingGroupIds.map((value) => ({ value }))} /><span className="mt-1 block text-xs font-normal text-slate-500">Reuse an ID to link separately billed bookings for shared activities.</span></label>
         </div>
         {guestCount > 1 && <div className="mt-5 border-t border-slate-100 pt-4">
           <h5 className="mb-3 text-sm font-semibold text-slate-800">Additional members <span className="font-normal text-slate-500">(main guest is Member #1)</span></h5>

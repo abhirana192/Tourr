@@ -16,7 +16,6 @@ import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, 
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
-import { normalizeGroupId } from "../../shared/api";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
 import { CustomerTermsPage, ThirdPartyTermsPage, WinterGearTermsPage } from "@/components/CustomerTermsPage";
@@ -630,13 +629,10 @@ export default function Invoices() {
   const savedVersion = savedInvoices.find((entry) => entry.id === invoice.id);
   const pendingChanges = invoiceChangeSummary(savedVersion || blankComparisonDocument, invoice);
   const documentSaved = savedVersion ? pendingChanges.length === 0 : invoiceSaved;
-  const normalizedGroupId = normalizeGroupId(invoiceTourDetails.groupId);
-  const conflictingGroup = normalizedGroupId
-    ? tours.find((tour) => tour.id !== invoice.tourId && normalizeGroupId(tour.group_id || "") === normalizedGroupId)
-    : undefined;
-  const groupIdError = conflictingGroup
-    ? `This matches existing Group ID “${conflictingGroup.group_id}” when punctuation is ignored.`
-    : "";
+  const existingGroupIds = [...new Set(tours
+    .filter((tour) => tour.id !== invoice.tourId)
+    .map((tour) => tour.group_id?.trim())
+    .filter((groupId): groupId is string => Boolean(groupId)))];
   const documentReference = isQuotation ? invoice.quotationNumber : invoice.invoiceNumber;
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
     (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
@@ -955,10 +951,6 @@ export default function Invoices() {
     if (readOnlyMode) return null;
     if (!invoice.customerName.trim()) {
       toast.error(`Enter the customer name before saving the ${isQuotation ? "quotation" : "invoice"}`);
-      return null;
-    }
-    if (groupIdError) {
-      toast.error(groupIdError);
       return null;
     }
     if (selectedTourPackage && !packageRoomAllocationValid) {
@@ -2441,7 +2433,7 @@ export default function Invoices() {
 
           <InvoiceScheduleDetailsFields
             details={invoiceTourDetails}
-            groupIdError={groupIdError}
+            existingGroupIds={existingGroupIds}
             hideAccommodation={Boolean(selectedTourPackage && invoice.winterPackageAccommodation && invoice.winterPackageAccommodation !== "No Accommodation")}
             guestCount={Math.max(1, Number(invoice.guestCount) || 1)}
             onChange={updateTourDetails}

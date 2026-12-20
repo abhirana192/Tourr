@@ -209,7 +209,7 @@ export const createWalkInInvoice: RequestHandler = async (req, res) => {
     res.status(201).json({ ...result, emailSent });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not save walk-in invoice";
-    const conflict = /already exists|Group ID already exists/.test(message);
+    const conflict = /already exists/.test(message);
     res.status(conflict ? 409 : 400).json({ error: message });
   }
 };
@@ -280,7 +280,7 @@ export const updateWalkInInvoice: RequestHandler = async (req, res) => {
     res.json({ ...result, emailSent });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not update walk-in invoice";
-    const conflict = /already exists|Group ID already exists/.test(message);
+    const conflict = /already exists/.test(message);
     res.status(conflict ? 409 : 400).json({ error: message });
   }
 };
