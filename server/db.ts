@@ -1032,11 +1032,14 @@ export async function saveInvoice(invoice: Record<string, unknown>, persist = tr
   const selectedGroupIds = [...new Set(selectedGroupTours.map((tour) => normalizeGroupId(tour.group_id || "")).filter(Boolean))];
   const sameExistingGroup = selectedGroupTours.length > 0 && selectedGroupIds.length === 1 && selectedGroupTours.every((tour) => normalizeGroupId(tour.group_id || "") === selectedGroupIds[0]);
   const requestedGroupId = String(incomingTourDetails.groupId || "").trim();
+  const existingGroupIds = queryRows<{ group_id: string }>(database, "SELECT group_id FROM tours").map((row) => row.group_id || "");
+  const requestedGroupIdIsUsed = existingGroupIds.some((id) => normalizeGroupId(id) === normalizeGroupId(requestedGroupId));
+  const newGroupId = requestedGroupId && !requestedGroupIdIsUsed ? requestedGroupId : generateGroupId(existingGroupIds);
   const groupId = selectedGroupTours.length === 0
     ? ""
     : sameExistingGroup
-      ? selectedGroupTours.find((tour) => tour.group_id.trim())?.group_id.trim() || requestedGroupId || generateGroupId(queryRows<{ group_id: string }>(database, "SELECT group_id FROM tours").map((row) => row.group_id || ""))
-      : requestedGroupId || generateGroupId(queryRows<{ group_id: string }>(database, "SELECT group_id FROM tours").map((row) => row.group_id || ""));
+      ? selectedGroupTours.find((tour) => tour.group_id.trim())?.group_id.trim() || newGroupId
+      : newGroupId;
   const groupTourIds = requestedGroupTourIds;
   const invoiceNumber = documentType === "invoice"
     ? ensureUniqueInvoiceNumber(database, existing?.invoice_number || generateNextInvoiceNumber(database), tourId, String(invoice.id))

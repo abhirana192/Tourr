@@ -16,9 +16,11 @@ export const normalizeGroupId = (value: string) =>
 
 export const generateGroupId = (existingIds: string[] = []) => {
   const normalizedExistingIds = new Set(existingIds.map(normalizeGroupId));
-  let groupId = "";
-  do {
-    groupId = `GRP-${crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase()}`;
-  } while (normalizedExistingIds.has(normalizeGroupId(groupId)));
+  let number = 1;
+  let groupId = `GRP-${String(number).padStart(3, "0")}`;
+  while (normalizedExistingIds.has(normalizeGroupId(groupId))) {
+    number += 1;
+    groupId = `GRP-${String(number).padStart(3, "0")}`;
+  }
   return groupId;
 };

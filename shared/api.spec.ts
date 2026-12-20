@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import { generateGroupId, normalizeGroupId } from "./api";
 
 describe("generateGroupId", () => {
-  it("creates an ID with the group prefix and avoids existing IDs", () => {
-    const existingIds = ["GRP-000000000000"];
+  it("creates a short ID with the group prefix", () => {
+    expect(generateGroupId()).toBe("GRP-001");
+  });
+
+  it("avoids existing IDs", () => {
+    const existingIds = ["GRP-001", "GRP-002"];
     const groupId = generateGroupId(existingIds);
 
-    expect(groupId).toMatch(/^GRP-[A-F0-9]{16}$/);
+    expect(groupId).toBe("GRP-003");
     expect(existingIds.map(normalizeGroupId)).not.toContain(normalizeGroupId(groupId));
   });
 });
