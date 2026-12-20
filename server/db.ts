@@ -149,12 +149,6 @@ function generateQuotationNumber(database: SqlJsDatabase) {
   return quotationNumber;
 }
 
-function quotationNameValue(value: unknown) {
-  const quotationName = String(value ?? "").trim();
-  if (!quotationName) throw new Error("Enter a name for this quotation.");
-  return quotationName;
-}
-
 function ensureUniqueQuotationNumber(database: SqlJsDatabase, value: unknown, ignoredInvoiceId = "") {
   const quotationNumber = String(value ?? "").trim();
   if (!quotationNumber) return generateQuotationNumber(database);
@@ -1041,7 +1035,7 @@ export async function saveInvoice(invoice: Record<string, unknown>, persist = tr
     ? ensureUniqueInvoiceNumber(database, existing?.invoice_number || generateNextInvoiceNumber(database), tourId, String(invoice.id))
     : "";
   const quotationName = documentType === "quotation"
-    ? quotationNameValue(invoice.quotationName)
+    ? String(invoice.customerName ?? "").trim()
     : "";
   const quotationNumber = documentType === "quotation"
     ? ensureUniqueQuotationNumber(database, invoice.quotationNumber, String(invoice.id))

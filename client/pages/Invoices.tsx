@@ -194,7 +194,7 @@ const changeValue = (value: unknown) => {
 const invoiceChangeSummary = (previous: InvoiceDocument, current: InvoiceDocument) => {
   const changes: string[] = [];
   const basicFields: Array<[keyof InvoiceDocument, string]> = [
-    ["quotationName", "Quotation name"], ["quotationNumber", "Quotation number"], ["invoiceNumber", "Invoice number"],
+    ["quotationNumber", "Quotation number"], ["invoiceNumber", "Invoice number"],
     ["invoiceDate", "Document date"], ["yourRef", "Your reference"], ["orderRep", "Order representative"], ["orderRef", "Order reference"],
     ["companyName", "Company name"], ["companyAddress", "Company address"], ["companyPhones", "Company phones"], ["companyEmail", "Company email"], ["gstNumber", "GST number"],
     ["customerName", "Guest name"], ["customerLastName", "Last name"], ["customerFirstName", "First name"], ["customerEmail", "Guest email"], ["guestCount", "Guest count"],
@@ -437,24 +437,6 @@ const searchableDocumentDates = (document: InvoiceDocument) => [
   return `${year}-${month}-${day} ${Number(month)}/${Number(day)}/${year} ${month}/${day}/${year} ${Number(day)}/${Number(month)}/${year} ${day}/${month}/${year}`;
 }).join(" ");
 
-const quotationGuestMatches = (first: InvoiceDocument, second: InvoiceDocument) => {
-  if (first.tourId && second.tourId && first.tourId === second.tourId) return true;
-  const firstEmail = first.customerEmail.trim().toLowerCase();
-  const secondEmail = second.customerEmail.trim().toLowerCase();
-  if (firstEmail && secondEmail) return firstEmail === secondEmail;
-  const firstName = first.customerName.trim().toLowerCase().replace(/\s+/g, " ");
-  const secondName = second.customerName.trim().toLowerCase().replace(/\s+/g, " ");
-  return Boolean(firstName && secondName && firstName === secondName);
-};
-
-const guestQuotationNumber = (quotation: InvoiceDocument, documents: InvoiceDocument[]) => {
-  const matching = documents
-    .filter((entry) => entry.documentType === "quotation" && quotationGuestMatches(entry, quotation))
-    .sort((first, second) => (first.createdAt || first.invoiceDate).localeCompare(second.createdAt || second.invoiceDate) || first.id.localeCompare(second.id));
-  const existingIndex = matching.findIndex((entry) => entry.id === quotation.id);
-  return existingIndex >= 0 ? existingIndex + 1 : matching.length + 1;
-};
-
 const formattedDocumentDate = (value?: string) => {
   if (!value) return "date unavailable";
   const parsed = new Date(value.length === 10 ? `${value}T00:00:00` : value);
@@ -648,7 +630,7 @@ export default function Invoices() {
   }).slice(0, 6) : [];
   const matchingInvoices = normalizedSearch ? savedInvoicesByDate.filter((entry) => {
     const linkedTour = tours.find((tour) => tour.id === entry.tourId);
-    return `${entry.documentType === "quotation" ? `${entry.quotationName || ""} ${entry.quotationNumber}` : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""} ${searchableDocumentDates(entry)}`
+    return `${entry.documentType === "quotation" ? entry.quotationNumber : entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""} ${searchableDocumentDates(entry)}`
       .toLowerCase().includes(normalizedSearch);
   }) : [];
   const normalizedAllSavedSearch = allSavedSearch.trim().toLowerCase();
@@ -656,7 +638,7 @@ export default function Invoices() {
     if (allSavedDate && entry.invoiceDate !== allSavedDate) return false;
     if (!normalizedAllSavedSearch) return true;
     const linkedTour = tours.find((tour) => tour.id === entry.tourId);
-    return `${entry.quotationName || ""} ${entry.quotationNumber} ${entry.invoiceNumber} ${entry.customerName} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
+    return `${entry.customerName} ${entry.quotationNumber} ${entry.invoiceNumber} ${entry.customerEmail} ${entry.description} ${entry.status || ""} ${linkedTour?.group_id || ""}`
       .toLowerCase().includes(normalizedAllSavedSearch);
   });
   const savedQuotations = allSavedDocuments.filter((entry) => entry.documentType === "quotation");
@@ -942,12 +924,8 @@ export default function Invoices() {
 
   const saveInvoice = async ({ successMessage, keepEditing = false, paymentsOverride }: { successMessage?: string; keepEditing?: boolean; paymentsOverride?: InvoicePayment[] } = {}) => {
     if (readOnlyMode) return null;
-    if (isQuotation && !(invoice.quotationName || "").trim()) {
-      toast.error("Enter a unique name for this quotation before saving");
-      return null;
-    }
-    if (!isQuotation && !invoice.customerName.trim()) {
-      toast.error("Enter the guest name before saving the invoice");
+    if (!invoice.customerName.trim()) {
+      toast.error(`Enter the customer name before saving the ${isQuotation ? "quotation" : "invoice"}`);
       return null;
     }
     if (groupIdError) {
@@ -1328,7 +1306,7 @@ export default function Invoices() {
 
     const metadata = [
       [`${documentLabel} Date`, invoice.invoiceDate],
-      [isQuotation ? `Quotation ${guestQuotationNumber(invoice, savedInvoices)} #` : `${documentLabel} #`, documentReference],
+      [isQuotation ? "Quotation #" : `${documentLabel} #`, documentReference],
       ["Your Ref", invoice.yourRef],
       ["O/Rep", invoice.orderRep],
       ["O/Ref", invoice.orderRef],
@@ -1514,12 +1492,11 @@ export default function Invoices() {
     const isSavedQuotation = entry.documentType === "quotation";
     const reference = isSavedQuotation ? entry.quotationNumber : entry.invoiceNumber;
     const madeAt = entry.createdAt || entry.invoiceDate;
-    const quotationNumberForGuest = isSavedQuotation ? guestQuotationNumber(entry, savedInvoices) : 0;
     const convertedInvoice = entry.convertedToInvoiceId ? savedInvoices.find((saved) => saved.id === entry.convertedToInvoiceId) : null;
     return <div key={entry.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${active ? "border-emerald-300 bg-emerald-50" : "border-slate-200"}`}>
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-slate-900">{isSavedQuotation ? entry.quotationName || "Unnamed quotation" : entry.customerName || "Unnamed customer"}{isSavedQuotation && <span className="ml-2 inline-flex rounded-full bg-blue-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-blue-800">Quotation {quotationNumberForGuest || 1}</span>}{isSavedQuotation && entry.status === "accepted" && <span className="ml-2 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-emerald-800">Accepted</span>}</p>
-        <p className="truncate text-xs text-slate-600">{isSavedQuotation ? "Reference" : "Invoice"} {reference || "Unnumbered"}{entry.description ? ` · ${entry.description}` : ""}</p>
+        <p className="truncate text-sm font-semibold text-slate-900">{entry.customerName || entry.quotationName || "Unnamed customer"}{isSavedQuotation && entry.status === "accepted" && <span className="ml-2 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-emerald-800">Accepted</span>}</p>
+        <p className="truncate text-xs text-slate-600">{isSavedQuotation ? "Quotation" : "Invoice"} {reference || "Unnumbered"}{entry.description ? ` · ${entry.description}` : ""}</p>
         <p className="text-xs text-slate-500">{isSavedQuotation ? `Status: ${entry.status === "accepted" ? "Accepted" : entry.status || "Draft"} · Made ${formattedDocumentDate(madeAt)}` : "Invoice"}{entry.periodStart ? ` · Tour ${entry.periodStart}` : ""}{convertedInvoice ? ` · Converted to invoice ${convertedInvoice.invoiceNumber || "Unnumbered"}` : ""}</p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
@@ -1970,11 +1947,11 @@ export default function Invoices() {
           {!standalonePresetDraft && !editingPresetId && <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-label="Search guests and saved documents">
             <div className="mb-3">
               <h2 className="font-semibold text-slate-900">Search guests and saved documents</h2>
-              <p className="text-xs text-slate-500">Search by guest name, date, group number, email, tour, invoice number, quotation name, or quotation number.</p>
+              <p className="text-xs text-slate-500">Search by customer name, date, group number, email, tour, invoice number, or quotation number.</p>
             </div>
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} disabled={Boolean(editingPresetId)} className="pl-9" placeholder="Guest, group, invoice or quotation name / number" aria-label="Search guests and saved documents" />
+              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} disabled={Boolean(editingPresetId)} className="pl-9" placeholder="Customer, group, invoice or quotation number" aria-label="Search guests and saved documents" />
             </div>
             {normalizedSearch ? <div className="mt-3 space-y-3">
               {matchingTours.length > 0 && <div>
@@ -1988,7 +1965,7 @@ export default function Invoices() {
                         <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
                         <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}{tour.group_id ? ` · Group ${tour.group_id}` : ""}</span>
                         {invoiceNumbers.length > 0 && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {invoiceNumbers.join(", ")}</span>}
-                        {quotations.length > 0 && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {quotations.map((entry) => `${entry.quotationName ? `${entry.quotationName} · ` : ""}Quotation ${guestQuotationNumber(entry, savedInvoices) || 1} · ${entry.quotationNumber || "Draft"} · Made ${formattedDocumentDate(entry.createdAt || entry.invoiceDate)}`).join("; ")}</span>}
+                        {quotations.length > 0 && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {quotations.map((entry) => `$Quotation ${entry.quotationNumber || "Draft"} · Made ${formattedDocumentDate(entry.createdAt || entry.invoiceDate)}`).join("; ")}</span>}
                       </span>
                       <span className="shrink-0 text-sm font-medium text-blue-700">Choose</span>
                     </button>;
@@ -2000,7 +1977,7 @@ export default function Invoices() {
                 <div className="max-h-56 space-y-2 overflow-y-auto">{renderSavedInvoiceRows(matchingInvoices)}</div>
               </div>}
               {!matchingTours.length && !matchingInvoices.length && <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No guests or saved documents match “{tourSearch.trim()}”.</p>}
-            </div> : <p className="mt-2 rounded-md bg-slate-50 p-3 text-sm text-slate-500">Enter a guest name, date, group number, invoice number, or quotation name or number to search.</p>}
+            </div> : <p className="mt-2 rounded-md bg-slate-50 p-3 text-sm text-slate-500">Enter a customer name, date, group number, invoice number, or quotation number to search.</p>}
           </section>}
 
         </div>
@@ -2008,9 +1985,6 @@ export default function Invoices() {
 
       {documentStarted && <div className="invoice-toolbar sticky top-0 z-40 mx-auto mb-3 max-w-[1100px] bg-slate-100/95 py-2">
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
-          {isQuotation && !standalonePresetDraft && !editingPresetId && <label className="min-w-56 flex-1 text-xs font-semibold text-slate-700">Quotation name
-            <Input className="mt-1 h-9 bg-white text-sm font-normal" value={invoice.quotationName || ""} onChange={(event) => updateInvoice("quotationName", event.target.value)} placeholder="Give this quotation a unique name" />
-          </label>}
           {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
             Cancel preset edit
           </Button>}
@@ -2035,7 +2009,7 @@ export default function Invoices() {
           <div>
             <p className={`text-xs font-semibold uppercase tracking-wide ${readOnlyMode ? "text-amber-950" : documentSaved ? "text-emerald-800" : "text-amber-900"}`}>
               {readOnlyMode && <span className="mr-2 rounded-full bg-amber-200 px-2 py-1 font-extrabold">VIEW ONLY</span>}
-              {readOnlyMode ? `Viewing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${isQuotation ? invoice.quotationName || "Quotation" : invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
+              {readOnlyMode ? `Viewing saved ${documentLabel.toLowerCase()} · ${invoice.customerName || "Customer"}` : isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
             </p>
             <p className="mt-1 text-sm text-slate-700">
               {readOnlyMode ? "This document is view-only. Select “Switch to edit” above to make changes." : documentSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
@@ -2166,7 +2140,7 @@ export default function Invoices() {
                   <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
                   <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
                   {tourInvoiceNumbers(tour, savedInvoices).length > 0 && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {tourInvoiceNumbers(tour, savedInvoices).join(", ")}</span>}
-                  {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id) && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id).map((entry) => `Quotation ${guestQuotationNumber(entry, savedInvoices) || 1} · ${entry.quotationNumber || "Draft"} · Made ${formattedDocumentDate(entry.createdAt || entry.invoiceDate)}`).join("; ")}</span>}
+                  {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id) && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id).map((entry) => `Quotation ${entry.quotationNumber || "Draft"} · Made ${formattedDocumentDate(entry.createdAt || entry.invoiceDate)}`).join("; ")}</span>}
                 </span>
                 <span className="shrink-0 text-sm font-medium text-blue-700">Select guest</span>
               </button>) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
@@ -2201,7 +2175,7 @@ export default function Invoices() {
               <div className="max-h-48 space-y-2 overflow-y-auto">
                 {workflowQuotationMatches.map((quotation) => <div key={quotation.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white p-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{quotation.quotationName || "Quotation"} · Quotation {guestQuotationNumber(quotation, savedInvoices)} · {quotation.quotationNumber || "Unnumbered"} · {quotation.convertedToInvoiceId ? "Converted" : quotation.status || "Draft"}</p>
+                    <p className="truncate text-sm font-semibold">{quotation.customerName || quotation.quotationName || "Customer"} · Quotation {quotation.quotationNumber || "Unnumbered"} · {quotation.convertedToInvoiceId ? "Converted" : quotation.status || "Draft"}</p>
                     <p className="truncate text-xs text-slate-500">Made {formattedDocumentDate(quotation.createdAt || quotation.invoiceDate)} · {quotation.description || "No description"}</p>
                   </div>
                   <div className="flex flex-wrap gap-1">
@@ -2227,7 +2201,6 @@ export default function Invoices() {
               <p className="font-semibold">Editing {documentLabel.toLowerCase()} · Save before closing.</p>
               <p className="mt-1 text-xs">{documentSaved ? "Your document is currently saved; further edits will need saving again." : "This draft has unsaved changes."}</p>
             </div>
-            {!editingPresetId && isQuotation && <label className="block text-sm font-medium">Quotation name<Input className="mt-1" value={invoice.quotationName || ""} onChange={(event) => updateInvoice("quotationName", event.target.value)} placeholder="Give this quotation a unique name" /></label>}
             {!editingPresetId && <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Guest name<Input className="mt-1" value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} /></label>
               <label className="text-sm font-medium">Guest email<Input className="mt-1" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} /></label>
@@ -2334,7 +2307,7 @@ export default function Invoices() {
             <div className="invoice-meta-box grid grid-cols-[105px_1fr] self-start text-xs">
               {([
                 [`${documentLabel} Date`, "invoiceDate", "date"],
-                [isQuotation ? `Quotation ${guestQuotationNumber(invoice, savedInvoices)} #` : `${documentLabel} #`, isQuotation ? "quotationNumber" : "invoiceNumber", "text"],
+                [isQuotation ? "Quotation #" : `${documentLabel} #`, isQuotation ? "quotationNumber" : "invoiceNumber", "text"],
                 ["Your Ref", "yourRef", "text"],
                 ["O/Rep", "orderRep", "text"],
                 ["O/Ref", "orderRef", "text"],

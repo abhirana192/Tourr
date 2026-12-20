@@ -291,11 +291,10 @@ export const saveInvoice: RequestHandler = async (req, res) => {
   const invoice = req.body;
   const isQuotation = invoice?.documentType === "quotation";
   if (!invoice || typeof invoice !== "object" || typeof invoice.id !== "string" || !invoice.id ||
-    (isQuotation
-      ? typeof invoice.quotationName !== "string" || !invoice.quotationName.trim() || invoice.quotationNumber !== undefined && typeof invoice.quotationNumber !== "string"
-      : typeof invoice.customerName !== "string" || !invoice.customerName.trim()) ||
-    (isQuotation && typeof invoice.customerName !== "string") || !Array.isArray(invoice.items)) {
-    res.status(400).json({ error: isQuotation ? "Invalid quotation details" : "Enter the guest name before saving" });
+    typeof invoice.customerName !== "string" || !invoice.customerName.trim() ||
+    isQuotation && invoice.quotationNumber !== undefined && typeof invoice.quotationNumber !== "string" ||
+    !Array.isArray(invoice.items)) {
+    res.status(400).json({ error: isQuotation ? "Enter the customer name before saving the quotation" : "Enter the guest name before saving the invoice" });
     return;
   }
 
