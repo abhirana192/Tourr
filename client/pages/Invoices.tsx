@@ -77,6 +77,7 @@ type InvoiceDocument = {
   customerLastName?: string;
   customerFirstName?: string;
   customerEmail: string;
+  customerPhone?: string;
   guestCount: number;
   winterPackageId?: string;
   winterPackageDurationId?: string;
@@ -152,6 +153,7 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): 
   orderRef: "",
   customerName: "",
   customerEmail: "",
+  customerPhone: "",
   guestCount: 1,
   description: "",
   periodStart: "",
@@ -197,7 +199,7 @@ const invoiceChangeSummary = (previous: InvoiceDocument, current: InvoiceDocumen
     ["quotationNumber", "Quotation number"], ["invoiceNumber", "Invoice number"],
     ["invoiceDate", "Document date"], ["yourRef", "Your reference"], ["orderRep", "Order representative"], ["orderRef", "Order reference"],
     ["companyName", "Company name"], ["companyAddress", "Company address"], ["companyPhones", "Company phones"], ["companyEmail", "Company email"], ["gstNumber", "GST number"],
-    ["customerName", "Guest name"], ["customerLastName", "Last name"], ["customerFirstName", "First name"], ["customerEmail", "Guest email"], ["guestCount", "Guest count"],
+    ["customerName", "Guest name"], ["customerLastName", "Last name"], ["customerFirstName", "First name"], ["customerEmail", "Guest email"], ["customerPhone", "Guest phone"], ["guestCount", "Guest count"],
     ["winterPackageId", "Tour package"], ["winterPackageDurationId", "Package duration"], ["winterPackageAccommodation", "Package accommodation"], ["winterPackageOccupancyId", "Occupancy"], ["winterPackageRooms", "Room allocation"], ["winterPackageActivityChoice", "Included activity"],
     ["description", "Tour description"], ["periodStart", "Arrival date"], ["periodEnd", "Departure date"], ["gst", "Tax amount"], ["paymentCredit", "Prior credit"],
     ["remarks", "Invoice remarks"], ["terms", "Terms and conditions"], ["status", "Document status"],
@@ -1352,8 +1354,9 @@ export default function Invoices() {
     text("BILL TO:", margin, 158, contentWidth, 8, true, muted);
     text(invoice.customerName, margin, 175, contentWidth, 12, true);
     if (invoice.customerEmail.trim()) text(invoice.customerEmail, margin, 188, contentWidth, 8, false, muted);
+    if (invoice.customerPhone?.trim()) text(invoice.customerPhone, margin, 196, contentWidth, 8, false, muted);
 
-    let y = 205;
+    let y = 213;
     const descriptionWidth = contentWidth * 0.5;
     const dateWidth = (contentWidth - descriptionWidth) / 2;
     const topHeaders = [["Description", descriptionWidth], ["Period of Tour", dateWidth * 2]] as const;
@@ -2231,6 +2234,7 @@ export default function Invoices() {
             {!editingPresetId && <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">Guest name<Input className="mt-1" value={invoice.customerName} onChange={(event) => updateInvoice("customerName", event.target.value)} /></label>
               <label className="text-sm font-medium">Guest email<Input className="mt-1" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} /></label>
+              <label className="text-sm font-medium">Guest phone (optional)<Input className="mt-1" type="tel" value={invoice.customerPhone || ""} onChange={(event) => updateInvoice("customerPhone", event.target.value)} /></label>
               <label className="text-sm font-medium">Document date<Input className="mt-1" type="date" value={invoice.invoiceDate} onChange={(event) => updateInvoice("invoiceDate", event.target.value)} /></label>
               <label className="text-sm font-medium">Arrival date<Input className="mt-1" type="date" value={invoice.periodStart} onChange={(event) => updateArrivalDate(event.target.value)} /></label>
               <label className="text-sm font-medium">{selectedPackageDuration ? "Departure date (calculated)" : "Departure date"}<Input className="mt-1" type={selectedPackageDuration ? "text" : "date"} value={invoice.periodEnd} readOnly={Boolean(selectedPackageDuration)} onChange={(event) => updateInvoice("periodEnd", event.target.value)} /></label>
@@ -2360,9 +2364,13 @@ export default function Invoices() {
                 <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">Email
                   <input aria-label="Customer email" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-normal text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
                 </label>
+                <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">Phone number
+                  <input aria-label="Customer phone number" type="tel" value={invoice.customerPhone || ""} onChange={(event) => updateInvoice("customerPhone", event.target.value)} placeholder="Phone number (optional)" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-normal text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                </label>
               </div>
               <span className="invoice-print-text invoice-print-name text-sm font-bold uppercase">{splitCustomerNameFields ? [invoice.customerLastName, invoice.customerFirstName].filter((name) => name?.trim()).join(",") : invoice.customerName}</span>
               {invoice.customerEmail.trim() && <span className="invoice-print-text mt-0.5 text-xs text-slate-600">{invoice.customerEmail}</span>}
+              {invoice.customerPhone?.trim() && <span className="invoice-print-text mt-0.5 text-xs text-slate-600">{invoice.customerPhone}</span>}
             </>}
           </section>
 
