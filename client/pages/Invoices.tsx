@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { InvoiceScheduleDetailsFields, emptyInvoiceTourDetails, type HotelStay, type InvoiceTourDetails } from "@/components/InvoiceScheduleDetailsFields";
 import { InvoicePaymentsEditor } from "@/components/InvoicePaymentsEditor";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
-import { generateGroupId } from "../../shared/api";
+import { normalizeGroupId } from "../../shared/api";
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
@@ -101,6 +101,7 @@ type InvoiceDocument = {
 type Tour = {
   id: string;
   invoice: string;
+  reservation_number?: string;
   group_id?: string;
   name: string;
   leader?: string;
@@ -134,7 +135,7 @@ const localDate = () => {
 
 const newId = () => crypto.randomUUID();
 
-const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice", groupId = generateGroupId()): InvoiceDocument => ({
+const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice"): InvoiceDocument => ({
   id: newId(),
   documentType,
   quotationName: "",
@@ -163,7 +164,7 @@ const createEmptyInvoice = (documentType: "invoice" | "quotation" = "invoice", g
   paymentCredit: 0,
   payments: [],
   remarks: "",
-  tourDetails: { ...emptyInvoiceTourDetails(), groupId },
+  tourDetails: emptyInvoiceTourDetails(),
   terms: CUSTOMER_TERMS_TEXT,
 });
 
@@ -259,13 +260,18 @@ const invoiceChangeSummary = (previous: InvoiceDocument, current: InvoiceDocumen
   const previousDetails = { ...emptyInvoiceTourDetails(), ...previous.tourDetails };
   const currentDetails = { ...emptyInvoiceTourDetails(), ...current.tourDetails };
   const detailLabels: Partial<Record<keyof InvoiceTourDetails, string>> = {
-    language: "Schedule language", groupId: "Schedule group ID", dnr: "DNR", agent: "Agent",
+    language: "Schedule language", groupId: "Schedule group ID", groupTourIds: "Group Tour attachments", dnr: "DNR", agent: "Agent",
     arrivalDate: "Arrival flight date", arrivalTime: "Arrival time", arrivalFlight: "Arrival flight number",
     departureDate: "Departure flight date", departureTime: "Departure time", departureFlight: "Departure flight number",
     accommodation: "Default hotel", gears: "Gears", snowshoe: "Snowshoe", remarks: "Schedule remarks",
   };
   for (const [key, label] of Object.entries(detailLabels) as Array<[keyof InvoiceTourDetails, string]>) {
-    if (previousDetails[key] !== currentDetails[key]) changes.push(`${label}: ${changeValue(previousDetails[key])} → ${changeValue(currentDetails[key])}`);
+    const previousValue = previousDetails[key];
+    const currentValue = currentDetails[key];
+    const unchanged = key === "groupTourIds"
+      ? JSON.stringify(previousValue) === JSON.stringify(currentValue)
+      : previousValue === currentValue;
+    if (!unchanged) changes.push(`${label}: ${changeValue(previousValue)} → ${changeValue(currentValue)}`);
   }
   const previousHotels = new Map(previousDetails.hotelStays.map((stay) => [stay.date, stay.hotel]));
   const currentHotels = new Map(currentDetails.hotelStays.map((stay) => [stay.date, stay.hotel]));
@@ -414,7 +420,7 @@ const tourDetailsFromTour = (tour?: Tour | null): InvoiceTourDetails => {
   return {
     ...details,
     language: tour.language || "English",
-    groupId: tour.group_id || generateGroupId(),
+    groupId: tour.group_id || "",
     dnr: tour.dnr || "",
     agent: tour.agent || "",
     arrivalDate: arrival.date || tour.start_date || "",
@@ -489,7 +495,7 @@ const sessionHeaders = (): HeadersInit => {
 
 export default function Invoices() {
   const [invoice, setInvoice] = useState<InvoiceDocument>(createEmptyInvoice);
-  const blankComparisonDocument = useMemo(() => createEmptyInvoice(invoice.documentType, ""), [invoice.documentType]);
+  const blankComparisonDocument = useMemo(() => createEmptyInvoice(invoice.documentType), [invoice.documentType]);
   const [documentStarted, setDocumentStarted] = useState(false);
   const [splitCustomerNameFields, setSplitCustomerNameFields] = useState(false);
   const invoicePaperRef = useRef<HTMLElement | null>(null);
@@ -607,9 +613,14 @@ export default function Invoices() {
   const billToNameParts = splitCustomerNameFields
     ? { lastName: invoice.customerLastName || "", firstName: invoice.customerFirstName || "" }
     : personNameParts(invoice.customerName);
+  const invoiceTourGroupId = invoice.tourDetails?.groupId || "";
   const invoiceTourDetails = {
     ...emptyInvoiceTourDetails(),
     ...invoice.tourDetails,
+    groupTourIds: [...new Set([
+      ...(invoice.tourDetails?.groupTourIds || []),
+      ...tours.filter((tour) => tour.id !== invoice.tourId && invoiceTourGroupId && normalizeGroupId(tour.group_id || "") === normalizeGroupId(invoiceTourGroupId)).map((tour) => tour.id),
+    ])],
     dnr: mealVoucherDnr(invoice.tourDetails?.dnr || "", getMealVoucherPurchases(invoice.items)),
   };
   const isQuotation = invoice.documentType === "quotation";
@@ -630,10 +641,6 @@ export default function Invoices() {
   const savedVersion = savedInvoices.find((entry) => entry.id === invoice.id);
   const pendingChanges = invoiceChangeSummary(savedVersion || blankComparisonDocument, invoice);
   const documentSaved = savedVersion ? pendingChanges.length === 0 : invoiceSaved;
-  const existingGroupIds = [...new Set(tours
-    .filter((tour) => tour.id !== invoice.tourId)
-    .map((tour) => tour.group_id?.trim())
-    .filter((groupId): groupId is string => Boolean(groupId)))];
   const documentReference = isQuotation ? invoice.quotationNumber : invoice.invoiceNumber;
   const savedInvoicesByDate = [...savedInvoices].sort((a, b) =>
     (Date.parse(b.updatedAt || b.createdAt || b.invoiceDate) || 0) -
@@ -969,7 +976,7 @@ export default function Invoices() {
     }
     setSaving(true);
     try {
-      const documentToSave = { ...invoice, tourDetails: { ...invoice.tourDetails, language: invoice.tourDetails.language || "English" }, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0, terms: CUSTOMER_TERMS_TEXT };
+      const documentToSave = { ...invoice, tourDetails: { ...invoiceTourDetails, language: invoiceTourDetails.language || "English" }, payments: paymentsToSave, description: withGuestCount(invoice.description, Number(invoice.guestCount) || 1), gst: taxAmount, tips: 0, terms: CUSTOMER_TERMS_TEXT };
       const response = await fetch("/api/invoices", {
         method: "POST",
         headers: sessionHeaders(),
@@ -2434,7 +2441,8 @@ export default function Invoices() {
 
           <InvoiceScheduleDetailsFields
             details={invoiceTourDetails}
-            existingGroupIds={existingGroupIds}
+            groupTours={tours}
+            currentTourId={invoice.tourId}
             hideAccommodation={Boolean(selectedTourPackage && invoice.winterPackageAccommodation && invoice.winterPackageAccommodation !== "No Accommodation")}
             guestCount={Math.max(1, Number(invoice.guestCount) || 1)}
             onChange={updateTourDetails}

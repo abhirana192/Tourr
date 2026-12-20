@@ -1539,7 +1539,6 @@ export default function Schedule() {
         tour={editingTour}
         initialWalkInInvoice={editingWalkInInvoice}
         associatedInvoiceNumbers={editingTour ? getTourInvoiceNumbers(editingTour, savedInvoices) : []}
-        existingTours={safeTours}
         onClose={handleCloseModal}
         onSubmit={
           editingTour
