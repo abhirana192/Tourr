@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, CreditCard, FilePlus2, Home, Loader2, Mail, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -501,6 +501,8 @@ export default function Invoices() {
   const invoicePaperRef = useRef<HTMLElement | null>(null);
   const [editorHighlighted, setEditorHighlighted] = useState(false);
   const [savedInvoices, setSavedInvoices] = useState<InvoiceDocument[]>([]);
+  const [invoiceLoadError, setInvoiceLoadError] = useState("");
+  const [refreshingInvoices, setRefreshingInvoices] = useState(false);
   const [savedDocumentsDialog, setSavedDocumentsDialog] = useState<"quotations" | "invoices" | null>(null);
   const [allSavedSearch, setAllSavedSearch] = useState("");
   const [allSavedDate, setAllSavedDate] = useState("");
@@ -552,33 +554,54 @@ export default function Invoices() {
   const [selectedStaff, setSelectedStaff] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
 
+  const refreshSavedInvoices = useCallback(async (notify = false) => {
+    setRefreshingInvoices(true);
+    setInvoiceLoadError("");
+    try {
+      const response = await fetch("/api/invoices", { headers: sessionHeaders() });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not load saved invoices");
+      if (!Array.isArray(result)) throw new Error("Saved invoices returned an invalid response");
+      setSavedInvoices(result.map((entry: InvoiceDocument) => normalizeInvoiceAdjustments(entry)));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not load saved invoices";
+      setInvoiceLoadError(message);
+      if (notify) toast.error(message);
+    } finally {
+      setRefreshingInvoices(false);
+    }
+  }, []);
+
   useEffect(() => {
     document.title = "Invoices | Tour Manager";
     const load = async () => {
-      try {
-        const [tourResponse, invoiceResponse, staffResponse] = await Promise.all([
-          fetch("/api/tours"),
-          fetch("/api/invoices", { headers: sessionHeaders() }),
-          fetch("/api/staff"),
-        ]);
-        if (!tourResponse.ok || !invoiceResponse.ok || !staffResponse.ok) {
-          throw new Error("Could not load invoice data");
-        }
-        const [tourData, invoiceData, staffData] = await Promise.all([
-          tourResponse.json(), invoiceResponse.json(), staffResponse.json(),
-        ]);
-        setTours(Array.isArray(tourData) ? tourData.filter((tour: Tour) => !tour.is_cancelled) : []);
-        setSavedInvoices(Array.isArray(invoiceData) ? invoiceData.map((entry: InvoiceDocument) => normalizeInvoiceAdjustments(entry)) : []);
-        setStaff(Array.isArray(staffData) ? staffData : []);
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not load invoice data");
-      } finally {
-        setLoading(false);
+      const invoiceLoad = refreshSavedInvoices();
+      const [tourResult, staffResult] = await Promise.allSettled([
+        fetch("/api/tours").then((response) => {
+          if (!response.ok) throw new Error("Could not load Schedule tours");
+          return response.json();
+        }),
+        fetch("/api/staff").then((response) => {
+          if (!response.ok) throw new Error("Could not load staff");
+          return response.json();
+        }),
+      ]);
+      if (tourResult.status === "fulfilled") {
+        setTours(Array.isArray(tourResult.value) ? tourResult.value.filter((tour: Tour) => !tour.is_cancelled) : []);
+      } else {
+        toast.error(tourResult.reason instanceof Error ? tourResult.reason.message : "Could not load Schedule tours");
       }
+      if (staffResult.status === "fulfilled") {
+        setStaff(Array.isArray(staffResult.value) ? staffResult.value : []);
+      } else {
+        toast.error(staffResult.reason instanceof Error ? staffResult.reason.message : "Could not load staff");
+      }
+      await invoiceLoad;
+      setLoading(false);
     };
-    load();
+    void load();
     return () => { document.title = "Tour Manager"; };
-  }, []);
+  }, [refreshSavedInvoices]);
 
   useEffect(() => {
     if (!workflowOpen || workflowStep !== "presets") return;
@@ -1966,8 +1989,8 @@ export default function Invoices() {
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={requestHome}><Home /> Home</Button>
               {!editingPresetId && !standalonePresetDraft && <>
-                <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("quotations"); }}><Search /> All quotations</Button>
-                <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("invoices"); }}><Search /> All invoices</Button>
+                <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("quotations"); void refreshSavedInvoices(true); }}><Search /> All quotations</Button>
+              <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("invoices"); void refreshSavedInvoices(true); }}><Search /> All invoices</Button>
                 <Button variant="outline" onClick={() => beginBlankDocument("quotation")}><FilePlus2 /> New quotation</Button>
                 <Button variant="outline" onClick={() => beginBlankDocument("invoice")}><FilePlus2 /> Start blank invoice</Button>
               </>}
@@ -2310,10 +2333,16 @@ export default function Invoices() {
               <Input type="date" value={allSavedDate} onChange={(event) => setAllSavedDate(event.target.value)} className="mt-1 h-10" aria-label="Filter saved documents by document date" />
             </label>
           </div>
+          {invoiceLoadError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            <span>Saved invoices could not be loaded: {invoiceLoadError}</span>
+            <Button size="sm" variant="outline" onClick={() => void refreshSavedInvoices(true)} disabled={refreshingInvoices}>
+              {refreshingInvoices ? <Loader2 className="animate-spin" /> : "Retry"}
+            </Button>
+          </div>}
           <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
             {(savedDocumentsDialog === "quotations" ? savedQuotations : savedInvoicesOnly).length
               ? renderSavedInvoiceRows(savedDocumentsDialog === "quotations" ? savedQuotations : savedInvoicesOnly)
-              : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No saved {savedDocumentsDialog === "quotations" ? "quotations" : "invoices"} match this search.</p>}
+              : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">{refreshingInvoices ? "Loading saved documents…" : invoiceLoadError ? "Saved documents are unavailable until they load successfully." : `No saved ${savedDocumentsDialog === "quotations" ? "quotations" : "invoices"} match this search.`}</p>}
           </div>
         </DialogContent>
       </Dialog>
