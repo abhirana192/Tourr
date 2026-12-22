@@ -1881,10 +1881,6 @@ export default function Invoices() {
           <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-slate-500">Custom activity name</span>
           <textarea aria-label="Custom activity name" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description rounded border !border-slate-300 bg-white px-2 py-1 text-xs" placeholder="Type activity" />
         </label>}
-        {isSizedGearActivity(item.activityKey || item.description) && <label className="block min-w-0 text-[9px] font-bold uppercase tracking-wide text-slate-500">Internal gear sizes (one per quantity)
-          <Input aria-label={`Internal gear sizes for ${item.description}`} value={item.gearSize || ""} onChange={(event) => updateItem(item.id, "gearSize", event.target.value)} className="mt-1 h-8 bg-white text-xs font-normal normal-case" placeholder="Comma-separated, e.g. S, M, L" />
-          {!hasRequiredInvoiceGearSizes([item]) && <span className="mt-1 block text-red-700">Enter one size for each item.</span>}
-        </label>}
       </div> : <textarea aria-label="Item description" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description text-xs" placeholder="Item description" />}
     </div>
     {item.description.trim() && <span className="invoice-print-text invoice-item-print-text">{item.description}</span>}
