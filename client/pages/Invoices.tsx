@@ -1888,8 +1888,9 @@ export default function Invoices() {
   const removeItem = (id: string) => updateItemsAndActivityDescription(invoice.items.filter((item) => item.id !== id));
 
   return (
-    <main className="invoice-page min-h-[calc(100vh-72px)] bg-sky-50 px-4 py-6 sm:px-6">
+    <main className="invoice-page min-h-[calc(100vh-72px)] bg-sky-50 px-4 pt-3 pb-6 sm:px-6">
       <style>{`
+        body:has(.invoice-page) { background-color: #f0f9ff; }
         .invoice-paper { width: min(100%, 960px); margin: 0 auto; padding: 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
         .invoice-field { min-width: 0; width: 100%; border: 1px solid transparent; background: transparent; padding: 1px 3px; color: inherit; font: inherit; outline: none; }
         .invoice-field:hover, .invoice-field:focus { border-color: #aab7c6; background: #f8fafc; }
