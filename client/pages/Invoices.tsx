@@ -509,6 +509,7 @@ export default function Invoices() {
   const [savedDocumentsDialog, setSavedDocumentsDialog] = useState<"quotations" | "invoices" | null>(null);
   const [allSavedSearch, setAllSavedSearch] = useState("");
   const [allSavedDate, setAllSavedDate] = useState("");
+  const [homeSavedType, setHomeSavedType] = useState<"invoice" | "quotation">("invoice");
   const [quotationPresets, setQuotationPresets] = useState<QuotationPreset[]>([]);
   const [workflowOpen, setWorkflowOpen] = useState(false);
   const [workflowStep, setWorkflowStep] = useState<"guest" | "action" | "presets" | "invoices" | "edit" | "preview">("guest");
@@ -1913,6 +1914,14 @@ export default function Invoices() {
         .invoice-table td { border: 1px solid #555; padding: 1px 3px; }
         .invoice-total-row td { border: 1px solid #555; padding: 3px 6px; font-weight: 700; }
         .invoice-page input[type=number]::-webkit-inner-spin-button, .invoice-page input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+        .invoice-home-workspace { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, .75fr); gap: 20px; max-width: 1500px; margin: 0 auto; }
+        .invoice-workspace { display: grid; grid-template-columns: 190px minmax(0, 960px) 250px; align-items: start; gap: 18px; max-width: 1500px; margin: 0 auto; }
+        .invoice-workspace-rail, .invoice-workspace-summary { position: sticky; top: 92px; max-height: calc(100dvh - 112px); overflow-y: auto; }
+        .invoice-workspace-main { min-width: 0; }
+        .invoice-workspace .invoice-paper { width: 100%; }
+        @media (max-width: 1380px) { .invoice-workspace { grid-template-columns: 170px minmax(0, 1fr) 220px; gap: 12px; } }
+        @media (max-width: 1120px) { .invoice-workspace { grid-template-columns: minmax(0, 1fr) 220px; } .invoice-workspace-rail { position: static; grid-column: 1 / -1; max-height: none; } .invoice-workspace-rail nav { display: flex; overflow-x: auto; } }
+        @media (max-width: 820px) { .invoice-home-workspace, .invoice-workspace { grid-template-columns: minmax(0, 1fr); } .invoice-workspace-rail, .invoice-workspace-summary { position: static; grid-column: auto; max-height: none; } .invoice-workspace-rail nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .invoice-terms-page { display: none; }
         @media (max-width: 700px) { .invoice-paper { padding: 16px; } .invoice-head { grid-template-columns: 1fr !important; align-items: start; gap: 16px; } }
         @media print {
@@ -1924,6 +1933,9 @@ export default function Invoices() {
           #invoice-print-root { position: static; width: 100%; margin: 0; }
           #invoice-paper { position: static; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
+          .invoice-workspace { display: block !important; max-width: none !important; }
+          .invoice-workspace-rail, .invoice-workspace-summary { display: none !important; }
+          .invoice-workspace-main { display: block !important; }
           .invoice-field { border-color: transparent !important; background: transparent !important; padding-left: 0; padding-right: 0; }
           .invoice-head { grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr) !important; align-items: start; column-gap: 24px; row-gap: 0; margin-top: 0; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid #244b60; }
           .invoice-company-block { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
@@ -2011,65 +2023,89 @@ export default function Invoices() {
         }
       `}</style>
 
-      <div className="invoice-toolbar mx-auto mb-3 max-w-[1100px]">
-        <div className="mb-3 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-3xl font-bold text-slate-900">Guest Invoices &amp; Quotations</h1>
-              <p className="mt-1 text-sm text-slate-600">Create a quotation or invoice directly, or choose a scheduled guest.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={requestHome}><Home /> Home</Button>
-              {!editingPresetId && !standalonePresetDraft && <>
-                <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("quotations"); void refreshSavedInvoices(true); }}><Search /> All quotations</Button>
-              <Button variant="outline" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog("invoices"); void refreshSavedInvoices(true); }}><Search /> All invoices</Button>
-                <Button variant="outline" onClick={() => beginBlankDocument("quotation")}><FilePlus2 /> New quotation</Button>
-                <Button variant="outline" onClick={() => beginBlankDocument("invoice")}><FilePlus2 /> Start blank invoice</Button>
-              </>}
-            </div>
+      {!documentStarted && !loading && <div className="invoice-toolbar mx-auto mb-5 max-w-[1500px] space-y-4">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Tour Manager · Finance</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Invoices &amp; quotations</h1>
+            <p className="mt-1 text-sm text-slate-600">Find a guest, continue a saved document, or start a new one.</p>
           </div>
-
-          {!standalonePresetDraft && !editingPresetId && <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-label="Search guests and saved documents">
-            <div className="mb-3">
-              <h2 className="font-semibold text-slate-900">Search guests and saved documents</h2>
-              <p className="text-xs text-slate-500">Search by customer name, date, group number, email, tour, invoice number, or quotation number.</p>
+          {!editingPresetId && !standalonePresetDraft && <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => beginBlankDocument("quotation")}><FilePlus2 /> New quotation</Button>
+            <Button onClick={() => beginBlankDocument("invoice")}><FilePlus2 /> New invoice</Button>
+          </div>}
+        </header>
+        {!standalonePresetDraft && !editingPresetId && <div className="invoice-home-workspace">
+          <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Search guests and saved documents">
+            <div className="mb-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Workspace</p>
+              <h2 className="mt-1 text-lg font-semibold text-slate-950">Find a guest or document</h2>
+              <p className="mt-1 text-sm text-slate-600">Search by customer, email, tour, date, group, invoice, or quotation number.</p>
             </div>
             <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} disabled={Boolean(editingPresetId)} className="pl-9" placeholder="Customer, group, invoice or quotation number" aria-label="Search guests and saved documents" />
+              <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <Input autoFocus value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} className="h-11 bg-slate-50 pl-10" placeholder="Start typing a name or reference…" aria-label="Search guests and saved documents" />
             </div>
-            {normalizedSearch ? <div className="mt-3 space-y-3">
+            {normalizedSearch ? <div className="mt-4 space-y-4">
               {matchingTours.length > 0 && <div>
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Guests</h3>
-                <div className="max-h-56 space-y-2 overflow-y-auto">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Scheduled guests</h3>
+                <div className="max-h-[32vh] space-y-2 overflow-y-auto pr-1">
                   {matchingTours.map((tour) => {
                     const invoiceNumbers = tourInvoiceNumbers(tour, savedInvoices);
                     const quotations = savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id);
-                    return <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50">
+                    return <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-blue-300 hover:bg-blue-50/60">
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
-                        <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}{tour.group_id ? ` · Group ${tour.group_id}` : ""}</span>
-                        {invoiceNumbers.length > 0 && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {invoiceNumbers.join(", ")}</span>}
-                        {quotations.length > 0 && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {quotations.map((entry) => `$Quotation ${entry.quotationNumber || "Draft"} · Made ${formattedDocumentDate(entry.createdAt || entry.invoiceDate)}`).join("; ")}</span>}
+                        <span className="mt-0.5 block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
+                        {invoiceNumbers.length > 0 && <span className="mt-1 block truncate text-xs font-medium text-emerald-700">Invoice {invoiceNumbers.join(", ")}</span>}
+                        {quotations.length > 0 && <span className="mt-1 block truncate text-xs font-medium text-amber-700">{quotations.length} saved quotation{quotations.length === 1 ? "" : "s"}</span>}
                       </span>
-                      <span className="shrink-0 text-sm font-medium text-blue-700">Choose</span>
+                      <span className="shrink-0 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">Open guest</span>
                     </button>;
                   })}
                 </div>
               </div>}
               {matchingInvoices.length > 0 && <div>
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Saved invoices and quotations</h3>
-                <div className="max-h-56 space-y-2 overflow-y-auto">{renderSavedInvoiceRows(matchingInvoices)}</div>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Matching documents</h3>
+                <div className="max-h-[32vh] space-y-2 overflow-y-auto pr-1">{renderSavedInvoiceRows(matchingInvoices)}</div>
               </div>}
-              {!matchingTours.length && !matchingInvoices.length && <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No guests or saved documents match “{tourSearch.trim()}”.</p>}
-            </div> : <p className="mt-2 rounded-md bg-slate-50 p-3 text-sm text-slate-500">Enter a customer name, date, group number, invoice number, or quotation number to search.</p>}
-          </section>}
+              {!matchingTours.length && !matchingInvoices.length && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No guests or saved documents match “{tourSearch.trim()}”.</p>}
+            </div> : <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-5 text-center">
+              <Search className="mx-auto h-5 w-5 text-slate-400" />
+              <p className="mt-2 text-sm font-medium text-slate-700">Search your guest records</p>
+              <p className="mt-1 text-xs text-slate-500">Choose a scheduled guest to create a quotation or invoice, or open a saved document.</p>
+            </div>}
+          </section>
+          <aside className="space-y-4">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Recent work</p><h2 className="mt-1 text-lg font-semibold text-slate-950">Saved documents</h2></div>
+                <div className="flex rounded-lg bg-slate-100 p-1">
+                  {(["invoice", "quotation"] as const).map((type) => <button key={type} type="button" onClick={() => setHomeSavedType(type)} className={`rounded-md px-2.5 py-1.5 text-xs font-semibold ${homeSavedType === type ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{type === "invoice" ? "Invoices" : "Quotes"}</button>)}
+                </div>
+              </div>
+              <div className="mt-4 space-y-2">
+                {savedInvoicesByDate.filter((entry) => entry.documentType === homeSavedType).slice(0, 5).length
+                  ? renderSavedInvoiceRows(savedInvoicesByDate.filter((entry) => entry.documentType === homeSavedType).slice(0, 5))
+                  : <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No saved {homeSavedType === "invoice" ? "invoices" : "quotations"} yet.</p>}
+              </div>
+              <Button type="button" variant="outline" className="mt-4 w-full" onClick={() => { setAllSavedSearch(""); setAllSavedDate(""); setSavedDocumentsDialog(homeSavedType === "invoice" ? "invoices" : "quotations"); void refreshSavedInvoices(true); }}>
+                Browse all {homeSavedType === "invoice" ? "invoices" : "quotations"}
+              </Button>
+            </section>
+            <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
+              <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Quick start</p>
+              <h2 className="mt-1 text-base font-semibold text-slate-950">Start with a guest</h2>
+              <p className="mt-1 text-sm text-slate-600">Selecting a scheduled guest fills in their booking details automatically.</p>
+              <Button type="button" variant="outline" className="mt-3 w-full border-blue-200 bg-white" onClick={() => { setWorkflowStep("guest"); setWorkflowOpen(true); }}><Search /> Browse scheduled guests</Button>
+            </section>
+          </aside>
+        </div>}
+      </div>}
 
-        </div>
-      </div>
-
-      {documentStarted && <div className="invoice-toolbar sticky top-0 z-40 mx-auto mb-3 max-w-[1100px] bg-slate-100/95 py-2">
+      {documentStarted && <div className="invoice-toolbar sticky top-0 z-40 mx-auto mb-3 max-w-[1500px] bg-slate-100/95 py-2">
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
+          <Button variant="outline" onClick={requestHome}><Home /> Invoice desk</Button>
           {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
             Cancel preset edit
           </Button>}
@@ -2382,10 +2418,27 @@ export default function Invoices() {
         </DialogContent>
       </Dialog>
 
-      {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : !documentStarted ? (
-        <div className="mx-auto max-w-[960px] rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">Create a quotation or invoice, or search for an existing guest or saved quotation.</div>
-      ) : (
+      {loading ? <div className="mx-auto max-w-[960px] rounded-lg bg-white p-8 text-center text-slate-500">Loading invoice data…</div> : !documentStarted ? null : (
         <div id="invoice-print-root">
+        <div className="invoice-workspace">
+          <aside className="invoice-workspace-rail invoice-toolbar rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="px-2 text-xs font-bold uppercase tracking-wide text-slate-500">Document workflow</p>
+            <nav className="mt-3 space-y-1" aria-label="Invoice sections">
+              {[
+                ["invoice-section-customer", "1", "Guest details"],
+                ["invoice-section-registration", "2", "Schedule details"],
+                ["invoice-section-package", "3", "Tour package"],
+                ["invoice-section-items", "4", "Activities & pricing"],
+                ...(!isQuotation ? [["invoice-payments", "5", "Payments"]] : []),
+              ].map(([target, number, label]) => <button key={target} type="button" onClick={() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-blue-50 hover:text-blue-800">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">{number}</span>{label}
+              </button>)}
+            </nav>
+            <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+              {readOnlyMode ? "This saved document is view-only." : documentSaved ? "All changes are saved." : "Work through each section, then save your document."}
+            </div>
+          </aside>
+          <div className="invoice-workspace-main min-w-0">
         <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-1 ring-blue-400 ring-offset-1" : ""}`}>
           <fieldset disabled={readOnlyMode} className="m-0 min-w-0 border-0 p-0">
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
@@ -2415,7 +2468,7 @@ export default function Invoices() {
             </div>
           </div>
 
-          <section className="mt-2">
+          <section id="invoice-section-customer" className="mt-2 scroll-mt-28">
             {standalonePresetDraft ? <div className="rounded border border-dashed border-slate-400 px-3 py-2 text-xs font-semibold uppercase text-slate-600">Reusable quotation preset · guest details are added when assigned</div> : <>
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
               <div className="no-print mt-2 grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
@@ -2438,7 +2491,7 @@ export default function Invoices() {
             </>}
           </section>
 
-          <section className="no-print mb-2 rounded-md border border-blue-200 bg-blue-50/70 p-2">
+          <section id="invoice-section-package" className="no-print mb-2 scroll-mt-28 rounded-md border border-blue-200 bg-blue-50/70 p-2">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">Tour package</h3>
@@ -2503,6 +2556,7 @@ export default function Invoices() {
             {selectedTourPackage && <p className="mt-2 text-[10px] text-slate-700">Included activities: {[...selectedTourPackage.activities, ...(invoice.winterPackageActivityChoice ? [invoice.winterPackageActivityChoice] : [])].join(" · ")}</p>}
           </section>
 
+          <div id="invoice-section-registration" className="scroll-mt-28">
           <InvoiceScheduleDetailsFields
             details={invoiceTourDetails}
             groupTours={tours}
@@ -2516,8 +2570,9 @@ export default function Invoices() {
               updateTourNights(invoice.tourDetails?.arrivalDate || invoice.periodStart, departureDate);
             }}
           />
+          </div>
 
-          <table className="invoice-table mt-2">
+          <table id="invoice-section-items" className="invoice-table mt-2 scroll-mt-28">
             <thead>
               <tr><th colSpan={2}>Description</th><th colSpan={2}>Period of Tour</th></tr>
               <tr><th colSpan={2} className="!bg-white">Details</th><th className="!bg-white">Arrival Date</th><th className="!bg-white">Departure Date</th></tr>
@@ -2585,9 +2640,42 @@ export default function Invoices() {
           />}
           </fieldset>
         </article>
-        <CustomerTermsPage />
+          </div>
+          <aside className="invoice-workspace-summary invoice-toolbar space-y-3">
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold capitalize text-blue-800">{documentLabel}</span>
+                <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${readOnlyMode ? "bg-amber-100 text-amber-900" : documentSaved ? "bg-emerald-100 text-emerald-800" : "bg-orange-100 text-orange-800"}`}>{readOnlyMode ? "View only" : documentSaved ? "Saved" : "Draft"}</span>
+              </div>
+              <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Customer</p>
+              <p className="mt-1 truncate text-sm font-semibold text-slate-950">{invoice.customerName || "Guest not selected"}</p>
+              <p className="mt-1 text-xs text-slate-500">{isQuotation ? `Quotation ${invoice.quotationNumber || "Assigned on save"}` : `Invoice ${invoice.invoiceNumber || "Assigned on save"}`}</p>
+              <div className="mt-4 space-y-2 border-t border-slate-100 pt-3 text-sm">
+                <div className="flex justify-between gap-3 text-slate-600"><span>Subtotal</span><span className="font-medium text-slate-900">{currency(subtotal)}</span></div>
+                <div className="flex justify-between gap-3 text-slate-600"><span>GST</span><span className="font-medium text-slate-900">{currency(taxAmount)}</span></div>
+                <div className="flex justify-between gap-3 border-t border-slate-100 pt-2 font-bold text-slate-950"><span>{isQuotation ? "Estimated total" : "Total"}</span><span>{currency(totalAfterTax)}</span></div>
+                {!isQuotation && <>
+                  <div className="flex justify-between gap-3 text-slate-600"><span>Paid</span><span className="font-medium text-slate-900">{currency(amountPaid)}</span></div>
+                  <div className={`flex justify-between gap-3 rounded-lg px-3 py-2 font-bold ${balanceDue > 0 ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-900"}`}><span>Remaining</span><span>{currency(balanceDue)}</span></div>
+                </>}
+              </div>
+              {!readOnlyMode && !standalonePresetDraft && !editingPresetId && <Button type="button" className="mt-4 w-full" onClick={() => void saveInvoice()} disabled={saving}>
+                {saving ? <Loader2 className="animate-spin" /> : <Save />} Save {documentLabel.toLowerCase()}
+              </Button>}
+              <Button type="button" variant="outline" className="mt-2 w-full" onClick={handlePrint} disabled={!canPrintDocument}><Printer /> Print / save PDF</Button>
+              {!editingPresetId && !standalonePresetDraft && <Button type="button" variant="outline" className="mt-2 w-full" onClick={openEmailDialog} disabled={!canEmailDocument || sending}><Mail /> Email {documentLabel.toLowerCase()}</Button>}
+            </section>
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">At a glance</p>
+              <p className="mt-2 text-sm font-semibold text-slate-900">{invoice.guestCount} guest{invoice.guestCount === 1 ? "" : "s"}</p>
+              <p className="mt-1 text-xs text-slate-600">{invoice.periodStart || "Arrival not set"}{invoice.periodEnd ? ` → ${invoice.periodEnd}` : ""}</p>
+              <p className="mt-2 text-xs text-slate-600">{visibleInvoiceItems.length} line item{visibleInvoiceItems.length === 1 ? "" : "s"}</p>
+            </section>
+          </aside>
+        </div>
+        <div className="invoice-print-terms"><CustomerTermsPage />
         <ThirdPartyTermsPage />
-        <WinterGearTermsPage />
+        <WinterGearTermsPage /></div>
         </div>
       )}
 
