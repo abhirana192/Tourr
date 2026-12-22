@@ -13,6 +13,7 @@ import { calculateInvoiceBalanceDue, invoicePaymentTotal, type InvoicePayment } 
 import { joinMemberName, splitMemberName } from "@/lib/flightGroups";
 import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouchers";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
+import { hasRequiredInvoiceGearSizes, invoiceGearNotes, isSizedGearActivity } from "../../shared/invoiceGear";
 
 interface Tour {
   id: string;
@@ -69,6 +70,7 @@ type WalkInInvoiceItem = {
   discount: number;
   kind?: "package" | "included-activity" | "custom";
   activityKey?: string;
+  gearSize?: string;
   adjustmentType?: "discount" | "tip";
 };
 
@@ -212,6 +214,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   const [activityPickerSearch, setActivityPickerSearch] = useState("");
   const [activityPickerCategory, setActivityPickerCategory] = useState<"activities" | "rentals" | "vouchers" | "adjustments" | "custom">("activities");
   const [activityPickerSelected, setActivityPickerSelected] = useState<string[]>([]);
+  const [activityPickerGearSizes, setActivityPickerGearSizes] = useState<Record<string, string>>({});
   const [activityPickerCustomName, setActivityPickerCustomName] = useState("");
   const selectedWalkInPackage = TOUR_PACKAGES.find((tourPackage) => tourPackage.id === walkInPackageChoice);
   const walkInSubtotal = walkInItems.reduce((sum, item) => sum + walkInItemNet(item), 0);
@@ -233,6 +236,12 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
           ? WALKIN_ADJUSTMENT_OPTIONS.map((entry) => ({ value: entry.value, label: entry.label, detail: "Amount adjusted after GST" })).filter((entry) => entry.label.toLowerCase().includes(activityPickerSearch.trim().toLowerCase()))
           : [{ value: WALKIN_CUSTOM_ACTIVITY_VALUE, label: "Custom activity", detail: "Enter your own activity name and amount" }];
   const filteredActivityPickerOptions = activityPickerOptions.filter((entry) => `${entry.label} ${entry.detail}`.toLowerCase().includes(activityPickerSearch.trim().toLowerCase()));
+  const selectedSizedGear = activityPickerSelected.filter(isSizedGearActivity);
+  const missingGearSizes = selectedSizedGear.some((activityKey) => !hasRequiredInvoiceGearSizes([{
+    activityKey,
+    quantity: Math.max(1, Number(formData.pax) || 1),
+    gearSize: activityPickerGearSizes[activityKey] || "",
+  }]));
 
   const activityNameToKey: { [key: string]: string } = {
     "Aurora Viewing": "nlt",
@@ -537,6 +546,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
   };
 
   const addWalkInActivities = () => {
+    if (missingGearSizes) return;
     const newItems = activityPickerSelected.map((activityKey): WalkInInvoiceItem => {
       const adjustment = WALKIN_ADJUSTMENT_OPTIONS.find((entry) => entry.value === activityKey);
       const pricedOption = WALKIN_PRICED_OPTIONS.find((entry) => entry.value === activityKey);
@@ -549,6 +559,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
         discount: 0,
         kind: "custom",
         activityKey: isCustom ? "custom" : activityKey,
+        ...(isSizedGearActivity(activityKey) ? { gearSize: activityPickerGearSizes[activityKey].trim() } : {}),
         ...(adjustment ? { adjustmentType: adjustment.label.toLowerCase() as "discount" | "tip" } : {}),
       };
     });
@@ -559,6 +570,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
     });
     setActivityPickerOpen(false);
     setActivityPickerSelected([]);
+    setActivityPickerGearSizes({});
     setActivityPickerCustomName("");
   };
 
@@ -572,6 +584,10 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!hasRequiredInvoiceGearSizes(walkInItems)) {
+      window.alert("Enter a size for each gear item before saving.");
+      return;
+    }
 
     const fullLeaderName = [leaderFirstName.trim(), leaderLastName.trim()]
       .filter(Boolean)
@@ -635,6 +651,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
       ...formData,
       ...(tour ? {} : { payment: walkInBalance.toFixed(2), start_date: walkInPeriodStart || formData.start_date }),
       dnr: !tour || initialWalkInInvoice ? walkInDnr : formData.dnr,
+      gears: invoiceGearNotes(walkInItems) || formData.gears,
       name: fullLeaderName,
       leader: fullLeaderName,
       leader_first_name: leaderFirstName.trim(),
@@ -944,22 +961,6 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               </div>
             )}
 
-            {/* DNR */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                DNR
-              </label>
-              <Input
-                type="text"
-                name="dnr"
-                value={!tour || initialWalkInInvoice ? walkInDnr : formData.dnr}
-                onChange={handleChange}
-                readOnly={!tour || Boolean(initialWalkInInvoice)}
-                className="border border-gray-300 rounded px-3 py-2 w-full read-only:bg-slate-100 read-only:text-slate-600"
-              />
-              {(!tour || initialWalkInInvoice) && <p className="mt-1 text-xs text-slate-500">Automatically based on meal vouchers added to the invoice.</p>}
-            </div>
-
             {tour && !initialWalkInInvoice && <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Agent
@@ -1082,34 +1083,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
 
             <div className="md:col-span-2 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 bg-slate-50 px-4 py-3">
               <h3 className="text-sm font-bold text-slate-900">Tour details</h3>
-              <p className="mt-0.5 text-xs text-slate-500">Gear, snowshoe, and reservation information.</p>
-            </div>
-            {/* GEARS */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Gears
-              </label>
-              <Input
-                type="text"
-                name="gears"
-                value={formData.gears}
-                onChange={handleChange}
-                className="border border-gray-300 rounded px-3 py-2 w-full"
-              />
-            </div>
-
-            {/* SNOWSHOE */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Snowshoe
-              </label>
-              <Input
-                type="text"
-                name="snowshoe"
-                value={formData.snowshoe}
-                onChange={handleChange}
-                className="border border-gray-300 rounded px-3 py-2 w-full"
-              />
+              <p className="mt-0.5 text-xs text-slate-500">Reservation information.</p>
             </div>
 
             <div>
@@ -1162,7 +1136,10 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
               <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold text-slate-900">Invoice items</h4><Button type="button" variant="outline" size="sm" onClick={() => { setActivityPickerSearch(""); setActivityPickerSelected([]); setActivityPickerOpen(true); }}><Plus className="mr-1 h-4 w-4" /> Add activity</Button></div>
               <div className="grid grid-cols-[minmax(0,1fr)_90px_120px_90px] gap-2 text-xs font-semibold text-slate-500"><span>Item</span><span>Qty</span><span>Amount</span><span className="text-right">Net</span></div>
               {walkInItems.map((item) => <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_90px_120px_90px] items-start gap-2">
-                <Input aria-label="Invoice item description" value={item.description} onChange={(event) => setWalkInItems((items) => items.map((entry) => entry.id === item.id ? { ...entry, description: event.target.value } : entry))} placeholder="Item description" className="min-w-0 bg-white" />
+                <div className="min-w-0 space-y-1">
+                  <Input aria-label="Invoice item description" value={item.description} onChange={(event) => setWalkInItems((items) => items.map((entry) => entry.id === item.id ? { ...entry, description: event.target.value } : entry))} placeholder="Item description" className="min-w-0 bg-white" />
+                  {isSizedGearActivity(item.activityKey || item.description) && <label className="block text-[10px] font-medium text-slate-600">Internal gear sizes (one per quantity)<Input aria-label={`Internal gear sizes for ${item.description}`} value={item.gearSize || ""} onChange={(event) => setWalkInItems((items) => items.map((entry) => entry.id === item.id ? { ...entry, gearSize: event.target.value } : entry))} placeholder="Comma-separated, e.g. S, M, L" className="mt-1 h-8 bg-white" />{!hasRequiredInvoiceGearSizes([item]) && <span className="mt-1 block text-red-700">Enter one size for each item.</span>}</label>}
+                </div>
                 <Input aria-label="Invoice item quantity" type="number" min="0" value={item.quantity} onChange={(event) => setWalkInItems((items) => items.map((entry) => entry.id === item.id ? { ...entry, quantity: Number(event.target.value) || 0 } : entry))} className="bg-white" />
                 <Input aria-label="Invoice item amount" type="number" min="0" step="0.01" value={item.unitPrice} onChange={(event) => setWalkInItems((items) => items.map((entry) => entry.id === item.id ? { ...entry, unitPrice: Number(event.target.value) || 0 } : entry))} className="bg-white" />
                 <div className="flex min-h-10 items-center justify-end gap-1 text-right text-xs font-semibold text-slate-700">{walkInItemNet(item) < 0 ? "−" : ""}{new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(Math.abs(walkInItemNet(item)))}<button type="button" aria-label="Remove invoice item" onClick={() => setWalkInItems((items) => items.filter((entry) => entry.id !== item.id))} className="ml-1 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-3.5 w-3.5" /></button></div>
@@ -1192,7 +1169,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
             </div>
           </section>}
 
-          <Dialog open={activityPickerOpen} onOpenChange={(open) => { setActivityPickerOpen(open); if (!open) setActivityPickerSelected([]); }}>
+          <Dialog open={activityPickerOpen} onOpenChange={(open) => { setActivityPickerOpen(open); if (!open) { setActivityPickerSelected([]); setActivityPickerGearSizes({}); } }}>
             <DialogContent className="max-h-[90vh] max-w-2xl">
               <DialogHeader><DialogTitle>Add invoice activities</DialogTitle><DialogDescription>Choose one or more items. Suggested rates are editable on the invoice.</DialogDescription></DialogHeader>
               <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><Input autoFocus value={activityPickerSearch} onChange={(event) => setActivityPickerSearch(event.target.value)} className="pl-9" placeholder="Search activities" /></div>
@@ -1201,8 +1178,9 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
                 const selected = activityPickerSelected.includes(option.value);
                 return <button key={option.value} type="button" aria-pressed={selected} onClick={() => setActivityPickerSelected((current) => selected ? current.filter((value) => value !== option.value) : [...current, option.value])} className={`flex w-full items-center gap-3 border-b px-3 py-2.5 text-left ${selected ? "bg-blue-50" : "hover:bg-slate-50"}`}><span className={`flex h-4 w-4 items-center justify-center rounded border ${selected ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300"}`}>{selected && <Check className="h-3 w-3" />}</span><span className="min-w-0 flex-1 truncate text-sm font-medium">{option.label}</span><span className="shrink-0 text-xs text-slate-500">{option.detail}</span></button>;
               })}</div>
+              {selectedSizedGear.map((activityKey) => <label key={activityKey} className="block text-sm font-medium">{activityKey} sizes (one per item)<Input className="mt-1" value={activityPickerGearSizes[activityKey] || ""} onChange={(event) => setActivityPickerGearSizes((current) => ({ ...current, [activityKey]: event.target.value }))} placeholder="Comma-separated, e.g. S, M, L" /></label>)}
               {activityPickerCategory === "custom" && <label className="text-sm font-medium">Custom activity name<Input className="mt-1" value={activityPickerCustomName} onChange={(event) => setActivityPickerCustomName(event.target.value)} placeholder="Enter activity name" /></label>}
-              <DialogFooter><Button type="button" variant="outline" onClick={() => setActivityPickerOpen(false)}>Cancel</Button><Button type="button" onClick={addWalkInActivities} disabled={!activityPickerSelected.length || activityPickerSelected.includes(WALKIN_CUSTOM_ACTIVITY_VALUE) && !activityPickerCustomName.trim()}><Plus className="mr-1 h-4 w-4" />Add {activityPickerSelected.length} item{activityPickerSelected.length === 1 ? "" : "s"}</Button></DialogFooter>
+              <DialogFooter><Button type="button" variant="outline" onClick={() => setActivityPickerOpen(false)}>Cancel</Button><Button type="button" onClick={addWalkInActivities} disabled={!activityPickerSelected.length || missingGearSizes || activityPickerSelected.includes(WALKIN_CUSTOM_ACTIVITY_VALUE) && !activityPickerCustomName.trim()}><Plus className="mr-1 h-4 w-4" />Add {activityPickerSelected.length} item{activityPickerSelected.length === 1 ? "" : "s"}</Button></DialogFooter>
             </DialogContent>
           </Dialog>
           </div>

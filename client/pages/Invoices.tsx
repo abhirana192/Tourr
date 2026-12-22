@@ -18,6 +18,7 @@ import { getMealVoucherPurchases, mealVoucherDnr } from "../../shared/mealVouche
 import { normalizeGroupId } from "../../shared/api";
 import { getInvoiceActivityValue, getInvoiceSuggestedPrice, INVOICE_PRICE_CATALOG } from "@/lib/invoicePricing";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, type InvoicePayment } from "../../shared/invoicePayments";
+import { hasRequiredInvoiceGearSizes, isSizedGearActivity } from "../../shared/invoiceGear";
 import { CUSTOMER_TERMS_TEXT } from "../../shared/customerTerms";
 import { CustomerTermsPage, ThirdPartyTermsPage, WinterGearTermsPage } from "@/components/CustomerTermsPage";
 import { addCustomerTermsPage, addThirdPartyTermsPage, addWinterGearTermsPage } from "@/lib/customerTermsPdf";
@@ -48,6 +49,7 @@ type InvoiceItem = {
   discount: number;
   kind?: "package" | "included-activity" | "custom";
   activityKey?: string;
+  gearSize?: string;
   roomId?: string;
   adjustmentType?: "discount" | "tip";
 };
@@ -227,6 +229,7 @@ const invoiceChangeSummary = (previous: InvoiceDocument, current: InvoiceDocumen
     if (old.quantity !== item.quantity) changes.push(`${name} quantity: ${old.quantity} → ${item.quantity}`);
     if (old.unitPrice !== item.unitPrice) changes.push(`${name} price: ${currency(old.unitPrice)} → ${currency(item.unitPrice)}`);
     if (old.discount !== item.discount) changes.push(`${name} discount: ${currency(old.discount)} → ${currency(item.discount)}`);
+    if (old.gearSize !== item.gearSize) changes.push(`${name} gear sizes updated`);
   }
   for (const [id, item] of previousItems) {
     if (!matchedPreviousItems.has(id) && (item.kind === "custom" || item.description.trim() || item.unitPrice !== 0 || item.discount !== 0)) {
@@ -541,6 +544,7 @@ export default function Invoices() {
   const [activitySearch, setActivitySearch] = useState("");
   const [activityCategory, setActivityCategory] = useState<"activities" | "rentals" | "vouchers" | "adjustments" | "custom">("activities");
   const [selectedActivityKeys, setSelectedActivityKeys] = useState<string[]>([]);
+  const [activityGearSizes, setActivityGearSizes] = useState<Record<string, string>>({});
   const [newActivityKey, setNewActivityKey] = useState("");
   const [customActivityName, setCustomActivityName] = useState("");
   const [tourSearch, setTourSearch] = useState("");
@@ -990,6 +994,10 @@ export default function Invoices() {
     }
     if (selectedTourPackage && !packageRoomRatesValid) {
       toast.error("A package rate is unavailable for one or more room choices.");
+      return null;
+    }
+    if (!hasRequiredInvoiceGearSizes(invoice.items)) {
+      toast.error("Enter a size for each gear item before saving");
       return null;
     }
     const paymentsToSave = paymentsOverride || payments;
@@ -1724,6 +1732,7 @@ export default function Invoices() {
     setActivityEditItemId(item?.id || "");
     setNewActivityKey(itemKey);
     setSelectedActivityKeys(item ? [itemKey] : []);
+    setActivityGearSizes(item && item.gearSize ? { [itemKey]: item.gearSize } : {});
     setCustomActivityName(item?.activityKey === "custom" ? item.description : "");
     setActivityCategory(!item ? "activities" : item.adjustmentType ? "adjustments" : item.activityKey === "custom" ? "custom" : MEAL_VOUCHER_ACTIVITY_OPTIONS.includes(itemKey) ? "vouchers" : PRICED_RENTAL_OPTIONS.some((entry) => entry.value === itemKey) ? "rentals" : "activities");
     setActivitySearch("");
@@ -1735,7 +1744,11 @@ export default function Invoices() {
       const isCustom = newActivityKey === CUSTOM_ACTIVITY_VALUE;
       const description = isCustom ? customActivityName.trim() : newActivityKey;
       if (!description) return;
-      updateActivityItem(activityEditItemId, newActivityKey, isCustom ? description : "");
+      if (isSizedGearActivity(newActivityKey) && !activityGearSizes[newActivityKey]?.trim()) {
+        toast.error("Enter the gear size before adding this activity");
+        return;
+      }
+      updateActivityItem(activityEditItemId, newActivityKey, isCustom ? description : "", activityGearSizes[newActivityKey] || "");
     } else {
       const activities = selectedActivityKeys
         .map((activityKey) => ({
@@ -1744,6 +1757,10 @@ export default function Invoices() {
         }))
         .filter((activity) => activity.description);
       if (!activities.length) return;
+      if (activities.some(({ activityKey }) => isSizedGearActivity(activityKey) && !activityGearSizes[activityKey]?.trim())) {
+        toast.error("Enter a size for each selected gear item");
+        return;
+      }
       const newItems = activities.map(({ activityKey, description }) => {
         const isDiscount = activityKey === DISCOUNT_ACTIVITY_VALUE;
         const isTip = activityKey === TIP_ACTIVITY_VALUE;
@@ -1755,6 +1772,7 @@ export default function Invoices() {
           discount: 0,
           kind: "custom" as const,
           activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
+          ...(isSizedGearActivity(activityKey) ? { gearSize: activityGearSizes[activityKey].trim() } : {}),
           adjustmentType: isDiscount ? "discount" as const : isTip ? "tip" as const : undefined,
         };
       });
@@ -1770,7 +1788,7 @@ export default function Invoices() {
   };
   const updateItem = (id: string, key: keyof InvoiceItem, value: string | number) =>
     updateItemsAndActivityDescription(invoice.items.map((item) => item.id === id ? { ...item, [key]: value } : item));
-  const updateActivityItem = (id: string, activityKey: string, customName = "") =>
+  const updateActivityItem = (id: string, activityKey: string, customName = "", gearSize = "") =>
     updateItemsAndActivityDescription(invoice.items.map((item) => {
       if (item.id !== id) return item;
       const isDiscount = activityKey === DISCOUNT_ACTIVITY_VALUE;
@@ -1781,6 +1799,7 @@ export default function Invoices() {
         activityKey: activityKey === CUSTOM_ACTIVITY_VALUE ? "custom" : activityKey,
         description: activityKey === CUSTOM_ACTIVITY_VALUE ? customName : isDiscount ? "Discount" : isTip ? "Tip" : activityKey,
         adjustmentType: isDiscount ? "discount" : isTip ? "tip" : undefined,
+        gearSize: isSizedGearActivity(activityKey) ? gearSize.trim() : undefined,
         ...(activityKey === item.activityKey ? {} : { unitPrice: suggestedPrice ?? 0 }),
       };
     }));
@@ -1815,6 +1834,13 @@ export default function Invoices() {
     (rows, line) => rows + Math.max(1, Math.ceil(line.length / 36)),
     0,
   );
+  const selectedSizedGear = (activityEditItemId ? [newActivityKey] : selectedActivityKeys).filter(isSizedGearActivity);
+  const editingActivityItem = invoice.items.find((item) => item.id === activityEditItemId);
+  const missingGearSizes = selectedSizedGear.some((activityKey) => !hasRequiredInvoiceGearSizes([{
+    activityKey,
+    quantity: editingActivityItem?.quantity ?? Math.max(1, Number(invoice.guestCount) || 1),
+    gearSize: activityGearSizes[activityKey] || "",
+  }]));
   const renderActivityOption = (value: string, title: string, details: string) => {
     const selected = activityEditItemId ? newActivityKey === value : selectedActivityKeys.includes(value);
     return <button
@@ -1825,6 +1851,7 @@ export default function Invoices() {
         if (activityEditItemId) {
           if (value === CUSTOM_ACTIVITY_VALUE && newActivityKey !== CUSTOM_ACTIVITY_VALUE) setCustomActivityName("");
           setNewActivityKey(value);
+          if (isSizedGearActivity(value) && activityGearSizes[value] === undefined) setActivityGearSizes((current) => ({ ...current, [value]: "" }));
           return;
         }
         const next = selectedActivityKeys.includes(value)
@@ -1832,6 +1859,7 @@ export default function Invoices() {
           : [...selectedActivityKeys, value];
         setSelectedActivityKeys(next);
         setNewActivityKey(next.includes(value) ? value : next[next.length - 1] || "");
+        if (isSizedGearActivity(value) && !selectedActivityKeys.includes(value) && activityGearSizes[value] === undefined) setActivityGearSizes((current) => ({ ...current, [value]: "" }));
         if (value === CUSTOM_ACTIVITY_VALUE && !selectedActivityKeys.includes(value)) setCustomActivityName("");
       }}
       className={`flex min-h-12 w-full items-center gap-3 border-b px-3 py-2 text-left transition-colors ${selected ? "bg-blue-50" : "bg-white hover:bg-slate-50"}`}
@@ -1851,6 +1879,10 @@ export default function Invoices() {
         {item.activityKey === "custom" && <label className="block min-w-0">
           <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-slate-500">Custom activity name</span>
           <textarea aria-label="Custom activity name" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description rounded border !border-slate-300 bg-white px-2 py-1 text-xs" placeholder="Type activity" />
+        </label>}
+        {isSizedGearActivity(item.activityKey || item.description) && <label className="block min-w-0 text-[9px] font-bold uppercase tracking-wide text-slate-500">Internal gear sizes (one per quantity)
+          <Input aria-label={`Internal gear sizes for ${item.description}`} value={item.gearSize || ""} onChange={(event) => updateItem(item.id, "gearSize", event.target.value)} className="mt-1 h-8 bg-white text-xs font-normal normal-case" placeholder="Comma-separated, e.g. S, M, L" />
+          {!hasRequiredInvoiceGearSizes([item]) && <span className="mt-1 block text-red-700">Enter one size for each item.</span>}
         </label>}
       </div> : <textarea aria-label="Item description" rows={descriptionRows(item.description)} value={item.description} onChange={(event) => updateItem(item.id, "description", event.target.value)} className="invoice-field invoice-item-description text-xs" placeholder="Item description" />}
     </div>
@@ -2097,6 +2129,9 @@ export default function Invoices() {
           <div className="min-h-0 flex-1 overflow-y-auto">
             {visibleActivityOptions.length > 0 ? visibleActivityOptions.map((option) => renderActivityOption(option.value, option.title, option.details)) : <div className="p-8 text-center text-sm text-slate-500">No matches in {activityCategoryTabs.find((tab) => tab.value === activityCategory)?.label.toLowerCase()}. Try another category or clear your search.</div>}
           </div>
+          {selectedSizedGear.map((activityKey) => <label key={activityKey} className="border-t px-5 py-3 text-sm font-medium text-slate-700">{activityKey} sizes (one per item)
+            <Input className="mt-2" value={activityGearSizes[activityKey] || ""} onChange={(event) => setActivityGearSizes((current) => ({ ...current, [activityKey]: event.target.value }))} placeholder="Comma-separated, e.g. S, M, L" />
+          </label>)}
           {(activityEditItemId ? newActivityKey === CUSTOM_ACTIVITY_VALUE : selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE)) && <label className="border-t px-5 py-3 text-sm font-medium text-slate-700">Custom activity name
             <Input className="mt-2" value={customActivityName} onChange={(event) => setCustomActivityName(event.target.value)} placeholder="Enter activity name" />
           </label>}
@@ -2114,7 +2149,7 @@ export default function Invoices() {
             </div>
             <DialogFooter className="gap-2 sm:gap-2">
               <Button type="button" variant="outline" onClick={() => { setActivityPickerOpen(false); setActivityEditItemId(""); setSelectedActivityKeys([]); }}>Cancel</Button>
-              <Button type="button" onClick={confirmAddItem} disabled={activityEditItemId ? !newActivityKey || (newActivityKey === CUSTOM_ACTIVITY_VALUE && !customActivityName.trim()) : !selectedActivityKeys.length || (selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE) && !customActivityName.trim())}><Plus className="h-4 w-4" /> {activityEditItemId ? "Update item" : selectedActivityKeys.length ? `Add ${selectedActivityKeys.length} item${selectedActivityKeys.length === 1 ? "" : "s"}` : "Select items"}</Button>
+              <Button type="button" onClick={confirmAddItem} disabled={activityEditItemId ? !newActivityKey || (newActivityKey === CUSTOM_ACTIVITY_VALUE && !customActivityName.trim()) || missingGearSizes : !selectedActivityKeys.length || (selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE) && !customActivityName.trim()) || missingGearSizes}><Plus className="h-4 w-4" /> {activityEditItemId ? "Update item" : selectedActivityKeys.length ? `Add ${selectedActivityKeys.length} item${selectedActivityKeys.length === 1 ? "" : "s"}` : "Select items"}</Button>
             </DialogFooter>
           </div>
         </DialogContent>

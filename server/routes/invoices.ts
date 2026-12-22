@@ -3,6 +3,7 @@ import { createWalkInInvoice as createWalkInInvoiceInSqlite, deleteInvoice as de
 import { sendInvoiceEmail, sendNotificationEmail, type EmailNotification } from "../email";
 import { getSessionFromRequest } from "./auth";
 import { invoicePaymentTotal } from "../../shared/invoicePayments";
+import { hasRequiredInvoiceGearSizes } from "../../shared/invoiceGear";
 
 const getAdminSession = (req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1]) => {
   const session = getSessionFromRequest(req);
@@ -184,6 +185,10 @@ export const createWalkInInvoice: RequestHandler = async (req, res) => {
     res.status(400).json({ error: "Complete the walk-in guest, date, and invoice item details." });
     return;
   }
+  if (!hasRequiredInvoiceGearSizes(items)) {
+    res.status(400).json({ error: "Enter a size for each gear item." });
+    return;
+  }
 
   const tourFields = ["start_date", "language", "name", "email", "pax", "group_id", "dnr", "td", "agent", "arrival", "departure", "accommodation", "hotel_stays", "gears", "snowshoe", "nlt", "city_tour", "hiking", "fishing", "dog_sledging", "snowmobile_atv", "aurora_village", "aurora_village_activity", "remarks", "leader_first_name", "leader_last_name", "members"];
   const safeTour = Object.fromEntries(tourFields.filter((field) => field in tour).map((field) => [field, tour[field]]));
@@ -238,6 +243,10 @@ export const updateWalkInInvoice: RequestHandler = async (req, res) => {
       item.adjustmentType !== undefined && !["discount", "tip"].includes(item.adjustmentType)) ||
     invoice.documentType !== undefined && invoice.documentType !== "invoice") {
     res.status(400).json({ error: "Complete the walk-in guest, date, and invoice item details." });
+    return;
+  }
+  if (!hasRequiredInvoiceGearSizes(items)) {
+    res.status(400).json({ error: "Enter a size for each gear item." });
     return;
   }
 
@@ -295,6 +304,10 @@ export const saveInvoice: RequestHandler = async (req, res) => {
     isQuotation && invoice.quotationNumber !== undefined && typeof invoice.quotationNumber !== "string" ||
     !Array.isArray(invoice.items)) {
     res.status(400).json({ error: isQuotation ? "Enter the customer name before saving the quotation" : "Enter the guest name before saving the invoice" });
+    return;
+  }
+  if (!hasRequiredInvoiceGearSizes(invoice.items)) {
+    res.status(400).json({ error: "Enter a size for each gear item." });
     return;
   }
 

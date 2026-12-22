@@ -238,20 +238,6 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupTours, 
         </div> : <p className="mt-2 text-xs text-slate-500">Set arrival and departure dates to add a hotel for each night.</p>}
       </section>}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h4 className="mb-4 text-sm font-semibold text-slate-900">{hideAccommodation ? "3." : "4."} Tour equipment</h4>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700">Gears<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.gears} onChange={(event) => onChange({ gears: event.target.value })} /></label>
-          <label className="text-sm font-medium text-slate-700">Snowshoe<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.snowshoe} onChange={(event) => onChange({ snowshoe: event.target.value })} /></label>
-        </div>
-      </section>
-
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h4 className="mb-4 text-sm font-semibold text-slate-900">{hideAccommodation ? "4." : "5."} Meal vouchers</h4>
-        <label className="block text-sm font-medium text-slate-700">DNR<Input className="mt-2 h-10 rounded-lg bg-white text-sm font-normal" value={details.dnr} onChange={(event) => onChange({ dnr: event.target.value })} /></label>
-        <p className="mt-2 text-xs leading-relaxed text-slate-500">Paid meal vouchers save here as B#, Y#, MP#.</p>
-      </section>
-
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
         <h4 className="mb-4 text-sm font-semibold text-slate-900">{hideAccommodation ? "5." : "6."} Schedule notes</h4>
         <label className="block text-sm font-medium text-slate-700">Remarks<textarea className="mt-2 min-h-24 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm font-normal" value={details.remarks} onChange={(event) => onChange({ remarks: event.target.value })} /></label>

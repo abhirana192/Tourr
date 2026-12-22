@@ -6,6 +6,7 @@ import crypto from "crypto";
 import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCount, mealVoucherDnr } from "../shared/mealVouchers";
 import { nextInvoiceNumber } from "../shared/invoiceNumbers";
 import { generateGroupId, normalizeGroupId } from "../shared/api";
+import { invoiceGearNotes } from "../shared/invoiceGear";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, normalizeInvoicePayments, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentReceipt } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
@@ -885,7 +886,7 @@ function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
     accommodation,
     hotel_stays: JSON.stringify(hotelStays),
     language: text("language"),
-    gears: text("gears"),
+    gears: invoiceGearNotes(items) || text("gears"),
     snowshoe: text("snowshoe"),
     meal_voucher: mealVoucherCardCount(getMealVoucherPurchases(items)) > 0 ? "Yes" : "",
     remarks: text("remarks") || String(invoice.remarks || ""),
