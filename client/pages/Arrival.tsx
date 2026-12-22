@@ -1880,20 +1880,40 @@ export default function Arrival() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col p-2 pt-6">
-      <div className="flex-1 flex flex-col">
-        {/* Header */}
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold text-gray-900">Welcome Sheet</h1>
+    <div className="welcome-sheet min-h-screen bg-sky-50 flex flex-col p-4 pt-3 sm:p-6">
+      <style>{`
+        body:has(.welcome-sheet) { background-color: #f0f9ff; }
+        .welcome-sheet { color: #0f172a; }
+        .welcome-sheet .bg-gray-50, .welcome-sheet .bg-gray-100 { background-color: #f8fafc; }
+        .welcome-sheet .bg-gray-800 { background-color: #0f172a; }
+        .welcome-sheet .bg-blue-50, .welcome-sheet .bg-green-50, .welcome-sheet .bg-amber-50, .welcome-sheet .bg-purple-50, .welcome-sheet .bg-emerald-50 { background-color: #f0f9ff; }
+        .welcome-sheet .border-gray-200, .welcome-sheet .border-gray-300, .welcome-sheet .border-gray-400, .welcome-sheet .border-blue-200, .welcome-sheet .border-green-200, .welcome-sheet .border-amber-200 { border-color: #bae6fd; }
+        .welcome-sheet .bg-blue-600, .welcome-sheet .bg-blue-700, .welcome-sheet .bg-green-600, .welcome-sheet .bg-purple-600, .welcome-sheet .bg-amber-600, .welcome-sheet .bg-emerald-700, .welcome-sheet .bg-rose-700, .welcome-sheet .bg-gray-500 { background-color: #0284c7; color: white; }
+        .welcome-sheet .bg-blue-600:hover, .welcome-sheet .bg-blue-700:hover, .welcome-sheet .bg-green-600:hover, .welcome-sheet .bg-purple-600:hover, .welcome-sheet .bg-amber-600:hover, .welcome-sheet .bg-emerald-700:hover, .welcome-sheet .bg-rose-700:hover, .welcome-sheet .bg-gray-500:hover { background-color: #0369a1; }
+        .welcome-sheet .text-gray-900, .welcome-sheet .text-gray-800 { color: #0f172a; }
+        .welcome-sheet .text-gray-700 { color: #334155; }
+        .welcome-sheet .text-blue-700, .welcome-sheet .text-blue-800, .welcome-sheet .text-green-700, .welcome-sheet .text-amber-700 { color: #0369a1; }
+        .welcome-sheet input:focus, .welcome-sheet textarea:focus { border-color: #38bdf8; outline-color: #38bdf8; }
+        .welcome-sheet .welcome-header, .welcome-sheet .welcome-search, .welcome-sheet .welcome-content { border-color: #dbeafe; box-shadow: 0 8px 24px rgba(15, 35, 55, .05); }
+        .welcome-sheet .welcome-header { border-radius: 16px; background: white; padding: 18px 22px; }
+        .welcome-sheet .welcome-content { border-radius: 16px; }
+      `}</style>
+      <div className="flex-1 flex flex-col gap-1">
+        <div className="welcome-header mb-4 flex items-center justify-between gap-3 border bg-white">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-sky-700">Tour Manager · Guest Services</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-gray-900">Welcome Sheet</h1>
+            <p className="mt-1 text-sm text-gray-600">Guest arrival details and day-by-day itinerary.</p>
+          </div>
           {searchParams.get("from") === "schedule" && (
-            <Button variant="outline" onClick={() => navigate("/schedule", { state: location.state })} className="shrink-0">
+            <Button variant="outline" onClick={() => navigate("/schedule", { state: location.state })} className="shrink-0 border-sky-200 text-sky-800 hover:bg-sky-50">
               <ArrowLeft size={16} className="mr-2" /> Back to Schedule
             </Button>
           )}
         </div>
 
         {/* Search Filter */}
-        <div className="mb-4 bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+        <div className="welcome-search mb-4 rounded-2xl border bg-white p-5 shadow-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="lg:col-span-3">
               <label className="block text-sm font-bold text-gray-800 mb-1.5">Search Guest (by Name, Invoice, or Group ID)</label>
@@ -1959,7 +1979,7 @@ export default function Arrival() {
 
         {/* Empty State */}
         {!loading && !selectedTour && (
-          <div className="flex-1 bg-white rounded-lg border border-gray-200 shadow-sm flex items-center justify-center">
+          <div className="welcome-content flex-1 bg-white rounded-2xl border shadow-sm flex items-center justify-center">
             <p className="text-gray-500 text-center">
               Select a guest from the dropdown above to view their arrival information
             </p>
@@ -1968,7 +1988,7 @@ export default function Arrival() {
 
         {/* Arrival Information Table */}
         {!loading && selectedTour && (
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+          <div className="welcome-content bg-white rounded-2xl border shadow-sm overflow-hidden flex flex-col">
             {/* Guest Header */}
             <div className="p-4 border-b border-gray-200 bg-gray-50">
               <div className="flex justify-between items-start">
