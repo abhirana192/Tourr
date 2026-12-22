@@ -1413,6 +1413,9 @@ export default function Arrival() {
     const bookedActivitiesHtml = bookedActivities.included.length || bookedActivities.added.length
       ? `<section class="booked-activities"><h2>${escapeHtml(getTranslatedText("Selected Activities", language))}</h2>${activityGroupHtml(getTranslatedText("Included in package", language), bookedActivities.included)}${activityGroupHtml(getTranslatedText("Additional activities", language), bookedActivities.added)}</section>`
       : "";
+    const reservationNoteHtml = selectedTour.remarks?.trim()
+      ? `<section class="reservation-note"><h2>${escapeHtml(getTranslatedText("Reservation Note", language))}</h2><p>${escapeHtml(selectedTour.remarks)}</p></section>`
+      : "";
     const footerText = getTranslatedText(
       "Welcome to the Arctic! We look forward to making your stay unforgettable with authentic experiences and warm hospitality.",
       language
@@ -1604,6 +1607,20 @@ export default function Arrival() {
               margin: 5px 0 0;
               padding-left: 20px;
             }
+            .reservation-note {
+              margin: 0 30px 22px;
+              padding: 14px 18px;
+              border: 1px solid #bae6fd;
+              border-left: 4px solid #0284c7;
+              border-radius: 8px;
+              background: #f0f9ff;
+              color: #0f172a;
+              white-space: pre-wrap;
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+            .reservation-note h2 { margin: 0 0 6px; font-size: 14px; }
+            .reservation-note p { margin: 0; line-height: 1.45; }
             .schedule-section {
               margin: 30px;
               margin-top: 0;
@@ -1856,6 +1873,7 @@ export default function Arrival() {
             </div>
           </div>
           ${bookedActivitiesHtml}
+          ${reservationNoteHtml}
           <div class="schedule-section">
             <div class="section-title">${itineraryText}</div>
             ${tableClone.outerHTML}
@@ -1896,6 +1914,7 @@ export default function Arrival() {
       ["Hotel Stays", dayItinerary.filter((day) => day.hotelStay !== "-").map((day) => `${day.date}: ${day.hotelStay}`).join("; ") || selectedTour.accommodation],
       ["Package Activities", bookedActivities.included.join(", ")],
       ["Additional Activities", bookedActivities.added.join(", ")],
+      ["Reservation Note", selectedTour.remarks || ""],
       ["Members", parseMemberNames(selectedTour.members).map(formatMemberFullName).join(", ")],
     ];
     const infoSheet = XLSX.utils.aoa_to_sheet(guestInfo);
@@ -2162,6 +2181,10 @@ export default function Arrival() {
                 {bookedActivities.added.map((activity) => <span key={`added-${activity}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800"><span className="mr-1 text-xs font-bold uppercase text-sky-700">Added</span>{activity}</span>)}
               </div> : <p className="text-sm text-slate-500">No package or added activities are linked to this tour.</p>}
             </section>
+            {selectedTour.remarks?.trim() && <section className="border-b border-sky-100 bg-sky-50 px-5 py-4">
+              <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-slate-900">Reservation note</h3>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{selectedTour.remarks}</p>
+            </section>}
 
             {/* Itinerary Table */}
             <div className="overflow-x-auto flex-1">

@@ -893,7 +893,7 @@ function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
     gears: invoiceGearNotes(items) || text("gears"),
     snowshoe: text("snowshoe"),
     meal_voucher: mealVoucherCardCount(getMealVoucherPurchases(items)) > 0 ? "Yes" : "",
-    remarks: text("remarks") || String(invoice.remarks || ""),
+    remarks: [...new Set([text("remarks"), String(invoice.remarks || "").trim()].filter(Boolean))].join("\n\n"),
     start_date: String(invoice.periodStart || ""),
     leader: customerName,
     leader_first_name: hasSplitCustomerName ? customerFirstName : nameParts[0] || "",
