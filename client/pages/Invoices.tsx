@@ -1863,9 +1863,9 @@ export default function Invoices() {
         if (isSizedGearActivity(value) && !selectedActivityKeys.includes(value) && activityGearSizes[value] === undefined) setActivityGearSizes((current) => ({ ...current, [value]: "" }));
         if (value === CUSTOM_ACTIVITY_VALUE && !selectedActivityKeys.includes(value)) setCustomActivityName("");
       }}
-      className={`flex min-h-12 w-full items-center gap-3 border-b px-3 py-2 text-left transition-colors ${selected ? "bg-blue-50" : "bg-white hover:bg-slate-50"}`}
+      className={`flex min-h-12 w-full items-center gap-3 border-b px-3 py-2 text-left transition-colors ${selected ? "bg-sky-50" : "bg-white hover:bg-slate-50"}`}
     >
-      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${selected ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white"}`}>{selected && <Check className="h-3 w-3" />}</span>
+      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${selected ? "border-sky-600 bg-sky-600 text-white" : "border-slate-300 bg-white"}`}>{selected && <Check className="h-3 w-3" />}</span>
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{title}</span>
       <span className="shrink-0 text-right text-xs text-slate-500">{details}</span>
     </button>;
@@ -1888,14 +1888,14 @@ export default function Invoices() {
   const removeItem = (id: string) => updateItemsAndActivityDescription(invoice.items.filter((item) => item.id !== id));
 
   return (
-    <main className="invoice-page min-h-[calc(100vh-72px)] bg-[#f3f6fa] px-4 py-6 sm:px-6">
+    <main className="invoice-page min-h-[calc(100vh-72px)] bg-sky-50 px-4 py-6 sm:px-6">
       <style>{`
         .invoice-paper { width: min(100%, 960px); margin: 0 auto; padding: 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
         .invoice-field { min-width: 0; width: 100%; border: 1px solid transparent; background: transparent; padding: 1px 3px; color: inherit; font: inherit; outline: none; }
         .invoice-field:hover, .invoice-field:focus { border-color: #aab7c6; background: #f8fafc; }
         .invoice-item-description { display: block; box-sizing: border-box; height: auto; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; resize: vertical; }
         .invoice-print-text { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
-        .invoice-head { grid-template-columns: minmax(0, 1.15fr) minmax(290px, .85fr); align-items: center; gap: 28px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 2px solid #244b60; }
+        .invoice-head { grid-template-columns: minmax(0, 1.15fr) minmax(290px, .85fr); align-items: center; gap: 28px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 2px solid #0284c7; }
         .invoice-company-block { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
         .invoice-company-block .invoice-logo { width: 220px; height: 68px; flex: 0 0 68px; object-fit: contain; object-position: left center; }
         .invoice-company-details { width: 100%; color: #53636c; font-size: 10px; line-height: 1.4; }
@@ -1919,10 +1919,10 @@ export default function Invoices() {
         .invoice-workspace-summary > section { border-color: #dce4ed; box-shadow: 0 8px 24px rgba(15, 35, 55, .045); }
         .invoice-workspace-main { min-width: 0; }
         .invoice-workspace .invoice-paper { width: 100%; border: 1px solid #dce4ed; border-radius: 14px; padding: 28px; box-shadow: 0 14px 40px rgba(15, 35, 55, .08); }
-        .invoice-workspace .invoice-field:hover, .invoice-workspace .invoice-field:focus { border-color: #93a9bf; background: #f8fafc; }
+        .invoice-workspace .invoice-field:hover, .invoice-workspace .invoice-field:focus { border-color: #7dd3fc; background: #f0f9ff; }
         .invoice-page > .invoice-toolbar header { border-color: #dce4ed; box-shadow: 0 8px 24px rgba(15, 35, 55, .045); }
         .invoice-page > .invoice-toolbar header h1 { letter-spacing: -.035em; }
-        .invoice-page input:focus, .invoice-page textarea:focus, .invoice-page select:focus { outline-color: #2563eb; }
+        .invoice-page input:focus, .invoice-page textarea:focus, .invoice-page select:focus { outline-color: #0284c7; }
         @media (max-width: 1380px) { .invoice-workspace { grid-template-columns: 188px minmax(0, 1fr) 250px; gap: 14px; } .invoice-workspace .invoice-paper { padding: 22px; } }
         @media (max-width: 1120px) { .invoice-workspace { grid-template-columns: minmax(0, 1fr) 250px; } .invoice-workspace-rail { position: static; grid-column: 1 / -1; max-height: none; } .invoice-workspace-rail nav { display: flex; overflow-x: auto; } }
         @media (max-width: 820px) { .invoice-home-workspace, .invoice-workspace { grid-template-columns: minmax(0, 1fr); } .invoice-workspace-rail, .invoice-workspace-summary { position: static; grid-column: auto; max-height: none; } .invoice-workspace-rail nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .invoice-workspace .invoice-paper { padding: 18px; } }
@@ -2031,7 +2031,7 @@ export default function Invoices() {
       {!documentStarted && !loading && <div className="invoice-toolbar mx-auto mb-5 max-w-[1500px] space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Tour Manager · Finance</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-sky-700">Tour Manager · Finance</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Invoices &amp; quotations</h1>
             <p className="mt-1 text-sm text-slate-600">Find a guest, continue a saved document, or start a new one.</p>
           </div>
@@ -2058,14 +2058,14 @@ export default function Invoices() {
                   {matchingTours.map((tour) => {
                     const invoiceNumbers = tourInvoiceNumbers(tour, savedInvoices);
                     const quotations = savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id);
-                    return <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-blue-300 hover:bg-blue-50/60">
+                    return <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-sky-300 hover:bg-sky-50/60">
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
                         <span className="mt-0.5 block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
                         {invoiceNumbers.length > 0 && <span className="mt-1 block truncate text-xs font-medium text-emerald-700">Invoice {invoiceNumbers.join(", ")}</span>}
                         {quotations.length > 0 && <span className="mt-1 block truncate text-xs font-medium text-amber-700">{quotations.length} saved quotation{quotations.length === 1 ? "" : "s"}</span>}
                       </span>
-                      <span className="shrink-0 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">Open guest</span>
+                      <span className="shrink-0 rounded-lg bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800">Open guest</span>
                     </button>;
                   })}
                 </div>
@@ -2098,11 +2098,11 @@ export default function Invoices() {
                 Browse all {homeSavedType === "invoice" ? "invoices" : "quotations"}
               </Button>
             </section>
-            <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
-              <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Quick start</p>
+            <section className="rounded-2xl border border-sky-100 bg-sky-50/70 p-5">
+              <p className="text-xs font-bold uppercase tracking-wide text-sky-700">Quick start</p>
               <h2 className="mt-1 text-base font-semibold text-slate-950">Start with a guest</h2>
               <p className="mt-1 text-sm text-slate-600">Selecting a scheduled guest fills in their booking details automatically.</p>
-              <Button type="button" variant="outline" className="mt-3 w-full border-blue-200 bg-white" onClick={() => { setWorkflowStep("guest"); setWorkflowOpen(true); }}><Search /> Browse scheduled guests</Button>
+              <Button type="button" variant="outline" className="mt-3 w-full border-sky-200 bg-white" onClick={() => { setWorkflowStep("guest"); setWorkflowOpen(true); }}><Search /> Browse scheduled guests</Button>
             </section>
           </aside>
         </div>}
@@ -2163,7 +2163,7 @@ export default function Invoices() {
             </div>
             <div className="flex gap-1 overflow-x-auto rounded-lg bg-slate-200/70 p-1" role="tablist" aria-label="Invoice item categories">
               {activityCategoryTabs.map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={activityCategory === tab.value} onClick={() => setActivityCategory(tab.value)} className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors ${activityCategory === tab.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
-                {tab.label}<span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activityCategory === tab.value ? "bg-blue-100 text-blue-800" : "bg-white/70 text-slate-500"}`}>{tab.count}</span>
+                {tab.label}<span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activityCategory === tab.value ? "bg-sky-100 text-sky-800" : "bg-white/70 text-slate-500"}`}>{tab.count}</span>
               </button>)}
             </div>
           </div>
@@ -2183,7 +2183,7 @@ export default function Invoices() {
                 {(activityEditItemId ? (newActivityKey ? [newActivityKey] : []) : selectedActivityKeys).length > 0
                   ? <div className="flex flex-wrap gap-1.5">{(activityEditItemId ? [newActivityKey] : selectedActivityKeys).map((key) => {
                     const label = key === CUSTOM_ACTIVITY_VALUE ? customActivityName || "Custom activity" : key === DISCOUNT_ACTIVITY_VALUE ? "Discount" : key === TIP_ACTIVITY_VALUE ? "Tip" : key;
-                    return <span key={key} className="inline-flex max-w-full items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-900"><span className="truncate">{label}</span>{!activityEditItemId && <button type="button" aria-label={`Remove ${label}`} onClick={() => setSelectedActivityKeys((current) => current.filter((selectedKey) => selectedKey !== key))} className="shrink-0 rounded-full p-0.5 hover:bg-blue-100"><X className="h-3 w-3" /></button>}</span>;
+                    return <span key={key} className="inline-flex max-w-full items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-900"><span className="truncate">{label}</span>{!activityEditItemId && <button type="button" aria-label={`Remove ${label}`} onClick={() => setSelectedActivityKeys((current) => current.filter((selectedKey) => selectedKey !== key))} className="shrink-0 rounded-full p-0.5 hover:bg-sky-100"><X className="h-3 w-3" /></button>}</span>;
                   })}</div>
                   : <p className="text-xs text-slate-400">Nothing selected yet</p>}
               </div>
@@ -2264,20 +2264,20 @@ export default function Invoices() {
               <Input autoFocus value={tourSearch} onChange={(event) => setTourSearch(event.target.value)} className="pl-9" placeholder="Search guest name, email, invoice, or tour" aria-label="Search scheduled guests" />
             </div>
             <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
-              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Type a name, email, invoice number, or tour to find a scheduled guest.</p> : matchingTours.length ? matchingTours.map((tour) => <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-md border p-3 text-left hover:border-blue-300 hover:bg-blue-50">
+              {!tourSearch.trim() ? <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">Type a name, email, invoice number, or tour to find a scheduled guest.</p> : matchingTours.length ? matchingTours.map((tour) => <button key={tour.id} type="button" onClick={() => handleTourSelect(tour.id)} className="flex w-full items-center justify-between gap-3 rounded-md border p-3 text-left hover:border-sky-300 hover:bg-sky-50">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-slate-900">{tourCustomerName(tour) || "Unnamed guest"}</span>
                   <span className="block truncate text-xs text-slate-600">{tour.name || "Tour"} · {tour.start_date || "Date not set"} · {tour.pax || 1} guest{tour.pax === 1 ? "" : "s"}{tour.email ? ` · ${tour.email}` : ""}</span>
                   {tourInvoiceNumbers(tour, savedInvoices).length > 0 && <span className="block truncate text-xs font-medium text-emerald-700">Invoice already assigned: {tourInvoiceNumbers(tour, savedInvoices).join(", ")}</span>}
                   {savedInvoices.some((entry) => entry.documentType === "quotation" && entry.tourId === tour.id) && <span className="block truncate text-xs font-medium text-amber-700">Quotation already assigned: {savedInvoices.filter((entry) => entry.documentType === "quotation" && entry.tourId === tour.id).map((entry) => `Quotation ${entry.quotationNumber || "Draft"} · Made ${formattedDocumentDate(entry.createdAt || entry.invoiceDate)}`).join("; ")}</span>}
                 </span>
-                <span className="shrink-0 text-sm font-medium text-blue-700">Select guest</span>
+                <span className="shrink-0 text-sm font-medium text-sky-700">Select guest</span>
               </button>) : <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-500">No matching scheduled guests found.</p>}
             </div>
           </>}
 
           {workflowStep === "action" && workflowGuest && <div className="space-y-4">
-            <div className="rounded-md border border-blue-200 bg-blue-50 p-3">
+            <div className="rounded-md border border-sky-200 bg-sky-50 p-3">
               <p className="font-semibold text-slate-900">{tourCustomerName(workflowGuest)}</p>
               <p className="mt-1 text-sm text-slate-600">{workflowGuest.name || "Tour"} · {workflowGuest.start_date || "Date not set"}{workflowGuest.email ? ` · ${workflowGuest.email}` : ""}</p>
             </div>
@@ -2367,7 +2367,7 @@ export default function Invoices() {
               <div className="self-end rounded-md bg-lime-50 p-2 text-right text-sm font-semibold">Estimated total: {currency(totalAfterTax)}</div>
             </div>
             <label className="block text-sm font-medium">Remarks<textarea className="mt-1 min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm" value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} /></label>
-            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-slate-700 sm:col-span-2"><p className="font-semibold text-slate-900">Customer terms are included on page 2</p><p className="mt-1">Booking confirmation or participation means the customer accepts the terms. No signature is required.</p></div>
+            <div className="rounded-xl border border-sky-100 bg-sky-50/70 p-4 text-sm text-slate-700 sm:col-span-2"><p className="font-semibold text-slate-900">Customer terms are included on page 2</p><p className="mt-1">Booking confirmation or participation means the customer accepts the terms. No signature is required.</p></div>
           </div>}
 
           {workflowStep === "invoices" && <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
@@ -2435,7 +2435,7 @@ export default function Invoices() {
                 ["invoice-section-package", "3", "Tour package"],
                 ["invoice-section-items", "4", "Activities & pricing"],
                 ...(!isQuotation ? [["invoice-payments", "5", "Payments"]] : []),
-              ].map(([target, number, label]) => <button key={target} type="button" onClick={() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-blue-50 hover:text-blue-800">
+              ].map(([target, number, label]) => <button key={target} type="button" onClick={() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-sky-50 hover:text-sky-800">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">{number}</span>{label}
               </button>)}
             </nav>
@@ -2444,7 +2444,7 @@ export default function Invoices() {
             </div>
           </aside>
           <div className="invoice-workspace-main min-w-0">
-        <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-1 ring-blue-400 ring-offset-1" : ""}`}>
+        <article id="invoice-paper" ref={invoicePaperRef} tabIndex={-1} className={`invoice-paper scroll-mt-6 transition-shadow duration-500 focus:outline-none ${editorHighlighted ? "ring-1 ring-sky-400 ring-offset-1" : ""}`}>
           <fieldset disabled={readOnlyMode} className="m-0 min-w-0 border-0 p-0">
           <div className="invoice-head grid grid-cols-[1fr_1fr] gap-4">
             <div className="invoice-company-block">
@@ -2478,16 +2478,16 @@ export default function Invoices() {
               <h2 className="text-base font-extrabold uppercase">Bill To:</h2>
               <div className="no-print mt-2 grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-semibold text-slate-600">Last name
-                  <input aria-label="Customer last name" value={billToNameParts.lastName} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-semibold uppercase text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                  <input aria-label="Customer last name" value={billToNameParts.lastName} onChange={(event) => updateCustomerNamePart("last", event.target.value)} placeholder="Last name" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-semibold uppercase text-slate-900 shadow-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100" />
                 </label>
                 <label className="block text-xs font-semibold text-slate-600">First name
-                  <input aria-label="Customer first name" value={billToNameParts.firstName} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-semibold uppercase text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                  <input aria-label="Customer first name" value={billToNameParts.firstName} onChange={(event) => updateCustomerNamePart("first", event.target.value)} placeholder="First name" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-semibold uppercase text-slate-900 shadow-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100" />
                 </label>
                 <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">Email
-                  <input aria-label="Customer email" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-normal text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                  <input aria-label="Customer email" type="email" value={invoice.customerEmail} onChange={(event) => updateInvoice("customerEmail", event.target.value)} placeholder="Customer email (optional)" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-normal text-slate-900 shadow-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100" />
                 </label>
                 <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">Phone number
-                  <input aria-label="Customer phone number" type="tel" value={invoice.customerPhone || ""} onChange={(event) => updateInvoice("customerPhone", event.target.value)} placeholder="Phone number (optional)" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-normal text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                  <input aria-label="Customer phone number" type="tel" value={invoice.customerPhone || ""} onChange={(event) => updateInvoice("customerPhone", event.target.value)} placeholder="Phone number (optional)" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-normal text-slate-900 shadow-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100" />
                 </label>
               </div>
               <span className="invoice-print-text invoice-print-name text-sm font-bold uppercase">{splitCustomerNameFields ? [invoice.customerLastName, invoice.customerFirstName].filter((name) => name?.trim()).join(",") : invoice.customerName}</span>
@@ -2496,7 +2496,7 @@ export default function Invoices() {
             </>}
           </section>
 
-          <section id="invoice-section-package" className="no-print mb-2 scroll-mt-28 rounded-md border border-blue-200 bg-blue-50/70 p-2">
+          <section id="invoice-section-package" className="no-print mb-2 scroll-mt-28 rounded-md border border-sky-200 bg-sky-50/70 p-2">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">Tour package</h3>
@@ -2649,7 +2649,7 @@ export default function Invoices() {
           <aside className="invoice-workspace-summary invoice-toolbar space-y-3">
             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold capitalize text-blue-800">{documentLabel}</span>
+                <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold capitalize text-sky-800">{documentLabel}</span>
                 <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${readOnlyMode ? "bg-amber-100 text-amber-900" : documentSaved ? "bg-emerald-100 text-emerald-800" : "bg-orange-100 text-orange-800"}`}>{readOnlyMode ? "View only" : documentSaved ? "Saved" : "Draft"}</span>
               </div>
               <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Customer</p>
@@ -2736,7 +2736,7 @@ export default function Invoices() {
                 </label>) : <p className="text-sm text-slate-500">No staff email addresses available.</p>}
               </div>
             </div>
-            <p className="rounded-md bg-blue-50 p-3 text-xs text-blue-900">The {documentLabel.toLowerCase()} is saved before sending, and its PDF is attached to the email.</p>
+            <p className="rounded-md bg-sky-50 p-3 text-xs text-sky-900">The {documentLabel.toLowerCase()} is saved before sending, and its PDF is attached to the email.</p>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={requestHome} disabled={sending}><Home /> Home</Button>
