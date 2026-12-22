@@ -61,7 +61,8 @@ export default function Navigation() {
       <button
         onClick={toggleSidebar}
         style={{
-          position: "relative",
+          position: location.pathname === "/invoices" ? "sticky" : "relative",
+          top: location.pathname === "/invoices" ? "8px" : undefined,
           zIndex: 50,
           width: "40px",
           height: "40px",
