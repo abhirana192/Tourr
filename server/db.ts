@@ -7,6 +7,7 @@ import { emptyMealVoucherPurchases, getMealVoucherPurchases, mealVoucherCardCoun
 import { nextInvoiceNumber } from "../shared/invoiceNumbers";
 import { generateGroupId, normalizeGroupId } from "../shared/api";
 import { invoiceGearNotes } from "../shared/invoiceGear";
+import { getBookedTourActivities } from "../shared/invoiceActivities";
 import { calculateInvoiceBalanceDue, calculateInvoiceTotalAfterTax, invoicePaymentTotal, normalizeInvoicePayments, PAYMENT_METHODS, type InvoicePayment, type InvoicePaymentReceipt } from "../shared/invoicePayments";
 
 const defaultDataDirectory = process.env.LOCALAPPDATA
@@ -53,6 +54,7 @@ const tourColumns = [
   "remarks",
   "start_date",
   "activity_schedule",
+  "booked_activities",
   "leader",
   "leader_first_name",
   "leader_last_name",
@@ -198,6 +200,7 @@ function initializeSchema(database: SqlJsDatabase) {
       remarks TEXT,
       start_date TEXT NOT NULL,
       activity_schedule TEXT,
+      booked_activities TEXT,
       leader TEXT,
       leader_first_name TEXT,
       leader_last_name TEXT,
@@ -218,6 +221,7 @@ function initializeSchema(database: SqlJsDatabase) {
     ["flight_groups", "TEXT"],
     ["schedule_start_date", "TEXT"],
     ["activity_schedule", "TEXT"],
+    ["booked_activities", "TEXT"],
     ["leader", "TEXT"],
     ["leader_first_name", "TEXT"],
     ["leader_last_name", "TEXT"],
@@ -895,6 +899,7 @@ function tourRegistrationFromInvoice(invoice: Record<string, unknown>) {
     leader_first_name: hasSplitCustomerName ? customerFirstName : nameParts[0] || "",
     leader_last_name: hasSplitCustomerName ? customerLastName : nameParts.slice(1).join(" "),
     members: members.length ? JSON.stringify(members) : "",
+    booked_activities: JSON.stringify(getBookedTourActivities(invoice)),
   };
 }
 
@@ -1131,11 +1136,11 @@ export async function saveInvoice(invoice: Record<string, unknown>, persist = tr
     database.run(
       `UPDATE tours SET invoice = ?, name = ?, email = ?, pax = ?, group_id = ?, dnr = ?, agent = ?, arrival = ?, departure = ?,
        accommodation = ?, hotel_stays = ?, language = ?, gears = ?, snowshoe = ?, remarks = ?, start_date = ?, leader = ?,
-       leader_first_name = ?, leader_last_name = ?, members = ?, updated_at = ? WHERE id = ?`,
+       leader_first_name = ?, leader_last_name = ?, members = ?, booked_activities = ?, updated_at = ? WHERE id = ?`,
       [invoiceNumber, registration.name, registration.email, registration.pax, registration.group_id, registration.dnr, registration.agent,
         registration.arrival, registration.departure, registration.accommodation, registration.hotel_stays, registration.language,
         registration.gears, registration.snowshoe, registration.remarks, registration.start_date, registration.leader,
-        registration.leader_first_name, registration.leader_last_name, registration.members, now, tourId],
+        registration.leader_first_name, registration.leader_last_name, registration.members, registration.booked_activities, now, tourId],
     );
     syncTourActivitiesFromInvoice(database, tourId, savedInvoice, now);
     syncTourMealVoucherFromInvoices(database, tourId, now);

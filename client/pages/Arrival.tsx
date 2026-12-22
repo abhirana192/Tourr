@@ -41,6 +41,7 @@ interface Tour {
   flightGroupId?: string;
   flightGroup?: TourFlightGroup;
   totalPax?: number;
+  booked_activities?: string;
   accommodation: string;
   hotel_stays?: string;
   gears: string;
@@ -299,6 +300,35 @@ const ACTIVITY_TIMINGS: { [key: string]: Activity } = {
     timings: [],
   },
 };
+
+const getTourBookedActivities = (tour: Tour) => {
+  if (tour.booked_activities) {
+    try {
+      const stored = JSON.parse(tour.booked_activities);
+      if (stored && Array.isArray(stored.included) && Array.isArray(stored.added)) {
+        return {
+          included: stored.included.filter((name: unknown): name is string => typeof name === "string" && Boolean(name.trim())),
+          added: stored.added.filter((name: unknown): name is string => typeof name === "string" && Boolean(name.trim())),
+        };
+      }
+    } catch {
+      return { included: [], added: [] };
+    }
+  }
+  const legacyFlags: Array<[keyof Tour, string]> = [
+    ["city_tour", "City Tour"], ["fishing", "Ice Fishing"], ["dog_sledging", "Dog Sledging"],
+    ["snowmobile_atv", "Snowmobile"], ["hiking", "Cameron Fall Hiking"], ["aurora_village", "Ice Lake Tour"],
+    ["nlt", "Aurora Viewing"], ["aurora_village_activity", "Aurora Village"],
+  ];
+  return {
+    included: [],
+    added: legacyFlags.filter(([key]) => String(tour[key] || "").toLowerCase() === "yes").map(([, name]) => name),
+  };
+};
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
+}[character] || character));
 
 const ACTIVITY_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
   "City Tour": { zh: "城市之旅", ja: "シティツアー" },
@@ -1376,6 +1406,13 @@ export default function Arrival() {
     const guestName = selectedTour.name.replace(/\s*\(\d+\)\s*$/, "");
     const welcomeText = getTranslatedText("WELCOME TO YOUR ARCTIC ADVENTURE", language);
     const itineraryText = getTranslatedText("Your Itinerary", language);
+    const bookedActivities = getTourBookedActivities(selectedTour);
+    const activityGroupHtml = (title: string, activities: string[]) => activities.length
+      ? `<div class="booked-activity-group"><strong>${escapeHtml(title)}</strong><ul>${activities.map((activity) => `<li>${escapeHtml(getTranslatedText(activity, language))}</li>`).join("")}</ul></div>`
+      : "";
+    const bookedActivitiesHtml = bookedActivities.included.length || bookedActivities.added.length
+      ? `<section class="booked-activities"><h2>${escapeHtml(getTranslatedText("Selected Activities", language))}</h2>${activityGroupHtml(getTranslatedText("Included in package", language), bookedActivities.included)}${activityGroupHtml(getTranslatedText("Additional activities", language), bookedActivities.added)}</section>`
+      : "";
     const footerText = getTranslatedText(
       "Welcome to the Arctic! We look forward to making your stay unforgettable with authentic experiences and warm hospitality.",
       language
@@ -1542,6 +1579,30 @@ export default function Arrival() {
               font-size: 16px;
               font-weight: 700;
               color: white;
+            }
+            .booked-activities {
+              margin: 0 30px 22px;
+              padding: 16px 20px;
+              border: 1px solid #bae6fd;
+              border-radius: 8px;
+              background: #f0f9ff;
+              color: #0f172a;
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+            .booked-activities h2 {
+              margin: 0 0 10px;
+              font-size: 16px;
+            }
+            .booked-activity-group {
+              display: inline-block;
+              min-width: 45%;
+              margin: 4px 12px 4px 0;
+              vertical-align: top;
+            }
+            .booked-activity-group ul {
+              margin: 5px 0 0;
+              padding-left: 20px;
             }
             .schedule-section {
               margin: 30px;
@@ -1794,6 +1855,7 @@ export default function Arrival() {
               </div>
             </div>
           </div>
+          ${bookedActivitiesHtml}
           <div class="schedule-section">
             <div class="section-title">${itineraryText}</div>
             ${tableClone.outerHTML}
@@ -1811,6 +1873,7 @@ export default function Arrival() {
   };
 
   const dayItinerary = selectedTour ? generateDayItinerary(selectedTour) : [];
+  const bookedActivities = selectedTour ? getTourBookedActivities(selectedTour) : { included: [], added: [] };
   const selectedParentTour = selectedTour ? tours.find((tour) => tour.id === selectedTour.id) || selectedTour : null;
   const selectedFlightGroups = selectedParentTour ? getTourFlightGroups(selectedParentTour) : [];
 
@@ -1831,6 +1894,8 @@ export default function Arrival() {
       ["Arrival", selectedTour.arrival],
       ["Departure", selectedTour.departure],
       ["Hotel Stays", dayItinerary.filter((day) => day.hotelStay !== "-").map((day) => `${day.date}: ${day.hotelStay}`).join("; ") || selectedTour.accommodation],
+      ["Package Activities", bookedActivities.included.join(", ")],
+      ["Additional Activities", bookedActivities.added.join(", ")],
       ["Members", parseMemberNames(selectedTour.members).map(formatMemberFullName).join(", ")],
     ];
     const infoSheet = XLSX.utils.aoa_to_sheet(guestInfo);
@@ -2087,6 +2152,16 @@ export default function Arrival() {
                 </div>
               </div>
             </div>
+            <section className="border-b border-sky-100 bg-white px-5 py-4">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-900">Booked activities</h3>
+                <span className="text-xs font-medium text-slate-500">From package and added activities</span>
+              </div>
+              {bookedActivities.included.length || bookedActivities.added.length ? <div className="flex flex-wrap gap-2">
+                {bookedActivities.included.map((activity) => <span key={`included-${activity}`} className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-sm font-semibold text-slate-900"><span className="mr-1 text-xs font-bold uppercase text-sky-700">Package</span>{activity}</span>)}
+                {bookedActivities.added.map((activity) => <span key={`added-${activity}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800"><span className="mr-1 text-xs font-bold uppercase text-sky-700">Added</span>{activity}</span>)}
+              </div> : <p className="text-sm text-slate-500">No package or added activities are linked to this tour.</p>}
+            </section>
 
             {/* Itinerary Table */}
             <div className="overflow-x-auto flex-1">

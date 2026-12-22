@@ -1,0 +1,38 @@
+export type BookedTourActivities = {
+  included: string[];
+  added: string[];
+};
+
+type InvoiceActivityDocument = {
+  description?: unknown;
+  items?: unknown;
+};
+
+export function getBookedTourActivities(invoice: InvoiceActivityDocument): BookedTourActivities {
+  const description = typeof invoice.description === "string" ? invoice.description : "";
+  const includedLine = description.match(/Included activities:\s*([^\r\n]*)/i)?.[1] || "";
+  const included = uniqueNames(includedLine.split(","));
+  const includedNames = new Set(included.map(normalizeName));
+  const items = Array.isArray(invoice.items) ? invoice.items : [];
+  const added = uniqueNames(items.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const item = value as Record<string, unknown>;
+    if (item.kind === "package" || item.kind === "included-activity" || item.adjustmentType) return [];
+    return typeof item.description === "string" ? [item.description] : [];
+  })).filter((name) => !includedNames.has(normalizeName(name)));
+  return { included, added };
+}
+
+function uniqueNames(names: string[]) {
+  const seen = new Set<string>();
+  return names.map((name) => name.trim()).filter((name) => {
+    const normalized = normalizeName(name);
+    if (!normalized || seen.has(normalized)) return false;
+    seen.add(normalized);
+    return true;
+  });
+}
+
+function normalizeName(name: string) {
+  return name.trim().toLocaleLowerCase();
+}
