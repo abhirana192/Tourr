@@ -1892,7 +1892,7 @@ export default function Invoices() {
   const removeItem = (id: string) => updateItemsAndActivityDescription(invoice.items.filter((item) => item.id !== id));
 
   return (
-    <main className="invoice-page min-h-[calc(100vh-72px)] bg-slate-100 p-4">
+    <main className="invoice-page min-h-[calc(100vh-72px)] bg-[#f3f6fa] px-4 py-6 sm:px-6">
       <style>{`
         .invoice-paper { width: min(100%, 960px); margin: 0 auto; padding: 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
         .invoice-field { min-width: 0; width: 100%; border: 1px solid transparent; background: transparent; padding: 1px 3px; color: inherit; font: inherit; outline: none; }
@@ -1914,14 +1914,23 @@ export default function Invoices() {
         .invoice-table td { border: 1px solid #555; padding: 1px 3px; }
         .invoice-total-row td { border: 1px solid #555; padding: 3px 6px; font-weight: 700; }
         .invoice-page input[type=number]::-webkit-inner-spin-button, .invoice-page input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
-        .invoice-home-workspace { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, .75fr); gap: 20px; max-width: 1500px; margin: 0 auto; }
-        .invoice-workspace { display: grid; grid-template-columns: 190px minmax(0, 960px) 250px; align-items: start; gap: 18px; max-width: 1500px; margin: 0 auto; }
-        .invoice-workspace-rail, .invoice-workspace-summary { position: sticky; top: 92px; max-height: calc(100dvh - 112px); overflow-y: auto; }
+        .invoice-home-workspace { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, .75fr); gap: 22px; max-width: 1540px; margin: 0 auto; }
+        .invoice-home-workspace > section, .invoice-home-workspace aside > section { border-color: #dce4ed; box-shadow: 0 8px 24px rgba(15, 35, 55, .045); }
+        .invoice-workspace { display: grid; grid-template-columns: 208px minmax(0, 1fr) 280px; align-items: start; gap: 20px; max-width: 1600px; margin: 0 auto; }
+        .invoice-workspace-rail, .invoice-workspace-summary { position: sticky; top: 92px; max-height: calc(100dvh - 112px); overflow-y: auto; scrollbar-width: thin; }
+        .invoice-workspace-rail { border-color: #dce4ed; box-shadow: 0 8px 24px rgba(15, 35, 55, .045); }
+        .invoice-workspace-rail nav button { min-height: 44px; }
+        .invoice-workspace-summary > section { border-color: #dce4ed; box-shadow: 0 8px 24px rgba(15, 35, 55, .045); }
         .invoice-workspace-main { min-width: 0; }
-        .invoice-workspace .invoice-paper { width: 100%; }
-        @media (max-width: 1380px) { .invoice-workspace { grid-template-columns: 170px minmax(0, 1fr) 220px; gap: 12px; } }
-        @media (max-width: 1120px) { .invoice-workspace { grid-template-columns: minmax(0, 1fr) 220px; } .invoice-workspace-rail { position: static; grid-column: 1 / -1; max-height: none; } .invoice-workspace-rail nav { display: flex; overflow-x: auto; } }
-        @media (max-width: 820px) { .invoice-home-workspace, .invoice-workspace { grid-template-columns: minmax(0, 1fr); } .invoice-workspace-rail, .invoice-workspace-summary { position: static; grid-column: auto; max-height: none; } .invoice-workspace-rail nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        .invoice-workspace .invoice-paper { width: 100%; border: 1px solid #dce4ed; border-radius: 14px; padding: 28px; box-shadow: 0 14px 40px rgba(15, 35, 55, .08); }
+        .invoice-workspace .invoice-field:hover, .invoice-workspace .invoice-field:focus { border-color: #93a9bf; background: #f8fafc; }
+        .invoice-page > .invoice-toolbar header { border-color: #dce4ed; box-shadow: 0 8px 24px rgba(15, 35, 55, .045); }
+        .invoice-page > .invoice-toolbar header h1 { letter-spacing: -.035em; }
+        .invoice-page input:focus, .invoice-page textarea:focus, .invoice-page select:focus { outline-color: #2563eb; }
+        @media (max-width: 1380px) { .invoice-workspace { grid-template-columns: 188px minmax(0, 1fr) 250px; gap: 14px; } .invoice-workspace .invoice-paper { padding: 22px; } }
+        @media (max-width: 1120px) { .invoice-workspace { grid-template-columns: minmax(0, 1fr) 250px; } .invoice-workspace-rail { position: static; grid-column: 1 / -1; max-height: none; } .invoice-workspace-rail nav { display: flex; overflow-x: auto; } }
+        @media (max-width: 820px) { .invoice-home-workspace, .invoice-workspace { grid-template-columns: minmax(0, 1fr); } .invoice-workspace-rail, .invoice-workspace-summary { position: static; grid-column: auto; max-height: none; } .invoice-workspace-rail nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .invoice-workspace .invoice-paper { padding: 18px; } }
+        @media (max-width: 520px) { .invoice-workspace-rail nav { grid-template-columns: 1fr; } .invoice-home-workspace { gap: 14px; } }
         .invoice-terms-page { display: none; }
         @media (max-width: 700px) { .invoice-paper { padding: 16px; } .invoice-head { grid-template-columns: 1fr !important; align-items: start; gap: 16px; } }
         @media print {
@@ -1931,7 +1940,7 @@ export default function Invoices() {
           #invoice-print-root, #invoice-print-root * { visibility: visible !important; }
           .invoice-page { min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: white !important; }
           #invoice-print-root { position: static; width: 100%; margin: 0; }
-          #invoice-paper { position: static; box-sizing: border-box; width: 100%; margin: 0; padding: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+          #invoice-paper { position: static; box-sizing: border-box; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
           .invoice-workspace { display: block !important; max-width: none !important; }
           .invoice-workspace-rail, .invoice-workspace-summary { display: none !important; }
