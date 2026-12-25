@@ -4,6 +4,7 @@ import { getBookedTourActivities } from "./invoiceActivities";
 describe("getBookedTourActivities", () => {
   it("separates package inclusions from added invoice activities", () => {
     expect(getBookedTourActivities({
+      winterPackageId: "E",
       description: "Package E\nIncluded activities: Aurora viewing, City tour, Ice fishing\nGuests: 4",
       items: [
         { kind: "package", description: "Winter Package #E" },
@@ -12,6 +13,7 @@ describe("getBookedTourActivities", () => {
         { kind: "custom", description: "Discount", adjustmentType: "discount" },
       ],
     })).toEqual({
+      packageId: "E",
       included: ["Aurora viewing", "City tour", "Ice fishing"],
       added: ["Parka"],
     });
@@ -21,6 +23,6 @@ describe("getBookedTourActivities", () => {
     expect(getBookedTourActivities({
       description: "Included activities: City tour, City tour",
       items: [null, { kind: "custom", description: "  City Tour " }, { kind: "custom", description: "  " }, { kind: "custom", description: "Dog sledding" }],
-    })).toEqual({ included: ["City tour"], added: ["Dog sledding"] });
+    })).toEqual({ packageId: "", included: ["City tour"], added: ["Dog sledding"] });
   });
 });

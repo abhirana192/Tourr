@@ -1,4 +1,5 @@
 export type BookedTourActivities = {
+  packageId: string;
   included: string[];
   added: string[];
 };
@@ -6,9 +7,11 @@ export type BookedTourActivities = {
 type InvoiceActivityDocument = {
   description?: unknown;
   items?: unknown;
+  winterPackageId?: unknown;
 };
 
 export function getBookedTourActivities(invoice: InvoiceActivityDocument): BookedTourActivities {
+  const packageId = typeof invoice.winterPackageId === "string" ? invoice.winterPackageId : "";
   const description = typeof invoice.description === "string" ? invoice.description : "";
   const includedLine = description.match(/Included activities:\s*([^\r\n]*)/i)?.[1] || "";
   const included = uniqueNames(includedLine.split(","));
@@ -20,7 +23,7 @@ export function getBookedTourActivities(invoice: InvoiceActivityDocument): Booke
     if (item.kind === "package" || item.kind === "included-activity" || item.adjustmentType) return [];
     return typeof item.description === "string" ? [item.description] : [];
   })).filter((name) => !includedNames.has(normalizeName(name)));
-  return { included, added };
+  return { packageId, included, added };
 }
 
 function uniqueNames(names: string[]) {
