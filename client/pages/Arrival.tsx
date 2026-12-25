@@ -11,6 +11,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLanguageDialog";
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
 import { getMealVoucherIssues, mealVoucherCardCount, mealVoucherPurchasesFromDnr } from "@shared/mealVouchers";
+import { normalizeGroupId } from "@shared/api";
 import {
   formatMemberFullName,
   getTourFlightGroups,
@@ -445,6 +446,10 @@ export default function Arrival() {
     arrival: group.arrival,
     departure: group.departure,
   });
+  const selectedParentTour = selectedTour ? tours.find((tour) => tour.id === selectedTour.id) || selectedTour : null;
+  const connectedGroupTours = selectedParentTour?.group_id
+    ? tours.filter((tour) => tour.id !== selectedParentTour.id && normalizeGroupId(tour.group_id || "") === normalizeGroupId(selectedParentTour.group_id))
+    : [];
 
   // Subscribe to real-time changes
   useRealtimeSync({
@@ -1413,6 +1418,9 @@ export default function Arrival() {
     const bookedActivitiesHtml = bookedActivities.included.length || bookedActivities.added.length
       ? `<section class="booked-activities"><h2>${escapeHtml(getTranslatedText("Selected Activities", language))}</h2>${activityGroupHtml(getTranslatedText("Included in package", language), bookedActivities.included)}${activityGroupHtml(getTranslatedText("Additional activities", language), bookedActivities.added)}</section>`
       : "";
+    const connectedGroupHtml = connectedGroupTours.length && selectedParentTour?.group_id
+      ? `<section class="connected-group"><h2>${escapeHtml(getTranslatedText("Connected tour group", language))}</h2><p>${escapeHtml(getTranslatedText("This tour is connected with:", language))}</p><ul>${connectedGroupTours.map((tour) => `<li>${escapeHtml(tour.leader || tour.name)} — ${escapeHtml(tour.invoice)}</li>`).join("")}</ul><p>${escapeHtml(getTranslatedText("Shared Group ID", language))}: ${escapeHtml(selectedParentTour.group_id)}</p></section>`
+      : "";
     const reservationNoteHtml = selectedTour.remarks?.trim()
       ? `<section class="reservation-note"><h2>${escapeHtml(getTranslatedText("Reservation Note", language))}</h2><p>${escapeHtml(selectedTour.remarks)}</p></section>`
       : "";
@@ -1583,6 +1591,19 @@ export default function Arrival() {
               font-weight: 700;
               color: white;
             }
+            .connected-group {
+              margin: 0 30px 22px;
+              padding: 16px 20px;
+              border: 1px solid #93c5fd;
+              border-radius: 8px;
+              background: #eff6ff;
+              color: #0f172a;
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+            .connected-group h2 { margin: 0 0 8px; font-size: 16px; }
+            .connected-group p { margin: 4px 0; }
+            .connected-group ul { margin: 4px 0; padding-left: 22px; }
             .booked-activities {
               margin: 0 30px 22px;
               padding: 16px 20px;
@@ -1873,6 +1894,7 @@ export default function Arrival() {
             </div>
           </div>
           ${bookedActivitiesHtml}
+          ${connectedGroupHtml}
           ${reservationNoteHtml}
           <div class="schedule-section">
             <div class="section-title">${itineraryText}</div>
@@ -1892,7 +1914,6 @@ export default function Arrival() {
 
   const dayItinerary = selectedTour ? generateDayItinerary(selectedTour) : [];
   const bookedActivities = selectedTour ? getTourBookedActivities(selectedTour) : { included: [], added: [] };
-  const selectedParentTour = selectedTour ? tours.find((tour) => tour.id === selectedTour.id) || selectedTour : null;
   const selectedFlightGroups = selectedParentTour ? getTourFlightGroups(selectedParentTour) : [];
 
   const handleExportExcel = async () => {
@@ -1909,6 +1930,7 @@ export default function Arrival() {
       ["Pax", selectedTour.pax],
       ["Language", selectedTour.language],
       ["Group ID", selectedTour.group_id],
+      ["Connected tours", connectedGroupTours.map((tour) => `${tour.leader || tour.name} — ${tour.invoice}`).join("; ")],
       ["Arrival", selectedTour.arrival],
       ["Departure", selectedTour.departure],
       ["Hotel Stays", dayItinerary.filter((day) => day.hotelStay !== "-").map((day) => `${day.date}: ${day.hotelStay}`).join("; ") || selectedTour.accommodation],
@@ -2115,6 +2137,11 @@ export default function Arrival() {
                       <p className="font-semibold text-gray-900">{selectedTour.group_id}</p>
                     </div>
                   </div>
+                  {connectedGroupTours.length > 0 && selectedParentTour?.group_id && <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
+                    <p className="font-bold">Connected tour group</p>
+                    <p className="mt-1">This tour is connected with {connectedGroupTours.map((tour) => `${tour.leader || tour.name} (Invoice ${tour.invoice})`).join(", ")}.</p>
+                    <p className="mt-1 font-semibold">Shared Group ID: {selectedParentTour.group_id}</p>
+                  </div>}
 
                   <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4 text-sm">
                     <div><span className="text-gray-600">Leader:</span> <span className="font-semibold text-gray-900">{selectedTour.leader || "Not set"}</span></div>
