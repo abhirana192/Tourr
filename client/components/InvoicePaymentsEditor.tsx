@@ -174,6 +174,16 @@ export function InvoicePaymentsEditor({ invoiceId, payments, balanceDue, legacyC
   const projectedBalance = Math.round((balanceDue - (Number(paymentDraft?.amount) || 0)) * 100) / 100;
 
   return <>
+    <style>{`
+      .invoice-payment-list { container-type: inline-size; }
+      .invoice-payment-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .invoice-payment-card > * { min-width: 0; }
+      .invoice-payment-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      @container (min-width: 560px) {
+        .invoice-payment-card { grid-template-columns: minmax(110px, .65fr) minmax(0, 1.6fr) auto; align-items: center; }
+        .invoice-payment-actions { justify-content: flex-end; }
+      }
+    `}</style>
     <section id="invoice-payments" className="no-print mt-5 scroll-mt-28 space-y-5 rounded-xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -192,11 +202,10 @@ export function InvoicePaymentsEditor({ invoiceId, payments, balanceDue, legacyC
         </div>
       </div>
       {legacyCredit > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Prior credit on file: ${legacyCredit.toFixed(2)} · included in the balance calculation.</p>}
-      <div className="space-y-3">
+      <div className="invoice-payment-list space-y-3">
         {[...payments].sort((left, right) => paymentDateTime(right) - paymentDateTime(left) || paymentActivityTime(right) - paymentActivityTime(left)).map((payment) => {
           const isRefund = Number(payment.amount) < 0;
-          return <div key={payment.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(150px,0.8fr)_minmax(150px,0.8fr)_minmax(180px,1fr)_auto] lg:items-center">
+          return <div key={payment.id} className="invoice-payment-card rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
               <div>
                 <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${isRefund ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{isRefund ? "Refund" : "Payment"}</span>
                 <p className={`mt-1 text-xl font-semibold tabular-nums ${isRefund ? "text-rose-700" : "text-slate-900"}`}>{formatAmount(Number(payment.amount) || 0)}</p>
@@ -206,16 +215,13 @@ export function InvoicePaymentsEditor({ invoiceId, payments, balanceDue, legacyC
                 {paymentRecordedTime(payment) && <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Time</span><span className="text-slate-700">{paymentRecordedTime(payment)}</span></p>}
                 <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Method</span><span className="text-slate-700">{methodName(payment)}</span></p>
                 <p><span className="mr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Recorded by</span><span className="text-slate-700">{paymentRecordedBy(payment)}</span></p>
+                {payment.receipts.length > 0 && <p className="text-sm text-slate-600">{payment.receipts.length} receipt{payment.receipts.length === 1 ? "" : "s"}</p>}
+                {payment.remarks?.trim() && <p className="whitespace-normal break-words text-sm text-slate-500">{payment.remarks.trim()}</p>}
               </div>
-              <div className="space-y-1 text-sm text-slate-600">
-                {payment.receipts.length > 0 && <p>{payment.receipts.length} receipt{payment.receipts.length === 1 ? "" : "s"}</p>}
-                {payment.remarks?.trim() && <p className="max-w-full truncate text-slate-500">{payment.remarks.trim()}</p>}
-              </div>
-              <div className="flex gap-2">
+              <div className="invoice-payment-actions">
                 <Button type="button" variant="outline" onClick={() => viewPayment(payment)} className="h-10 rounded-lg px-4">View</Button>
                 <Button type="button" variant="outline" onClick={() => setPendingDeletionId(payment.id)} className="h-10 rounded-lg px-4 text-red-700 hover:bg-red-50">Delete</Button>
               </div>
-            </div>
           </div>;
         })}
       </div>
