@@ -2215,27 +2215,11 @@ export default function Arrival() {
                     </Button>
                   </div>
                 </div>
-                <div className="flex min-w-0 flex-col gap-3 xl:items-end">
-                  <div className="flex flex-wrap gap-2">
-                    {!isEditMode ? (
-                      <Button onClick={handleEditSchedule} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800">
-                        <Edit2 size={15} className="mr-2" /> Edit itinerary
-                      </Button>
-                    ) : (
-                      <Button onClick={handleDoneEditing} variant="outline" className="h-10 rounded-xl border-slate-300 px-4 text-sm">
-                        Done editing
-                      </Button>
-                    )}
-                    {isEditMode && <Button onClick={handleSaveSchedule} disabled={isSaving} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60">
-                      {isSaving ? "Saving..." : "Save changes"}
-                    </Button>}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 xl:justify-end">
-                    <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Guest output</span>
-                    <Button onClick={handlePrint} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Print</Button>
-                    {String(selectedTour.meal_voucher || "").trim().toLowerCase() === "yes" && <Button onClick={handlePrintMealVouchers} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Meal vouchers</Button>}
-                    <Button onClick={handleExportExcel} disabled={loading || isSaving} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm disabled:opacity-50"><FileSpreadsheet size={15} className="mr-2" /> Export Excel</Button>
-                  </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
+                  <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Guest output</span>
+                  <Button onClick={handlePrint} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Print</Button>
+                  {String(selectedTour.meal_voucher || "").trim().toLowerCase() === "yes" && <Button onClick={handlePrintMealVouchers} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Meal vouchers</Button>}
+                  <Button onClick={handleExportExcel} disabled={loading || isSaving} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm disabled:opacity-50"><FileSpreadsheet size={15} className="mr-2" /> Export Excel</Button>
                 </div>
               </div>
             </div>
@@ -2259,7 +2243,13 @@ export default function Arrival() {
                 <h3 className="text-base font-bold text-slate-950">3 · Day-by-day itinerary</h3>
                 <p className="mt-0.5 text-xs text-slate-500">Review daily activities, timing, hotel stays, and guest notes.</p>
               </div>
-              {isEditMode && <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-900">Editing · changes not saved</span>}
+              <div className="flex flex-wrap items-center gap-2">
+                {isEditMode ? <>
+                  <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">Unsaved changes</span>
+                  <Button onClick={handleDoneEditing} variant="outline" className="h-10 rounded-xl border-slate-300 px-4 text-sm">Done editing</Button>
+                  <Button onClick={handleSaveSchedule} disabled={isSaving} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60">{isSaving ? "Saving..." : "Save changes"}</Button>
+                </> : <Button onClick={handleEditSchedule} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800"><Edit2 size={15} className="mr-2" /> Edit itinerary</Button>}
+              </div>
             </div>
             <div className="overflow-x-auto flex-1">
               <table className="w-full min-w-[1050px] border-collapse">
