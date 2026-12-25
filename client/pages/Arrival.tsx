@@ -2181,7 +2181,16 @@ export default function Arrival() {
                       </div>
                       <div className="mt-3 border-t border-sky-200 pt-3">
                         <p className="font-bold">Activities booked by multiple connected tours</p>
-                        {sharedActivityItinerary.length ? sharedActivityItinerary.map(({ name, entries }) => <p key={name} className="mt-1"><span className="font-semibold">{name}:</span> {entries.length ? entries.map((entry) => `${entry.day} (${entry.date || "Date not set"}) · ${entry.timings.join(", ") || "Time not set"}`).join("; ") : "Not scheduled yet"}</p>) : <p className="mt-1">No overlapping activities booked yet.</p>}
+                        {sharedActivityItinerary.length ? <div className="mt-2 space-y-2">{sharedActivityItinerary.map(({ name, entries }) => <div key={name} className="rounded-lg border border-sky-100 bg-white px-3 py-2">
+                          <p className="font-semibold">{name}</p>
+                          {entries.length ? entries.map((entry, index) => {
+                            const timingAssigned = Boolean(entry.date && entry.timings.length);
+                            return <p key={`${entry.day}-${index}`} className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                              <span>{entry.day} ({entry.date || "Date not set"}) · {entry.timings.join(", ") || "Time not set"}</span>
+                              <span className={`rounded-full px-2 py-0.5 font-semibold ${timingAssigned ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>{timingAssigned ? "Timing assigned" : "Timing not set"}</span>
+                            </p>;
+                          }) : <p className="mt-1 text-xs text-amber-800">Not scheduled yet</p>}
+                        </div>)}</div> : <p className="mt-1">No overlapping activities booked yet.</p>}
                         <p className="mt-2 text-xs italic text-slate-600">Changes saved to this itinerary are shared with connected tours.</p>
                       </div>
                     </div>
