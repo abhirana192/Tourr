@@ -84,7 +84,7 @@ function AgentPicker({ value, onChange, className = "" }: { value: string; onCha
       value={value ? getAgentDisplayName(value, false) : ""}
       onChange={onChange}
       placeholder="Enter or choose agent code"
-      suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: user?.role === "admin" ? `${agent.code} - ${agent.name}` : agent.code }))}
+      suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: user?.role === "admin" ? `${agent.code} - ${agent.name}` : agent.code, searchText: agent.name }))}
     />
     {user?.role === "admin" && value && <p className="mt-1 text-xs text-slate-500">{getAgentDisplayName(value, true)}</p>}
   </div>;

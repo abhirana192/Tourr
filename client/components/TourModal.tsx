@@ -969,7 +969,7 @@ export default function TourModal({ isOpen, tour, initialWalkInInvoice = null, a
                 label="Agent"
                 value={formData.agent ? getAgentDisplayName(formData.agent, false) : ""}
                 onChange={(agent) => setFormData((current) => ({ ...current, agent }))}
-                suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: user?.role === "admin" ? `${agent.code} - ${agent.name}` : agent.code }))}
+                suggestions={PREDEFINED_AGENTS.map((agent) => ({ value: agent.code, label: user?.role === "admin" ? `${agent.code} - ${agent.name}` : agent.code, searchText: agent.name }))}
                 placeholder="Select or enter agent"
                 required
                 className="mt-2"
