@@ -1962,10 +1962,8 @@ export default function Arrival() {
   }));
   const connectedGroupPeerItineraries = connectedGroupActivitySummaries
     .filter(({ tour }) => tour.id !== selectedParentTour?.id)
-    .map(({ tour, booked }) => ({
-      tour,
-      booked,
-      entries: generateDayItinerary(tour).flatMap((day) => [
+    .map(({ tour, booked }) => {
+      const scheduledEntries = generateDayItinerary(tour).flatMap((day) => [
         ...day.arrivalActivities,
         ...day.plannedActivities,
         ...day.hotelActivities,
@@ -1974,8 +1972,22 @@ export default function Arrival() {
         day: day.day,
         date: day.date,
         timings: activity.timings.filter(Boolean),
-      }))),
-    }));
+      })));
+      const bookedNames = [...new Set([...booked.included, ...booked.added])];
+
+      return {
+        tour,
+        booked,
+        entries: bookedNames.flatMap((name) => {
+          const matchingEntries = scheduledEntries.filter(
+            (entry) => normalizeActivityName(entry.name) === normalizeActivityName(name),
+          );
+          return matchingEntries.length
+            ? matchingEntries.map((entry) => ({ ...entry, name }))
+            : [{ name, day: "Not scheduled", date: "", timings: [] }];
+        }),
+      };
+    });
   const selectedFlightGroups = selectedParentTour ? getTourFlightGroups(selectedParentTour) : [];
 
   const handleExportExcel = async () => {
@@ -2218,14 +2230,14 @@ export default function Arrival() {
                           <p className="mt-1"><span className="font-semibold">Package activities:</span> {booked.included.join(", ") || "None recorded"}</p>
                           <p className="mt-1"><span className="font-semibold">Additional activities:</span> {booked.added.join(", ") || "None recorded"}</p>
                           <div className="mt-3 border-t border-slate-100 pt-2">
-                            <p className="font-semibold">Their scheduled activities</p>
+                            <p className="font-semibold">Their package and added activity timing</p>
                             {loadingConnectedSchedules ? <p className="mt-1 text-xs text-slate-500">Loading saved timing…</p> : entries.length ? <div className="mt-1 space-y-1">{entries.map((entry, index) => {
                               const timingAssigned = Boolean(entry.date && entry.timings.length);
                               return <p key={`${entry.name}-${entry.day}-${index}`} className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
                                 <span>{entry.name} · {entry.day} ({entry.date || "Date not set"}) · {entry.timings.join(", ") || "Time not set"}</span>
                                 <span className={`rounded-full px-2 py-0.5 font-semibold ${timingAssigned ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>{timingAssigned ? "Timing assigned" : "Timing not set"}</span>
                               </p>;
-                            })}</div> : <p className="mt-1 text-xs text-amber-800">No activities scheduled yet.</p>}
+                            })}</div> : <p className="mt-1 text-xs text-amber-800">No package or added activities recorded.</p>}
                           </div>
                         </div>)}
                       </div>
