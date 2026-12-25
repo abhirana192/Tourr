@@ -2029,9 +2029,9 @@ export default function Arrival() {
   };
 
   return (
-    <div className="welcome-sheet min-h-screen bg-sky-50 flex flex-col p-4 pt-3 sm:p-6">
+    <div className="welcome-sheet min-h-screen bg-slate-50 flex flex-col px-4 py-3 sm:px-6 sm:py-5">
       <style>{`
-        body:has(.welcome-sheet) { background-color: #f0f9ff; }
+        body:has(.welcome-sheet) { background-color: #f8fafc; }
         .welcome-sheet { color: #0f172a; }
         .welcome-sheet .bg-gray-50, .welcome-sheet .bg-gray-100 { background-color: #f8fafc; }
         .welcome-sheet .bg-gray-800 { background-color: #0f172a; }
@@ -2044,15 +2044,15 @@ export default function Arrival() {
         .welcome-sheet .text-blue-700, .welcome-sheet .text-blue-800, .welcome-sheet .text-green-700, .welcome-sheet .text-amber-700 { color: #0369a1; }
         .welcome-sheet input:focus, .welcome-sheet textarea:focus { border-color: #38bdf8; outline-color: #38bdf8; }
         .welcome-sheet .welcome-header, .welcome-sheet .welcome-search, .welcome-sheet .welcome-content { border-color: #dbeafe; box-shadow: 0 8px 24px rgba(15, 35, 55, .05); }
-        .welcome-sheet .welcome-header { border-radius: 16px; background: white; padding: 18px 22px; }
+        .welcome-sheet .welcome-header { border-radius: 0; background: rgba(255, 255, 255, .95); padding: 12px 24px; }
         .welcome-sheet .welcome-content { border-radius: 16px; }
       `}</style>
-      <div className="flex-1 flex flex-col gap-1">
-        <div className="welcome-header mb-4 flex items-center justify-between gap-3 border bg-white">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-sky-700">Tour Manager · Guest Services</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-gray-900">Welcome Sheet</h1>
-            <p className="mt-1 text-sm text-gray-600">Guest arrival details and day-by-day itinerary.</p>
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-5">
+        <div className="welcome-header sticky top-0 z-30 -mx-4 flex items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:-mx-6 sm:px-6">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-700">Tour Manager · Guest Services</p>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Welcome Sheet</h1>
+            <p className="hidden text-sm text-slate-600 sm:block">Find a guest, review their details, and manage the itinerary.</p>
           </div>
           {searchParams.get("from") === "schedule" && (
             <Button variant="outline" onClick={() => navigate("/schedule", { state: location.state })} className="shrink-0 border-sky-200 text-sky-800 hover:bg-sky-50">
@@ -2061,30 +2061,32 @@ export default function Arrival() {
           )}
         </div>
 
-        {/* Search Filter */}
-        <div className="welcome-search mb-4 rounded-2xl border bg-white p-5 shadow-sm">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="lg:col-span-3">
-              <label className="block text-sm font-bold text-gray-800 mb-1.5">Search Guest (by Name, Invoice, or Group ID)</label>
-              <Input
-                type="text"
-                placeholder="Enter name, invoice, or group ID..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="py-2 text-sm font-semibold border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div className="flex items-end">
-              <Button
-                onClick={handleReset}
-                className="w-full bg-gray-500 hover:bg-gray-600 text-white text-sm py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 font-semibold"
-              >
-                <RotateCcw size={14} /> Clear
-              </Button>
+        <section className="welcome-search rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="mb-3 flex items-center gap-3">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-sky-800">1</span>
+            <div>
+              <h2 className="text-sm font-bold text-slate-950">Find a guest</h2>
+              <p className="text-xs text-slate-500">Search by guest name, invoice, or shared Group ID.</p>
             </div>
           </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div>
+              <label className="sr-only" htmlFor="welcome-guest-search">Search guests</label>
+              <Input
+                id="welcome-guest-search"
+                type="text"
+                placeholder="Type a name, invoice, or Group ID..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-11 rounded-xl border-slate-300 text-sm font-medium focus-visible:ring-sky-500"
+              />
+            </div>
+            <Button onClick={handleReset} variant="outline" className="h-11 gap-2 rounded-xl border-slate-300 px-4 text-slate-700 hover:bg-slate-50">
+              <RotateCcw size={15} /> Clear search
+            </Button>
+          </div>
           {searchQuery && (
-            <div className="mt-3 max-h-64 overflow-y-auto border border-gray-200 rounded-lg">
+            <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-slate-200">
               {filteredTours.length === 0 ? (
                 <div className="p-3 text-xs text-gray-500 text-center">No guests found matching your search</div>
               ) : (
@@ -2097,19 +2099,20 @@ export default function Arrival() {
                         setSearchQuery("");
                         setIsEditMode(false);
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-blue-50 focus:bg-blue-50 transition-colors text-xs"
+                      className="flex w-full items-center justify-between gap-4 border-b border-slate-100 px-4 py-3 text-left transition-colors last:border-0 hover:bg-sky-50 focus:bg-sky-50"
                     >
-                      <div className="font-semibold text-gray-900">{tour.leader || tour.name}</div>
-                      <div className="text-gray-600 mt-0.5">
-                        Flight Group {tour.flightGroupNumber} | Invoice: {tour.invoice} | Group: {tour.group_id} | {tour.pax} pax | Arrival: {extractDateAndTime(tour.arrival).date || "Not set"}
-                      </div>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-bold text-slate-950">{tour.leader || tour.name}</span>
+                        <span className="mt-1 block text-xs text-slate-600">Invoice {tour.invoice} · {tour.pax} pax · Arrival {extractDateAndTime(tour.arrival).date || "Not set"}</span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{tour.group_id ? `Group ${tour.group_id}` : `Flight ${tour.flightGroupNumber}`}</span>
                     </button>
                   ))}
                 </div>
               )}
             </div>
           )}
-        </div>
+        </section>
 
         {/* Error Message */}
         {error && (
@@ -2128,22 +2131,24 @@ export default function Arrival() {
 
         {/* Empty State */}
         {!loading && !selectedTour && (
-          <div className="welcome-content flex-1 bg-white rounded-2xl border shadow-sm flex items-center justify-center">
-            <p className="text-gray-500 text-center">
-              Select a guest from the dropdown above to view their arrival information
-            </p>
+          <div className="welcome-content flex min-h-64 flex-1 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center shadow-sm">
+            <div className="max-w-md">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-lg font-bold text-sky-800">2</span>
+              <h2 className="mt-4 text-base font-bold text-slate-950">Choose a guest to get started</h2>
+              <p className="mt-1 text-sm text-slate-600">Search above by name, invoice, or Group ID. Guest details and itinerary tools will appear here.</p>
+            </div>
           </div>
         )}
 
         {/* Arrival Information Table */}
         {!loading && selectedTour && (
-          <div className="welcome-content bg-white rounded-2xl border shadow-sm overflow-hidden flex flex-col">
-            {/* Guest Header */}
-            <div className="p-4 border-b border-gray-200 bg-gray-50">
-              <div className="flex justify-between items-start">
+          <div className="welcome-content flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="border-b border-slate-200 bg-slate-50 p-4 sm:p-5">
+              <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">{selectedTour.leader || selectedTour.name}</h2>
-                  <p className="text-sm text-gray-600">Shared tour itinerary</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700">2 · Review guest</p>
+                  <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-950">{selectedTour.leader || selectedTour.name}</h2>
+                  <p className="text-sm text-slate-600">Invoice {selectedTour.invoice} · {selectedTour.totalPax ?? selectedTour.pax} guests</p>
                   {selectedFlightGroups.length > 1 && (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-gray-700">Arrival sheet:</span>
@@ -2162,7 +2167,7 @@ export default function Arrival() {
                       ))}
                     </div>
                   )}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3 text-sm font-semibold">
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm font-semibold sm:grid-cols-4">
                     <div>
                       <span className="font-bold text-gray-700">Invoice:</span>
                       <p className="font-semibold text-gray-900">{selectedTour.invoice}</p>
@@ -2180,79 +2185,61 @@ export default function Arrival() {
                       <p className="font-semibold text-gray-900">{selectedTour.group_id}</p>
                     </div>
                   </div>
-                  {connectedGroupTours.length > 0 && selectedParentTour?.group_id && <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
-                    <p className="font-bold">Connected tour group · {selectedParentTour.group_id}</p>
-                    <div className="mt-2 grid gap-2 md:grid-cols-2">
-                      {connectedGroupActivitySummaries.map(({ tour, booked }) => <div key={tour.id} className="rounded-md border border-blue-100 bg-white/80 p-3">
-                        <p className="font-bold">{tour.leader || tour.name} <span className="font-normal">· Invoice {tour.invoice}</span></p>
-                        <p className="mt-1"><span className="font-semibold">Package:</span> {getTourPackageLabel(booked.packageId)}</p>
-                        <p className="mt-1"><span className="font-semibold">Package activities:</span> {booked.included.join(", ") || "None recorded"}</p>
-                        <p className="mt-1"><span className="font-semibold">Additional activities:</span> {booked.added.join(", ") || "None recorded"}</p>
-                      </div>)}
+                  {connectedGroupTours.length > 0 && selectedParentTour?.group_id && <details className="mt-4 rounded-xl border border-sky-200 bg-sky-50 text-sm text-slate-800">
+                    <summary className="cursor-pointer list-none rounded-xl px-4 py-3 font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
+                      <span className="mr-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-sky-700 px-2 text-xs font-bold text-white">{connectedGroupTours.length + 1}</span>
+                      Connected group · {selectedParentTour.group_id}<span className="ml-2 font-normal text-slate-600">Review packages and shared activities</span>
+                    </summary>
+                    <div className="border-t border-sky-200 px-4 py-4">
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {connectedGroupActivitySummaries.map(({ tour, booked }) => <div key={tour.id} className="rounded-lg border border-sky-100 bg-white p-3">
+                          <p className="font-bold text-slate-950">{tour.leader || tour.name} <span className="font-normal text-slate-600">· Invoice {tour.invoice}</span></p>
+                          <p className="mt-2"><span className="font-semibold">Package:</span> {getTourPackageLabel(booked.packageId)}</p>
+                          <p className="mt-1"><span className="font-semibold">Package activities:</span> {booked.included.join(", ") || "None recorded"}</p>
+                          <p className="mt-1"><span className="font-semibold">Additional activities:</span> {booked.added.join(", ") || "None recorded"}</p>
+                        </div>)}
+                      </div>
+                      <div className="mt-3 border-t border-sky-200 pt-3">
+                        <p className="font-bold">Activities booked by multiple connected tours</p>
+                        {sharedActivityItinerary.length ? sharedActivityItinerary.map(({ name, entries }) => <p key={name} className="mt-1"><span className="font-semibold">{name}:</span> {entries.length ? entries.map((entry) => `${entry.day} (${entry.date || "Date not set"}) · ${entry.timings.join(", ") || "Time not set"}`).join("; ") : "Not scheduled yet"}</p>) : <p className="mt-1">No overlapping activities booked yet.</p>}
+                        <p className="mt-2 text-xs italic text-slate-600">Changes saved to this itinerary are shared with connected tours.</p>
+                      </div>
                     </div>
-                    <div className="mt-3 border-t border-blue-200 pt-3">
-                      <p className="font-bold">Activities booked by multiple connected tours</p>
-                      {sharedActivityItinerary.length ? sharedActivityItinerary.map(({ name, entries }) => <p key={name} className="mt-1"><span className="font-semibold">{name}:</span> {entries.length ? entries.map((entry) => `${entry.day} (${entry.date || "Date not set"}) · ${entry.timings.join(", ") || "Time not set"}`).join("; ") : "Not scheduled yet"}</p>) : <p className="mt-1">No overlapping activities booked yet.</p>}
-                      <p className="mt-2 italic">Itinerary changes saved here are shared with connected tours.</p>
-                    </div>
-                  </div>}
+                  </details>}
 
-                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4 text-sm">
-                    <div><span className="text-gray-600">Leader:</span> <span className="font-semibold text-gray-900">{selectedTour.leader || "Not set"}</span></div>
-                    <div><span className="text-gray-600">Members:</span> <span className="font-semibold text-gray-900">{parseMemberNames(selectedTour.members).map(formatMemberFullName).join(", ") || "Not set"}</span></div>
-                    <Button onClick={handleManageFlightGroups} className="bg-purple-600 hover:bg-purple-700 text-white text-xs">
-                      Manage Flight Groups
+                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 pt-4 text-sm">
+                    <div><span className="text-slate-500">Leader:</span> <span className="font-semibold text-slate-900">{selectedTour.leader || "Not set"}</span></div>
+                    <div><span className="text-slate-500">Members:</span> <span className="font-semibold text-slate-900">{parseMemberNames(selectedTour.members).map(formatMemberFullName).join(", ") || "Not set"}</span></div>
+                    <Button onClick={handleManageFlightGroups} variant="outline" className="h-9 rounded-lg border-slate-300 text-xs text-slate-700">
+                      Manage flight groups
                     </Button>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  {!isEditMode ? (
-                    <Button
-                      onClick={handleEditSchedule}
-                      className="bg-amber-600 hover:bg-amber-700 text-white text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5"
-                    >
-                      <Edit2 size={14} /> Change Schedule
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={handleDoneEditing}
-                      className="bg-gray-500 hover:bg-gray-600 text-white text-xs py-1.5 px-3 rounded-lg"
-                    >
-                      Done Editing
-                    </Button>
-                  )}
-                  {isEditMode && (
-                    <Button
-                      onClick={handleSaveSchedule}
-                      disabled={isSaving}
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs py-1.5 px-3 rounded-lg disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                      {isSaving ? "Saving..." : "Save Changes"}
-                    </Button>
-                  )}
-                  <Button
-                    onClick={handlePrint}
-                    className="bg-green-600 hover:bg-green-700 text-white text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5"
-                  >
-                    <Printer size={14} /> Print
-                  </Button>
-                  {String(selectedTour.meal_voucher || "").trim().toLowerCase() === "yes" && <Button
-                    onClick={handlePrintMealVouchers}
-                    className="bg-rose-700 hover:bg-rose-800 text-white text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5"
-                  >
-                    <Printer size={14} /> Meal Vouchers
-                  </Button>}
-                  <Button
-                    onClick={handleExportExcel}
-                    disabled={loading || isSaving}
-                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5 disabled:opacity-50"
-                  >
-                    <FileSpreadsheet size={14} /> Export Excel
-                  </Button>
+                <div className="flex min-w-0 flex-col gap-3 xl:items-end">
+                  <div className="flex flex-wrap gap-2">
+                    {!isEditMode ? (
+                      <Button onClick={handleEditSchedule} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800">
+                        <Edit2 size={15} className="mr-2" /> Edit itinerary
+                      </Button>
+                    ) : (
+                      <Button onClick={handleDoneEditing} variant="outline" className="h-10 rounded-xl border-slate-300 px-4 text-sm">
+                        Done editing
+                      </Button>
+                    )}
+                    {isEditMode && <Button onClick={handleSaveSchedule} disabled={isSaving} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60">
+                      {isSaving ? "Saving..." : "Save changes"}
+                    </Button>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 xl:justify-end">
+                    <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Guest output</span>
+                    <Button onClick={handlePrint} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Print</Button>
+                    {String(selectedTour.meal_voucher || "").trim().toLowerCase() === "yes" && <Button onClick={handlePrintMealVouchers} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Meal vouchers</Button>}
+                    <Button onClick={handleExportExcel} disabled={loading || isSaving} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm disabled:opacity-50"><FileSpreadsheet size={15} className="mr-2" /> Export Excel</Button>
+                  </div>
                 </div>
               </div>
             </div>
-            <section className="border-b border-sky-100 bg-white px-5 py-4">
+            <section className="border-b border-slate-200 bg-white px-5 py-4">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <h3 className="text-sm font-bold uppercase tracking-wide text-slate-900">Booked activities</h3>
                 <span className="text-xs font-medium text-slate-500">From package and added activities</span>
@@ -2262,14 +2249,20 @@ export default function Arrival() {
                 {bookedActivities.added.map((activity) => <span key={`added-${activity}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800"><span className="mr-1 text-xs font-bold uppercase text-sky-700">Added</span>{activity}</span>)}
               </div> : <p className="text-sm text-slate-500">No package or added activities are linked to this tour.</p>}
             </section>
-            {selectedTour.remarks?.trim() && <section className="border-b border-sky-100 bg-sky-50 px-5 py-4">
+            {selectedTour.remarks?.trim() && <section className="border-b border-slate-200 bg-slate-50 px-5 py-4">
               <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-slate-900">Reservation note</h3>
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{selectedTour.remarks}</p>
             </section>}
 
-            {/* Itinerary Table */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-950">3 · Day-by-day itinerary</h3>
+                <p className="mt-0.5 text-xs text-slate-500">Review daily activities, timing, hotel stays, and guest notes.</p>
+              </div>
+              {isEditMode && <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-900">Editing · changes not saved</span>}
+            </div>
             <div className="overflow-x-auto flex-1">
-              <table className="w-full border-collapse">
+              <table className="w-full min-w-[1050px] border-collapse">
                 <thead>
                   <tr className="bg-gray-800 text-white border-b border-gray-400 sticky top-0">
                     <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-24">Basic Info</th>
