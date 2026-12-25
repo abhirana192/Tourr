@@ -109,10 +109,15 @@ export const TOUR_PACKAGES: TourPackage[] = [
 ];
 
 export function getTourPackageDisplayName(tourPackage: TourPackage, selectedActivity = "") {
-  if (!tourPackage.activityAlternatives?.includes(selectedActivity)) return tourPackage.name;
-  const alternatives = tourPackage.activityAlternatives.map((activity) => activity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const choicePattern = new RegExp(`${alternatives[0]}\\s+or\\s+${alternatives[1]}|${alternatives[1]}\\s+or\\s+${alternatives[0]}`, "i");
-  return tourPackage.name.replace(choicePattern, selectedActivity);
+  let displayName = tourPackage.name;
+  if (tourPackage.activityAlternatives?.includes(selectedActivity)) {
+    const alternatives = tourPackage.activityAlternatives.map((activity) => activity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const choicePattern = new RegExp(`${alternatives[0]}\\s+or\\s+${alternatives[1]}|${alternatives[1]}\\s+or\\s+${alternatives[0]}`, "i");
+    displayName = displayName.replace(choicePattern, selectedActivity);
+  }
+  return displayName
+    .replace(/\bIce fishing\b/gi, "Traditional Ice Fishing")
+    .replace(/\bDog sledding\b/gi, "Traditional Dog Sledding");
 }
 
 export function getTourPackageRoomPrice(

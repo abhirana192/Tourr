@@ -43,8 +43,8 @@ describe("tour package pricing", () => {
   it("shows only the selected alternative in package names", () => {
     const packageC = TOUR_PACKAGES.find((tourPackage) => tourPackage.id === "C")!;
     const packageD = TOUR_PACKAGES.find((tourPackage) => tourPackage.id === "D")!;
-    expect(getTourPackageDisplayName(packageC, "Ice fishing")).toBe("Aurora viewing + Ice fishing");
-    expect(getTourPackageDisplayName(packageC, "Dog sledding")).toBe("Aurora viewing + Dog sledding");
-    expect(getTourPackageDisplayName(packageD, "Ice fishing")).toBe("Aurora viewing + city tour + Ice fishing");
+    expect(getTourPackageDisplayName(packageC, "Ice fishing")).toBe("Aurora viewing + Traditional Ice Fishing");
+    expect(getTourPackageDisplayName(packageC, "Dog sledding")).toBe("Aurora viewing + Traditional Dog Sledding");
+    expect(getTourPackageDisplayName(packageD, "Ice fishing")).toBe("Aurora viewing + city tour + Traditional Ice Fishing");
   });
 });
