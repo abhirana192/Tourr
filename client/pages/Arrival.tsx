@@ -1445,9 +1445,6 @@ export default function Arrival() {
     const bookedActivitiesHtml = bookedActivities.included.length || bookedActivities.added.length
       ? `<section class="booked-activities"><h2>${escapeHtml(getTranslatedText("Selected Activities", language))}</h2>${activityGroupHtml(getTranslatedText("Included in package", language), bookedActivities.included)}${activityGroupHtml(getTranslatedText("Additional activities", language), bookedActivities.added)}</section>`
       : "";
-    const connectedGroupHtml = connectedGroupTours.length && selectedParentTour?.group_id
-      ? `<section class="connected-group"><h2>${escapeHtml(getTranslatedText("Connected tour group", language))}</h2><p>${escapeHtml(getTranslatedText("Shared Group ID", language))}: ${escapeHtml(selectedParentTour.group_id)}</p><div class="connected-group-members">${connectedGroupActivitySummaries.map(({ tour, booked }) => `<article><strong>${escapeHtml(tour.leader || tour.name)} — ${escapeHtml(tour.invoice)}</strong><p><strong>${escapeHtml(getTranslatedText("Package", language))}:</strong> ${escapeHtml(getTranslatedText(getTourPackageLabel(booked.packageId), language))}</p><p>${escapeHtml(getTranslatedText("Package activities", language))}: ${escapeHtml(booked.included.join(", ") || "None recorded")}</p><p>${escapeHtml(getTranslatedText("Additional activities", language))}: ${escapeHtml(booked.added.join(", ") || "None recorded")}</p></article>`).join("")}</div><h3>${escapeHtml(getTranslatedText("Activities booked by multiple connected tours", language))}</h3>${sharedActivityItinerary.length ? sharedActivityItinerary.map(({ name, entries }) => `<p><strong>${escapeHtml(name)}</strong> — ${entries.length ? entries.map((entry) => `${escapeHtml(entry.day)} (${escapeHtml(entry.date || "Date not set")}) · ${escapeHtml(entry.timings.join(", ") || "Time not set")}`).join("; ") : escapeHtml(getTranslatedText("Not scheduled yet", language))}</p>`).join("") : `<p>${escapeHtml(getTranslatedText("No overlapping activities booked yet", language))}</p>`}<p class="connected-group-note">${escapeHtml(getTranslatedText("Itinerary changes saved here are shared with connected tours.", language))}</p></section>`
-      : "";
     const reservationNoteHtml = selectedTour.remarks?.trim()
       ? `<section class="reservation-note"><h2>${escapeHtml(getTranslatedText("Reservation Note", language))}</h2><p>${escapeHtml(selectedTour.remarks)}</p></section>`
       : "";
@@ -1618,22 +1615,6 @@ export default function Arrival() {
               font-weight: 700;
               color: white;
             }
-            .connected-group {
-              margin: 0 30px 22px;
-              padding: 16px 20px;
-              border: 1px solid #93c5fd;
-              border-radius: 8px;
-              background: #eff6ff;
-              color: #0f172a;
-              break-inside: avoid;
-              page-break-inside: avoid;
-            }
-            .connected-group h2 { margin: 0 0 8px; font-size: 16px; }
-            .connected-group h3 { margin: 12px 0 4px; font-size: 13px; }
-            .connected-group p { margin: 4px 0; }
-            .connected-group-members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
-            .connected-group-members article { border: 1px solid #bfdbfe; border-radius: 6px; padding: 8px; }
-            .connected-group-note { margin-top: 10px !important; font-style: italic; }
             .booked-activities {
               margin: 0 30px 22px;
               padding: 16px 20px;
@@ -1924,7 +1905,6 @@ export default function Arrival() {
             </div>
           </div>
           ${bookedActivitiesHtml}
-          ${connectedGroupHtml}
           ${reservationNoteHtml}
           <div class="schedule-section">
             <div class="section-title">${itineraryText}</div>
@@ -2192,7 +2172,7 @@ export default function Arrival() {
                     </summary>
                     <div className="border-t border-sky-200 px-4 py-4">
                       <div className="grid gap-3 md:grid-cols-2">
-                        {connectedGroupActivitySummaries.map(({ tour, booked }) => <div key={tour.id} className="rounded-lg border border-sky-100 bg-white p-3">
+                        {connectedGroupActivitySummaries.filter(({ tour }) => tour.id !== selectedParentTour.id).map(({ tour, booked }) => <div key={tour.id} className="rounded-lg border border-sky-100 bg-white p-3">
                           <p className="font-bold text-slate-950">{tour.leader || tour.name} <span className="font-normal text-slate-600">· Invoice {tour.invoice}</span></p>
                           <p className="mt-2"><span className="font-semibold">Package:</span> {getTourPackageLabel(booked.packageId)}</p>
                           <p className="mt-1"><span className="font-semibold">Package activities:</span> {booked.included.join(", ") || "None recorded"}</p>
