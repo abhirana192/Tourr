@@ -1949,7 +1949,8 @@ export default function Arrival() {
         date: day.date,
         timings: activity.timings.filter(Boolean),
       })));
-      const bookedNames = [...new Set([...booked.included, ...booked.added])];
+      const bookedNames = [...new Set([...booked.included, ...booked.added])]
+        .filter((name) => !/^(?:winter\s+gears?|[BYMP]\s*-\s)/i.test(name.trim()));
 
       return {
         tour,
