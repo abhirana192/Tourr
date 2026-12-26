@@ -319,6 +319,7 @@ const TOUR_ACTIVITY_OPTIONS = INVOICE_ACTIVITY_OPTIONS
 const MEAL_VOUCHER_ACTIVITY_OPTIONS = INVOICE_ACTIVITY_OPTIONS
   .filter((activity) => /^(B|Y|MP)\s*-\s/i.test(activity))
   .sort((a, b) => a.localeCompare(b));
+const PACKAGE_INCLUDED_WINTER_GEAR = "Winter Gear – Full Set";
 const CUSTOM_ACTIVITY_VALUE = "__custom_activity__";
 const DISCOUNT_ACTIVITY_VALUE = "__discount_activity__";
 const TIP_ACTIVITY_VALUE = "__tip_activity__";
@@ -656,6 +657,15 @@ export default function Invoices() {
   const selectedTourPackage = TOUR_PACKAGES.find((entry) => entry.id === invoice.winterPackageId);
   const formatPackageTitle = (tourPackage: (typeof TOUR_PACKAGES)[number], activityChoice = "") => `${tourPackage.season === "Autumn" ? "Tour Package" : "Winter Package"} #${tourPackage.id} · ${getTourPackageDisplayName(tourPackage, activityChoice)}`;
   const selectedPackageDuration = selectedTourPackage?.durations.find((entry) => entry.id === invoice.winterPackageDurationId);
+  const packageIncludesSizedGear = Boolean(selectedTourPackage?.activities.some(isSizedGearActivity));
+  const packageGearItem = invoice.items.find((item) => item.kind === "included-activity" && isSizedGearActivity(item.activityKey || item.description));
+  const packageGearSizes = packageGearItem?.gearSize?.split(",").map((size) => size.trim()) || [];
+  const packageGearGuestCount = Math.max(1, Number(invoice.guestCount) || 1);
+  const packageGearSizesValid = !packageIncludesSizedGear || hasRequiredInvoiceGearSizes([{
+    activityKey: PACKAGE_INCLUDED_WINTER_GEAR,
+    quantity: packageGearGuestCount,
+    gearSize: packageGearItem?.gearSize || "",
+  }]);
   const packageRooms = invoice.winterPackageRooms || [];
   const packageUsesAccommodation = invoice.winterPackageAccommodation !== "No Accommodation";
   const allocatedPackageGuests = packageRooms.reduce((total, room) => total + (Number(room.guestCount) || 0), 0);
@@ -761,9 +771,14 @@ export default function Invoices() {
   };
   const updateGuestCount = (guestCount: number) => {
     updateInvoice("guestCount", guestCount);
-    let nextItems = invoice.items.map((item) =>
-      item.kind === "included-activity" ? { ...item, quantity: guestCount } : item,
-    );
+    let nextItems = invoice.items.map((item) => {
+      if (item.kind !== "included-activity") return item;
+      if (isSizedGearActivity(item.activityKey || item.description)) {
+        const sizes = (item.gearSize || "").split(",").map((size) => size.trim());
+        return { ...item, quantity: Math.max(1, guestCount), gearSize: sizes.slice(0, Math.max(1, guestCount)).join(", ") };
+      }
+      return { ...item, quantity: guestCount };
+    });
     if (selectedTourPackage && !packageUsesAccommodation && selectedPackageDuration) {
       const packageTitle = formatPackageTitle(selectedTourPackage, invoice.winterPackageActivityChoice || "");
       const packageItems = packageRoomItems([], packageTitle, selectedPackageDuration.label, invoice.winterPackageAccommodation || "", selectedTourPackage.id, selectedPackageDuration.id, invoice.items, guestCount);
@@ -841,9 +856,25 @@ export default function Invoices() {
     const savedPackageItems = returningToSavedPackage
       ? savedVersion!.items.filter((item) => item.kind === "included-activity")
       : [];
+    const packageGearItem = savedPackageItems.find((item) => isSizedGearActivity(item.activityKey || item.description))
+      || invoice.items.find((item) => item.kind === "included-activity" && isSizedGearActivity(item.activityKey || item.description));
+    const packageIncludesSizedGear = tourPackage.activities.some(isSizedGearActivity);
+    const packageIncludedActivities: InvoiceItem[] = [
+      ...savedPackageItems.filter((item) => !isSizedGearActivity(item.activityKey || item.description)).map((item) => ({ ...item, quantity: guestCount })),
+      ...(packageIncludesSizedGear ? [{
+        id: packageGearItem?.id || newId(),
+        description: PACKAGE_INCLUDED_WINTER_GEAR,
+        quantity: Math.max(1, guestCount),
+        unitPrice: 0,
+        discount: 0,
+        kind: "included-activity" as const,
+        activityKey: PACKAGE_INCLUDED_WINTER_GEAR,
+        gearSize: packageGearItem?.gearSize || "",
+      }] : []),
+    ];
     const packageItems: InvoiceItem[] = [
       ...packageRoomItems(rooms, packageTitle, duration.label, accommodation, tourPackage.id, duration.id, invoice.items, guestCount),
-      ...savedPackageItems.map((item) => ({ ...item, quantity: guestCount })),
+      ...packageIncludedActivities,
     ];
     const customItems = invoice.items.filter((item) =>
       item.kind === "custom" || (!item.kind && item.description.trim()),
@@ -870,6 +901,25 @@ export default function Invoices() {
       : `${packageTitle} · ${duration.label}\nIncluded activities: ${[...tourPackage.activities, ...(activityChoice ? [activityChoice] : [])].join(", ")}`;
     updateItemsAndActivityDescription([...packageItems, ...customItems], withGuestCount(packageDescription, guestCount), guestCount);
   };
+  const updatePackageGearSize = (index: number, size: string) => {
+    const sizes = Array.from({ length: packageGearGuestCount }, (_, guestIndex) => packageGearSizes[guestIndex] || "");
+    sizes[index] = size;
+    const gearItem: InvoiceItem = {
+      id: packageGearItem?.id || newId(),
+      description: PACKAGE_INCLUDED_WINTER_GEAR,
+      quantity: packageGearGuestCount,
+      unitPrice: 0,
+      discount: 0,
+      kind: "included-activity",
+      activityKey: PACKAGE_INCLUDED_WINTER_GEAR,
+      gearSize: sizes.join(", "),
+    };
+    updateItemsAndActivityDescription([
+      ...invoice.items.filter((item) => item.id !== packageGearItem?.id),
+      gearItem,
+    ]);
+  };
+
   const updatePackageRooms = (rooms: TourPackageRoom[]) => {
     if (!packageUsesAccommodation) return;
     updateInvoice("winterPackageRooms", rooms);
@@ -1000,6 +1050,10 @@ export default function Invoices() {
     }
     if (selectedTourPackage && !packageRoomRatesValid) {
       toast.error("A package rate is unavailable for one or more room choices.");
+      return null;
+    }
+    if (!packageGearSizesValid) {
+      toast.error("Enter one winter gear size for each guest included in the package");
       return null;
     }
     if (!hasRequiredInvoiceGearSizes(invoice.items)) {
@@ -2536,6 +2590,20 @@ export default function Invoices() {
               <label className="text-xs font-semibold">Pax
                 <Input aria-label="Pax" className="mt-1 h-8 w-full bg-white text-xs font-normal" type="number" min="1" value={invoice.guestCount || ""} onChange={(event) => updateGuestCount(invoiceNumberValue(event.currentTarget))} />
               </label>
+              {packageIncludesSizedGear && <div className="sm:col-span-2 rounded border border-sky-200 bg-white p-2">
+                <div className="mb-2">
+                  <p className="text-xs font-semibold text-slate-800">Winter gear sizes · included in package</p>
+                  <p className="text-[10px] text-slate-500">Enter one size per guest. This is saved for staff and does not appear on the invoice or quotation.</p>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {Array.from({ length: packageGearGuestCount }, (_, index) => {
+                    const guestName = index === 0 ? invoice.customerName.trim() : invoice.tourDetails?.members?.[index - 1]?.trim();
+                    return <label key={index} className="text-[11px] font-semibold text-slate-700">{guestName || `Guest ${index + 1}`}
+                      <Input aria-label={`Winter gear size for guest ${index + 1}`} className="mt-1 h-8 bg-white text-xs font-normal" value={packageGearSizes[index] || ""} onChange={(event) => updatePackageGearSize(index, event.target.value)} placeholder="Enter size" />
+                    </label>;
+                  })}
+                </div>
+              </div>}
               {selectedTourPackage && packageUsesAccommodation && <div className="sm:col-span-2 rounded border border-slate-200 bg-white p-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>

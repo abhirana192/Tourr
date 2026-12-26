@@ -15,6 +15,13 @@ describe("invoice gear sizes", () => {
     expect(hasRequiredInvoiceGearSizes([{ activityKey: "Parka", quantity: 0 }])).toBe(true);
   });
 
+  it("requires and saves sizes for package-included winter gear internally", () => {
+    const includedGear = { kind: "included-activity", activityKey: "Winter Gear – Full Set", quantity: 2 };
+    expect(hasRequiredInvoiceGearSizes([includedGear])).toBe(false);
+    expect(hasRequiredInvoiceGearSizes([{ ...includedGear, gearSize: "M, L" }])).toBe(true);
+    expect(invoiceGearNotes([{ ...includedGear, gearSize: "M, L" }])).toBe("Winter Gear – Full Set: M, L");
+  });
+
   it("creates internal tour notes without adding them to invoice descriptions", () => {
     expect(invoiceGearNotes([
       { description: "Parka", quantity: 1, gearSize: "XL" },
