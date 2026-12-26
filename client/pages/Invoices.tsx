@@ -1897,7 +1897,7 @@ export default function Invoices() {
     <main className="invoice-page min-h-[calc(100vh-72px)] bg-sky-50 px-4 pt-3 pb-6 sm:px-6">
       <style>{`
         body:has(.invoice-page) { background-color: #f0f9ff; }
-        .invoice-paper { width: min(100%, 960px); margin: 0 auto; padding: 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
+        .invoice-paper { box-sizing: border-box; width: min(100%, 960px); margin: 0 auto; padding: 20px; background: white; color: #171717; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
         .invoice-field { min-width: 0; width: 100%; border: 1px solid transparent; background: transparent; padding: 1px 3px; color: inherit; font: inherit; outline: none; }
         .invoice-field:hover, .invoice-field:focus { border-color: #aab7c6; background: #f8fafc; }
         .invoice-item-description { display: block; box-sizing: border-box; height: auto; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; resize: vertical; }
@@ -1924,7 +1924,8 @@ export default function Invoices() {
         .invoice-workspace-rail { border-color: #dce4ed; box-shadow: 0 8px 24px rgba(15, 35, 55, .045); }
         .invoice-workspace-rail nav button { min-height: 44px; }
         .invoice-workspace-summary > section { border-color: #dce4ed; box-shadow: 0 8px 24px rgba(15, 35, 55, .045); }
-        .invoice-workspace-main { min-width: 0; }
+        .invoice-workspace-main { min-width: 0; width: 100%; }
+        .invoice-table-scroll { max-width: 100%; min-width: 0; }
         .invoice-workspace .invoice-paper { width: 100%; border: 1px solid #dce4ed; border-radius: 14px; padding: 28px; box-shadow: 0 14px 40px rgba(15, 35, 55, .08); }
         .invoice-workspace .invoice-field:hover, .invoice-workspace .invoice-field:focus { border-color: #7dd3fc; background: #f0f9ff; }
         .invoice-page > .invoice-toolbar header { border-color: #dce4ed; box-shadow: 0 8px 24px rgba(15, 35, 55, .045); }
@@ -1933,7 +1934,8 @@ export default function Invoices() {
         @media (max-width: 1380px) { .invoice-workspace { grid-template-columns: 188px minmax(0, 1fr) 250px; gap: 14px; } .invoice-workspace .invoice-paper { padding: 22px; } }
         @media (max-width: 1120px) { .invoice-workspace { grid-template-columns: minmax(0, 1fr) 250px; } .invoice-workspace-rail { position: static; grid-column: 1 / -1; max-height: none; } .invoice-workspace-rail nav { display: flex; overflow-x: auto; } }
         @media (max-width: 820px) { .invoice-home-workspace, .invoice-workspace { grid-template-columns: minmax(0, 1fr); } .invoice-workspace-rail, .invoice-workspace-summary { position: static; grid-column: auto; max-height: none; } .invoice-workspace-rail nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .invoice-workspace .invoice-paper { padding: 18px; } }
-        @media (max-width: 520px) { .invoice-workspace-rail nav { grid-template-columns: 1fr; } .invoice-home-workspace { gap: 14px; } }
+        @media (max-width: 700px) { .invoice-table-scroll { overflow-x: auto; overscroll-behavior-x: contain; } .invoice-table-scroll .invoice-table { min-width: 520px; } .invoice-summary-grid { grid-template-columns: minmax(0, 1fr) !important; } }
+        @media (max-width: 520px) { .invoice-workspace-rail nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } .invoice-workspace-rail nav button { min-width: 0; justify-content: flex-start; padding: 8px; } .invoice-workspace-rail { padding: 12px; } .invoice-home-workspace { gap: 14px; } .invoice-workspace .invoice-paper { padding: 12px; } }
         .invoice-terms-page { display: none; }
         @media (max-width: 700px) { .invoice-paper { padding: 16px; } .invoice-head { grid-template-columns: 1fr !important; align-items: start; gap: 16px; } }
         @media print {
@@ -1942,6 +1944,7 @@ export default function Invoices() {
           body * { visibility: hidden !important; }
           #invoice-print-root, #invoice-print-root * { visibility: visible !important; }
           .invoice-page { min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: white !important; }
+          .invoice-table-scroll { overflow: visible !important; }
           #invoice-print-root { position: static; width: 100%; margin: 0; }
           #invoice-paper { position: static; box-sizing: border-box; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; color: #1d2b36; font-size: 10px; line-height: 1.3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .invoice-toolbar, .invoice-page > style, .no-print { display: none !important; }
@@ -2115,8 +2118,8 @@ export default function Invoices() {
         </div>}
       </div>}
 
-      {documentStarted && <div className="invoice-toolbar sticky top-14 z-20 mx-auto mb-3 max-w-[1500px] bg-slate-100/95 py-2">
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
+      {documentStarted && <div className="invoice-toolbar mx-auto mb-3 max-w-[1500px]">
+        <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
           <Button variant="outline" onClick={requestHome}><Home /> Invoice desk</Button>
           {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
             Cancel preset edit
@@ -2586,7 +2589,7 @@ export default function Invoices() {
           />
           </div>
 
-          <table id="invoice-section-items" className="invoice-table mt-2 scroll-mt-28">
+          <div className="invoice-table-scroll"><table id="invoice-section-items" className="invoice-table mt-2 scroll-mt-28">
             <thead>
               <tr><th colSpan={2}>Description</th><th colSpan={2}>Period of Tour</th></tr>
               <tr><th colSpan={2} className="!bg-white">Details</th><th className="!bg-white">Arrival Date</th><th className="!bg-white">Departure Date</th></tr>
@@ -2598,9 +2601,9 @@ export default function Invoices() {
                 <td className="invoice-cell text-center">{selectedPackageDuration ? <input type="text" value={invoice.periodEnd} readOnly className="invoice-field text-center text-[11px]" /> : <input type="date" value={invoice.periodEnd} onChange={(event) => updateDepartureDate(event.target.value)} className="invoice-field text-center text-[11px]" />}</td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
 
-          <table className="invoice-table mt-2">
+          <div className="invoice-table-scroll"><table className="invoice-table mt-2">
             <thead><tr><th colSpan={2}>Items</th><th>Unit</th><th>Amount (editable)</th><th>Net Amount (CAD)</th></tr></thead>
             <tbody>
               {visibleInvoiceItems.map((item) => {
@@ -2620,9 +2623,9 @@ export default function Invoices() {
                 <td colSpan={2} className="invoice-cell" /><td className="invoice-cell" />
               </tr>
             </tbody>
-          </table>
+          </table></div>
 
-          <div className="mt-0 grid grid-cols-[1.35fr_1fr]">
+          <div className="invoice-summary-grid mt-0 grid grid-cols-[1.35fr_1fr]">
             <label className="invoice-remarks-box border border-slate-600 p-1 text-[9px] font-bold">Remarks:
               <textarea value={invoice.remarks} onChange={(event) => updateInvoice("remarks", event.target.value)} className="invoice-field invoice-screen-textarea invoice-remarks mt-1 h-[42px] resize-y align-top font-normal" /><div className="invoice-print-text invoice-remarks-print mt-1">{invoice.remarks}</div>
             </label>
