@@ -1489,7 +1489,7 @@ export default function Arrival() {
 
     const guestName = selectedTour.name.replace(/\s*\(\d+\)\s*$/, "");
     const printableDayCount = Math.max(1, generateDayItinerary(selectedTour).length);
-    const printRowHeightMm = Math.max(11, Math.min(24, 105 / printableDayCount));
+    const printRowHeightMm = Math.max(12, Math.min(40, 112 / printableDayCount));
     const welcomeText = getTranslatedText("WELCOME TO YOUR ARCTIC ADVENTURE", language);
     const itineraryText = getTranslatedText("Your Itinerary", language);
     const footerText = getTranslatedText(
@@ -1900,7 +1900,7 @@ export default function Arrival() {
             }
             @media print {
               html, body { width: 100%; margin: 0; background: #fff; }
-              body { font-size: 8pt; }
+              body { min-height: 200mm; display: flex; flex-direction: column; font-size: 8pt; }
               .branding-header { margin: 0 0 2mm; padding: 0; border: 0; box-shadow: none; min-height: 0; }
               .logo-image { width: 32mm; height: 16mm; }
               .qr-codes-section { gap: 3mm; }
@@ -1910,9 +1910,9 @@ export default function Arrival() {
               .guest-title { margin-bottom: 0; font-size: 28pt; line-height: 1.05; }
               .member-list { margin-top: 1mm; color: #52677c; font-size: 9pt; line-height: 1.35; }
               .info-item { padding: 1.5mm; }
-              .schedule-section { margin: 0; }
+              .schedule-section { display: flex; flex: 1 0 auto; flex-direction: column; margin: 0; }
               .section-title { margin-bottom: 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #b8cad8; color: #142d46; font-size: 11pt; }
-              table { width: 100%; margin: 0; table-layout: fixed; box-shadow: none; }
+              table { width: 100%; height: 100%; flex: 1; margin: 0; table-layout: fixed; box-shadow: none; }
               th { padding: 2.5mm; background: #142d46; color: #fff; font-size: 9.5pt; }
               td { padding: 2.5mm; color: #20384e; font-size: 10pt; line-height: 1.35; vertical-align: top; }
               tbody tr { height: ${printRowHeightMm}mm; }
