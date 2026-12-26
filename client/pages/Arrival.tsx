@@ -1490,7 +1490,6 @@ export default function Arrival() {
     const guestName = selectedTour.name.replace(/\s*\(\d+\)\s*$/, "");
     const printableDayCount = Math.max(1, generateDayItinerary(selectedTour).length);
     const printScale = Math.min(1, 200 / (90 + printableDayCount * 22));
-    const printRowHeightMm = Math.max(8, Math.min(36, 112 / printableDayCount));
     const welcomeText = getTranslatedText("WELCOME TO YOUR ARCTIC ADVENTURE", language);
     const itineraryText = getTranslatedText("Your Itinerary", language);
     const footerText = getTranslatedText(
@@ -1900,9 +1899,10 @@ export default function Arrival() {
               line-height: 1.25;
             }
             @media print {
-              html, body { width: 100%; margin: 0; background: #fff; }
-              body { width: ${100 / printScale}%; height: ${204 / printScale}mm; min-height: ${204 / printScale}mm; overflow: hidden; display: flex; flex-direction: column; font-size: 8pt; zoom: ${printScale}; }
-              .branding-header { margin: 0 0 3mm; padding: 0 0 2mm; border: 0; border-bottom: 1px solid #b8cad8; box-shadow: none; min-height: 0; }
+              html, body { width: 291mm; height: 204mm; min-height: 204mm; max-height: 204mm; margin: 0; overflow: hidden; background: #fff; }
+              body { position: relative; font-size: 8pt; }
+              .print-page-content { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; width: ${291 / printScale}mm; height: ${204 / printScale}mm; overflow: hidden; transform: scale(${printScale}); transform-origin: top left; }
+              .branding-header { flex: 0 0 auto; margin: 0 0 3mm; padding: 0 0 2mm; border: 0; border-bottom: 1px solid #b8cad8; box-shadow: none; min-height: 0; }
               .logo-section { width: 76mm; min-height: 34mm; display: flex; align-items: center; justify-content: flex-start; }
               .logo-image { width: 72mm; height: 34mm; object-fit: contain; }
               .qr-codes-section { gap: 3mm; padding-right: 2mm; padding-left: 5mm; border-left: 1px solid #d7e2ec; }
@@ -1912,12 +1912,13 @@ export default function Arrival() {
               .guest-title { margin-bottom: 0; font-size: 26pt; line-height: 1.05; }
               .member-list { margin-top: 1mm; color: #52677c; font-size: 9pt; line-height: 1.35; }
               .info-item { padding: 1.5mm; }
-              .schedule-section { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; margin: 0; padding-top: 1mm; }
-              .section-title { margin-bottom: 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #b8cad8; color: #142d46; font-size: 11pt; }
-              table { width: 100%; height: 100%; flex: 1; margin: 0; table-layout: fixed; box-shadow: none; }
+              .schedule-section { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; margin: 0; padding-top: 1mm; overflow: hidden; }
+              .section-title { flex: 0 0 auto; margin-bottom: 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #b8cad8; color: #142d46; font-size: 11pt; }
+              .schedule-section table { width: 100%; height: 100%; flex: 1 1 0; margin: 0; table-layout: fixed; box-shadow: none; }
+              .schedule-section tbody { height: 100%; }
+              .schedule-section tbody tr { height: ${100 / printableDayCount}%; }
               th { padding: 2.5mm; background: #142d46; color: #fff; font-size: 9.5pt; }
               td { padding: 2.5mm; color: #20384e; font-size: 10pt; line-height: 1.35; vertical-align: top; }
-              tbody tr { height: ${printRowHeightMm}mm; }
               td:first-child { font-size: 10.5pt; }
               td:first-child div + div { margin-top: 1.5mm !important; color: #52677c; font-size: 9pt !important; }
               th:first-child, td:first-child { width: 12%; }
@@ -1937,6 +1938,7 @@ export default function Arrival() {
           </style>
         </head>
         <body>
+          <main class="print-page-content">
           <div class="branding-header">
             <div class="logo-and-qr-wrapper">
               <div class="logo-section">
@@ -1981,6 +1983,7 @@ export default function Arrival() {
             ${footerText}
           </div>
           ${welcomePoliciesHtml}
+          </main>
         </body>
       </html>
     `;
@@ -1997,10 +2000,6 @@ export default function Arrival() {
     }));
     await Promise.race([printImagesReady, new Promise((resolve) => window.setTimeout(resolve, 5000))]);
     await printWindow.document.fonts.ready;
-    printWindow.document.body.style.zoom = String(printScale);
-    printWindow.document.body.style.width = `${100 / printScale}%`;
-    printWindow.document.body.style.height = `${204 / printScale}mm`;
-    printWindow.document.body.style.minHeight = `${204 / printScale}mm`;
     printWindow.focus();
     printWindow.print();
   };
