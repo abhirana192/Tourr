@@ -2118,8 +2118,8 @@ export default function Invoices() {
         </div>}
       </div>}
 
-      {documentStarted && <div className="invoice-toolbar mx-auto mb-3 max-w-[1500px]">
-        <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
+      {documentStarted && <div className="invoice-toolbar sticky top-14 z-20 mx-auto mb-3 max-w-[1500px] bg-slate-100/95 py-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
           <Button variant="outline" onClick={requestHome}><Home /> Invoice desk</Button>
           {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
             Cancel preset edit
@@ -2141,23 +2141,23 @@ export default function Invoices() {
           </Button>}
           {isEditingSavedDocument && !readOnlyMode && !documentSaved && <Button type="button" variant="outline" onClick={() => setUndoAllChangesOpen(true)} className="ml-auto border-amber-400 text-amber-950 hover:bg-amber-100">Undo all changes</Button>}
         </div>
-        {!loading && <section className={`mx-auto mt-2 flex max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${readOnlyMode ? "border-amber-400 bg-amber-50" : documentSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
-          <div>
-            <p className={`text-xs font-semibold uppercase tracking-wide ${readOnlyMode ? "text-amber-950" : documentSaved ? "text-emerald-800" : "text-amber-900"}`}>
-              {readOnlyMode && <span className="mr-2 rounded-full bg-amber-200 px-2 py-1 font-extrabold">VIEW ONLY</span>}
-              {readOnlyMode ? `Viewing saved ${documentLabel.toLowerCase()} · ${invoice.customerName || "Customer"}` : isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
-            </p>
-            <p className="mt-1 text-sm text-slate-700">
-              {readOnlyMode ? "This document is view-only. Select “Switch to edit” above to make changes." : documentSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {documentSaved
-              ? <span className="rounded-full bg-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-950">NO UNSAVED CHANGES</span>
-              : <button type="button" onClick={() => setChangeReviewOpen(true)} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950 underline decoration-amber-700 underline-offset-2 hover:bg-amber-300">UNSAVED CHANGES · REVIEW</button>}
-          </div>
-        </section>}
       </div>}
+      {documentStarted && !loading && <section className={`invoice-toolbar mx-auto mb-3 flex w-full max-w-[960px] flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${readOnlyMode ? "border-amber-400 bg-amber-50" : documentSaved ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
+        <div>
+          <p className={`text-xs font-semibold uppercase tracking-wide ${readOnlyMode ? "text-amber-950" : documentSaved ? "text-emerald-800" : "text-amber-900"}`}>
+            {readOnlyMode && <span className="mr-2 rounded-full bg-amber-200 px-2 py-1 font-extrabold">VIEW ONLY</span>}
+            {readOnlyMode ? `Viewing saved ${documentLabel.toLowerCase()} · ${invoice.customerName || "Customer"}` : isEditingSavedDocument ? `Editing saved ${documentLabel.toLowerCase()} · ${invoice.customerName || "Customer"}` : `Editing new ${documentLabel.toLowerCase()}`}
+          </p>
+          <p className="mt-1 text-sm text-slate-700">
+            {readOnlyMode ? "This document is view-only. Select “Switch to edit” above to make changes." : documentSaved ? "No unsaved changes. This matches the last saved version." : isEditingSavedDocument ? "Changes detected since the last save. Review your edits, additions, and removals, then save to keep them." : `New unsaved draft. Save this ${documentLabel.toLowerCase()} to keep your changes.`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {documentSaved
+            ? <span className="rounded-full bg-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-950">NO UNSAVED CHANGES</span>
+            : <button type="button" onClick={() => setChangeReviewOpen(true)} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950 underline decoration-amber-700 underline-offset-2 hover:bg-amber-300">UNSAVED CHANGES · REVIEW</button>}
+        </div>
+      </section>}
 
       <Dialog open={activityPickerOpen} onOpenChange={(open) => { setActivityPickerOpen(open); if (!open) { setActivityEditItemId(""); setSelectedActivityKeys([]); } }}>
         <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
