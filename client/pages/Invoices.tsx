@@ -2115,7 +2115,7 @@ export default function Invoices() {
         </div>}
       </div>}
 
-      {documentStarted && <div className="invoice-toolbar sticky top-0 z-40 mx-auto mb-3 max-w-[1500px] bg-slate-100/95 py-2">
+      {documentStarted && <div className="invoice-toolbar sticky top-14 z-20 mx-auto mb-3 max-w-[1500px] bg-slate-100/95 py-2">
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
           <Button variant="outline" onClick={requestHome}><Home /> Invoice desk</Button>
           {editingPresetId && <Button variant="outline" onClick={() => { setEditingPresetId(""); setDocumentStarted(false); setInvoice(createEmptyInvoice("quotation")); setPresetName(""); }}>
