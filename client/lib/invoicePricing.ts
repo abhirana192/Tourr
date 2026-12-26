@@ -19,7 +19,7 @@ export const INVOICE_PRICE_CATALOG: InvoicePriceEntry[] = [
   { description: "Snowshoeing & Snowmobile Sledding", duration: "1.5 hrs", beforeGst: 125 },
   { description: "Winter Gear – Full Set", duration: "3 Days / 2 Nights", beforeGst: 80 },
   { description: "Winter Gear – Full Set", duration: "4 Days / 3 Nights", beforeGst: 120 },
-  { description: "Winter Gear – Full Set", duration: "8 Days / 4 Nights", beforeGst: 150 },
+  { description: "Winter Gear – Full Set", duration: "5 Days / 4 Nights", beforeGst: 150 },
   { description: "Winter Gear – Additional Set", duration: "Per night", beforeGst: 40 },
   { description: "Parka", duration: "Per day", beforeGst: 30 },
   { description: "Snow Pants", duration: "Per day", beforeGst: 15 },

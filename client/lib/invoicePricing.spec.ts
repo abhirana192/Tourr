@@ -10,6 +10,7 @@ describe("invoice price catalog", () => {
 
   it("keeps winter gear duration prices distinct", () => {
     const fullSets = INVOICE_PRICE_CATALOG.filter((entry) => entry.description === "Winter Gear – Full Set");
+    expect(fullSets.map((entry) => entry.duration)).toEqual(["3 Days / 2 Nights", "4 Days / 3 Nights", "5 Days / 4 Nights"]);
     expect(fullSets.map((entry) => getInvoiceSuggestedPrice(getInvoiceActivityValue(entry)))).toEqual([80, 120, 150]);
   });
 

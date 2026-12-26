@@ -1751,7 +1751,7 @@ export default function Invoices() {
       const description = isCustom ? customActivityName.trim() : newActivityKey;
       if (!description) return;
       if (isSizedGearActivity(newActivityKey) && !activityGearSizes[newActivityKey]?.trim()) {
-        toast.error("Enter the gear size before adding this activity");
+        toast.error("Enter one gear size per quantity before adding this activity");
         return;
       }
       updateActivityItem(activityEditItemId, newActivityKey, isCustom ? description : "", activityGearSizes[newActivityKey] || "");
@@ -1764,7 +1764,7 @@ export default function Invoices() {
         .filter((activity) => activity.description);
       if (!activities.length) return;
       if (activities.some(({ activityKey }) => isSizedGearActivity(activityKey) && !activityGearSizes[activityKey]?.trim())) {
-        toast.error("Enter a size for each selected gear item");
+        toast.error("Enter one size per quantity for each selected gear item");
         return;
       }
       const newItems = activities.map(({ activityKey, description }) => {
@@ -1842,9 +1842,10 @@ export default function Invoices() {
   );
   const selectedSizedGear = (activityEditItemId ? [newActivityKey] : selectedActivityKeys).filter(isSizedGearActivity);
   const editingActivityItem = invoice.items.find((item) => item.id === activityEditItemId);
+  const activityGearQuantity = editingActivityItem?.quantity ?? Math.max(1, Number(invoice.guestCount) || 1);
   const missingGearSizes = selectedSizedGear.some((activityKey) => !hasRequiredInvoiceGearSizes([{
     activityKey,
-    quantity: editingActivityItem?.quantity ?? Math.max(1, Number(invoice.guestCount) || 1),
+    quantity: activityGearQuantity,
     gearSize: activityGearSizes[activityKey] || "",
   }]));
   const renderActivityOption = (value: string, title: string, details: string) => {
@@ -2176,8 +2177,10 @@ export default function Invoices() {
           <div className="min-h-0 flex-1 overflow-y-auto">
             {visibleActivityOptions.length > 0 ? visibleActivityOptions.map((option) => renderActivityOption(option.value, option.title, option.details)) : <div className="p-8 text-center text-sm text-slate-500">No matches in {activityCategoryTabs.find((tab) => tab.value === activityCategory)?.label.toLowerCase()}. Try another category or clear your search.</div>}
           </div>
-          {selectedSizedGear.map((activityKey) => <label key={activityKey} className="border-t px-5 py-3 text-sm font-medium text-slate-700">{activityKey} sizes (one per item)
-            <Input className="mt-2" value={activityGearSizes[activityKey] || ""} onChange={(event) => setActivityGearSizes((current) => ({ ...current, [activityKey]: event.target.value }))} placeholder="Comma-separated, e.g. S, M, L" />
+          {selectedSizedGear.map((activityKey) => <label key={activityKey} className="border-t border-slate-200 bg-sky-50/60 px-5 py-3 text-sm font-medium text-slate-700">
+            <span className="block font-semibold">{activityKey}</span>
+            <span className="mt-0.5 block text-xs text-slate-500">Enter {activityGearQuantity} size{activityGearQuantity === 1 ? "" : "s"}, one for each quantity.</span>
+            <Input className="mt-2 bg-white" value={activityGearSizes[activityKey] || ""} onChange={(event) => setActivityGearSizes((current) => ({ ...current, [activityKey]: event.target.value }))} placeholder={activityGearQuantity === 1 ? "For example, M" : "Comma-separated, e.g. S, M, L"} />
           </label>)}
           {(activityEditItemId ? newActivityKey === CUSTOM_ACTIVITY_VALUE : selectedActivityKeys.includes(CUSTOM_ACTIVITY_VALUE)) && <label className="border-t px-5 py-3 text-sm font-medium text-slate-700">Custom activity name
             <Input className="mt-2" value={customActivityName} onChange={(event) => setCustomActivityName(event.target.value)} placeholder="Enter activity name" />
