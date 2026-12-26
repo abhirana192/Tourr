@@ -385,6 +385,8 @@ const HEADER_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
   Accommodation: { zh: "住宿", ja: "宿泊施設" },
   "Hotel Stay": { zh: "酒店入住", ja: "ホテル滞在" },
   "Arrival Date ARR.": { zh: "到达日期", ja: "到着日" },
+  Guests: { zh: "人数", ja: "人数" },
+  "Booking reference": { zh: "预订编号", ja: "予約番号" },
   "Planned Activities": { zh: "计划活动", ja: "予定されたアクティビティ" },
   "Hotel Stay HOTEL": { zh: "酒店入住", ja: "ホテル滞在" },
   "People pax": { zh: "人数", ja: "人数" },
@@ -1490,6 +1492,11 @@ export default function Arrival() {
     const guestName = selectedTour.name.replace(/\s*\(\d+\)\s*$/, "");
     const welcomeText = getTranslatedText("WELCOME TO YOUR ARCTIC ADVENTURE", language);
     const itineraryText = getTranslatedText("Your Itinerary", language);
+    const printItinerary = generateDayItinerary(selectedTour);
+    const arrivalDetails = extractDateAndTime(selectedTour.arrival);
+    const departureDetails = extractDateAndTime(selectedTour.departure);
+    const formatFlight = (details: FlightDetails) => [details.date, details.time, details.flight].filter(Boolean).join(" · ") || "Not set";
+    const accommodationSummary = [...new Set(printItinerary.map((day) => day.hotelStay.trim()).filter((hotel) => hotel && hotel !== "-"))].join(" · ") || selectedTour.accommodation || "Not set";
     const footerText = getTranslatedText(
       "Welcome to the Arctic! We look forward to making your stay unforgettable with authentic experiences and warm hospitality.",
       language
@@ -1502,37 +1509,21 @@ export default function Arrival() {
     ];
     const welcomePoliciesHtml = `<section class="welcome-policies"><h2>${escapeHtml(getTranslatedText("Important Policies", language))}</h2><ul>${welcomePolicyTexts.map((policy) => `<li>${escapeHtml(getTranslatedText(policy, language))}</li>`).join("")}</ul></section>`;
 
-    // Format guest name with leader and members if there are more than 2 people
-    let guestNameHTML = `<div class="guest-title">${guestName}</div>`;
-
-    // Check if we have more than 2 people and leader/members info
-    const hasLeader = selectedTour.leader && selectedTour.leader.trim();
-    const hasMembers = selectedTour.members && selectedTour.members.trim();
-
-    console.log("[Print] Tour pax:", selectedTour.pax, "Leader:", selectedTour.leader, "Members:", selectedTour.members);
-
-    if (hasLeader || hasMembers) {
-      // Show leader in big font
-      const leaderName = hasLeader ? selectedTour.leader : guestName;
-
-      // Show members in small font if available
-      let membersHTML = "";
-      if (hasMembers) {
-        const membersList = parseMemberNames(selectedTour.members).map(formatMemberFullName);
-        if (membersList.length > 0) {
-          membersHTML = `
-            <div style="margin-top: 10px; font-size: 14px; color: #666;">
-              ${membersList.map((member: string) => `<div>${member}</div>`).join("")}
-            </div>
-          `;
-        }
-      }
-
-      guestNameHTML = `
-        <div class="guest-title">${leaderName}</div>
-        ${membersHTML}
-      `;
-    }
+    const leaderName = selectedTour.leader?.trim() || guestName;
+    const memberNames = parseMemberNames(selectedTour.members).map(formatMemberFullName);
+    const guestNameHTML = `
+      <div class="guest-title">${escapeHtml(leaderName)}</div>
+      ${memberNames.length ? `<div class="member-list">${memberNames.map(escapeHtml).join(" · ")}</div>` : ""}
+    `;
+    const tripOverviewHtml = `
+      <section class="trip-overview" aria-label="Trip details">
+        <div class="trip-fact"><span>${escapeHtml(getTranslatedText("Arrival", language))}</span><strong>${escapeHtml(formatFlight(arrivalDetails))}</strong></div>
+        <div class="trip-fact"><span>${escapeHtml(getTranslatedText("Departure", language))}</span><strong>${escapeHtml(formatFlight(departureDetails))}</strong></div>
+        <div class="trip-fact"><span>${escapeHtml(getTranslatedText("Guests", language))}</span><strong>${escapeHtml(String(selectedTour.totalPax ?? selectedTour.pax))}</strong></div>
+        <div class="trip-fact"><span>${escapeHtml(getTranslatedText("Accommodation", language))}</span><strong>${escapeHtml(accommodationSummary)}</strong></div>
+        <div class="trip-fact"><span>${escapeHtml(getTranslatedText("Booking reference", language))}</span><strong>${escapeHtml(selectedTour.invoice || "—")}</strong></div>
+      </section>
+    `;
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -1924,32 +1915,36 @@ export default function Arrival() {
             @media print {
               html, body { width: 100%; margin: 0; background: #fff; }
               body { font-size: 8pt; }
-              .branding-header { margin: 0 0 3mm; padding: 0; border: 0; box-shadow: none; min-height: 0; }
-              .logo-image { width: 34mm; height: 18mm; }
+              .branding-header { margin: 0 0 2mm; padding: 0; border: 0; box-shadow: none; min-height: 0; }
+              .logo-image { width: 32mm; height: 16mm; }
               .qr-codes-section { gap: 3mm; }
-              .qr-code-image { width: 14mm; height: 14mm; }
-              .welcome-header { margin: 0 0 3mm; padding: 0 0 2mm; min-height: 0; border: 0; box-shadow: none; }
+              .qr-code-image { width: 13mm; height: 13mm; }
+              .welcome-header { margin: 0 0 2mm; padding: 0 0 2mm; min-height: 0; border: 0; border-bottom: 1px solid #d7e2ec; box-shadow: none; }
               .welcome-text { margin-bottom: 1mm; font-size: 8pt; }
-              .guest-title { margin-bottom: 0; font-size: 24pt; }
-              .booked-activities, .reservation-note { margin: 0 0 3mm; padding: 2mm 3mm; }
-              .booked-activities h2 { margin-bottom: 1mm; font-size: 9pt; }
-              .booked-activity-group { min-width: 40%; margin: 0 4mm 0 0; font-size: 8pt; }
-              .booked-activity-group ul { margin-top: 1mm; }
-              .reservation-note h2 { margin-bottom: 1mm; font-size: 8.5pt; }
-              .reservation-note p { font-size: 8pt; line-height: 1.25; }
+              .guest-title { margin-bottom: 0; font-size: 22pt; line-height: 1.05; }
+              .member-list { margin-top: 1mm; color: #52677c; font-size: 8pt; }
+              .trip-overview { display: grid; grid-template-columns: 1.15fr 1.15fr .45fr 1.5fr .75fr; gap: 2mm; margin: 0 0 3mm; }
+              .trip-fact { min-width: 0; padding: 2mm 2.5mm; border: 1px solid #d7e2ec; border-radius: 2mm; background: #f5f9fc; break-inside: avoid; }
+              .trip-fact span { display: block; margin-bottom: 1mm; color: #52677c; font-size: 6.5pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+              .trip-fact strong { display: block; overflow-wrap: anywhere; color: #142d46; font-size: 8pt; line-height: 1.2; }
               .schedule-section { margin: 0; }
-              .section-title { margin-bottom: 2mm; padding-bottom: 1mm; border-bottom-width: 1px; font-size: 11pt; }
-              table { margin: 0; table-layout: fixed; box-shadow: none; }
-              th { padding: 1.5mm; font-size: 7pt; }
-              td { padding: 1.5mm; font-size: 7pt; line-height: 1.2; }
+              .section-title { margin-bottom: 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #b8cad8; color: #142d46; font-size: 11pt; }
+              table { width: 100%; margin: 0; table-layout: fixed; box-shadow: none; }
+              th { padding: 1.5mm; background: #142d46; color: #fff; font-size: 7.5pt; }
+              td { padding: 1.5mm; color: #20384e; font-size: 7.5pt; line-height: 1.2; vertical-align: top; }
+              th:first-child, td:first-child { width: 12%; }
+              th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3), th:nth-child(4), td:nth-child(4) { width: 17%; }
+              th:nth-child(5), td:nth-child(5) { width: 20%; }
+              th:nth-child(6), td:nth-child(6) { width: 17%; }
               td .rounded.border.bg-gray-50, td .rounded.border.bg-green-50, td .rounded.border.bg-amber-50 { padding: 1mm; margin: .5mm 0; }
               .activity-box { padding: 1mm; margin: .5mm 0; }
-              .activity-timing { font-size: 6.5pt; }
-              .footer { margin: 3mm 0 0; padding: 2mm 0 0; font-size: 7pt; }
-              .welcome-policies { margin-top: 2mm; padding: 2mm 3mm; }
+              .activity-name { margin-bottom: .5mm; color: #142d46; font-size: 8pt; }
+              .activity-timing { color: #334e68; font-size: 7pt; }
+              .footer { margin: 2mm 0 0; padding: 1.5mm 0 0; font-size: 7pt; }
+              .welcome-policies { margin-top: 2mm; padding: 2mm 3mm; background: #f5f9fc; }
               .welcome-policies h2 { font-size: 8pt; }
-              .welcome-policies li { font-size: 6.8pt; }
-              tr, .activity-box, .reservation-note, .booked-activities { break-inside: avoid; page-break-inside: avoid; }
+              .welcome-policies li { font-size: 7.2pt; line-height: 1.2; }
+              tr, .activity-box, .trip-fact, .welcome-policies { break-inside: avoid; page-break-inside: avoid; }
             }
           </style>
         </head>
@@ -1990,6 +1985,7 @@ export default function Arrival() {
               </div>
             </div>
           </div>
+          ${tripOverviewHtml}
           <div class="schedule-section">
             <div class="section-title">${itineraryText}</div>
             ${tableClone.outerHTML}
