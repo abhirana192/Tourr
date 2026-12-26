@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { LogOut, Settings } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Navigation() {
@@ -54,38 +54,27 @@ export default function Navigation() {
       { label: "Email Settings", path: "/email-settings" },
     ] : []),
   ];
+  const currentPageLabel = navItems.find((item) => isActive(item.path))?.label || "Operations";
 
   return (
     <>
-      {/* Burger Button */}
-      <button
-        onClick={toggleSidebar}
-        style={{
-          position: location.pathname === "/invoices" ? "sticky" : "relative",
-          top: location.pathname === "/invoices" ? "8px" : undefined,
-          zIndex: 50,
-          width: "40px",
-          height: "40px",
-          borderRadius: "8px",
-          backgroundColor: "white",
-          border: "1px solid #e5e7eb",
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          boxShadow: "0 1px 3px rgba(0, 0, 0, 0.1)",
-          fontSize: "24px",
-          fontWeight: "bold",
-          color: "#0f172a",
-          margin: "16px",
-          userSelect: "none",
-          WebkitUserSelect: "none",
-          MozUserSelect: "none",
-          msUserSelect: "none",
-        }}
-      >
-        ☰
-      </button>
+      <header className="sticky top-0 z-30 flex h-14 w-full items-center gap-3 border-b border-slate-200 bg-white/95 px-3 shadow-sm backdrop-blur sm:px-6">
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          aria-label={isOpen ? "Close navigation" : "Open navigation"}
+          aria-expanded={isOpen}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 hover:text-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+        >
+          {isOpen ? <X size={19} /> : <Menu size={19} />}
+        </button>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 sm:text-base">Tour Manager</span>
+          <span className="text-slate-300">/</span>
+          <span className="truncate text-sm font-medium text-slate-500">{currentPageLabel}</span>
+        </div>
+        {user && <span className="ml-auto hidden max-w-52 truncate text-xs font-medium text-slate-500 sm:block">{user.name}</span>}
+      </header>
 
       {/* Sidebar Overlay */}
       {isOpen && (
