@@ -509,6 +509,24 @@ export async function searchTours(dateFrom?: string, dateTo?: string, invoice?: 
   return queryRows(database, `SELECT * FROM tours ${where} ORDER BY start_date ASC`, values).map(formatTour);
 }
 
+export async function getMealVoucherPurchasesByTourId() {
+  const database = await getDatabase();
+  const documents = queryRows<{ tour_id: string; document_json: string }>(database,
+    "SELECT tour_id, document_json FROM invoices WHERE document_type = 'invoice' AND trim(tour_id) <> ''",
+  );
+  const purchasesByTourId: Record<string, ReturnType<typeof emptyMealVoucherPurchases>> = {};
+
+  for (const { tour_id, document_json } of documents) {
+    const purchases = getMealVoucherPurchases(JSON.parse(document_json).items);
+    const total = purchasesByTourId[tour_id] ||= emptyMealVoucherPurchases();
+    total.B += purchases.B;
+    total.Y += purchases.Y;
+    total.MP += purchases.MP;
+  }
+
+  return purchasesByTourId;
+}
+
 export async function getTourById(id: string) {
   const database = await getDatabase();
   const row = queryOne(database, "SELECT * FROM tours WHERE id = ?", [id]);

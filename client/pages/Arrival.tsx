@@ -10,7 +10,7 @@ import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLanguageDialog";
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
-import { getMealVoucherIssues, mealVoucherCardCount, mealVoucherPurchasesFromDnr } from "@shared/mealVouchers";
+import { getMealVoucherIssues, mealVoucherCardCount, mealVoucherPurchasesFromDnr, type MealVoucherPurchases } from "@shared/mealVouchers";
 import { normalizeGroupId } from "@shared/api";
 import {
   formatMemberFullName,
@@ -37,6 +37,7 @@ interface Tour {
   arrival: string;
   departure: string;
   meal_voucher?: string;
+  meal_voucher_purchases?: MealVoucherPurchases;
   flight_groups?: string;
   schedule_start_date?: string;
   flightGroupId?: string;
@@ -340,8 +341,11 @@ const getTourPackageLabel = (packageId: string) => packageId
   ? `${["A", "B"].includes(packageId) ? "Tour Package" : "Winter Package"} #${packageId}`
   : "No package recorded";
 
+const getTourVoucherPurchases = (tour: Tour) =>
+  tour.meal_voucher_purchases || mealVoucherPurchasesFromDnr(tour.dnr || "");
+
 const hasMealVoucherPurchases = (tour: Tour) =>
-  mealVoucherCardCount(mealVoucherPurchasesFromDnr(tour.dnr || "")) > 0;
+  mealVoucherCardCount(getTourVoucherPurchases(tour)) > 0;
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
@@ -1213,7 +1217,7 @@ export default function Arrival() {
       "'": "&#39;",
     })[character] || character);
     const parentTour = tours.find((tour) => tour.id === tourToPrint.id) || tourToPrint;
-    const purchases = mealVoucherPurchasesFromDnr(parentTour.dnr || "");
+    const purchases = getTourVoucherPurchases(parentTour);
     if (mealVoucherCardCount(purchases) === 0) {
       toast.info("No paid meal voucher codes are saved in DNR for this tour.");
       return;
@@ -1228,7 +1232,7 @@ export default function Arrival() {
     const invoice = escapeHtml(parentTour.invoice || parentTour.group_id || "VOUCHER");
     const parentTourIndex = tours.findIndex((tour) => tour.id === parentTour.id);
     const previousVoucherCount = tours.slice(0, Math.max(0, parentTourIndex)).reduce(
-      (total, tour) => total + mealVoucherCardCount(mealVoucherPurchasesFromDnr(tour.dnr || "")),
+      (total, tour) => total + mealVoucherCardCount(getTourVoucherPurchases(tour)),
       0,
     );
     const voucherIssues = getMealVoucherIssues(purchases, getTourMealVoucherDates(parentTour), {

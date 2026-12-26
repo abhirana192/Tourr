@@ -3,6 +3,7 @@ import {
   createTour as createTourInSqlite,
   deleteTour as deleteTourInSqlite,
   getTourById as getTourByIdInSqlite,
+  getMealVoucherPurchasesByTourId,
   saveSchedule as saveScheduleInSqlite,
   saveFlightGroups as saveFlightGroupsInSqlite,
   searchTours,
@@ -38,8 +39,14 @@ export const getTours: RequestHandler = async (req, res) => {
       name || undefined
     );
 
-    console.log(`[getTours] Returning ${tours.length} tours`);
-    res.json(tours);
+    const mealVoucherPurchasesByTourId = await getMealVoucherPurchasesByTourId();
+    const toursWithMealVoucherPurchases = tours.map((tour) => ({
+      ...tour,
+      meal_voucher_purchases: mealVoucherPurchasesByTourId[tour.id],
+    }));
+
+    console.log(`[getTours] Returning ${toursWithMealVoucherPurchases.length} tours`);
+    res.json(toursWithMealVoucherPurchases);
   } catch (error) {
     console.error("Error fetching tours:", error);
     res.status(500).json({ error: "Failed to fetch tours" });
