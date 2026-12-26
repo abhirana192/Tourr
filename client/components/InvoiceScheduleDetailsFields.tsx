@@ -239,7 +239,7 @@ export function InvoiceScheduleDetailsFields({ details, guestCount, groupTours, 
       </section>}
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
-        <h4 className="mb-4 text-sm font-semibold text-slate-900">{hideAccommodation ? "5." : "6."} Schedule notes</h4>
+        <h4 className="mb-4 text-sm font-semibold text-slate-900">{hideAccommodation ? "3." : "4."} Schedule notes</h4>
         <label className="block text-sm font-medium text-slate-700">Remarks<textarea className="mt-2 min-h-24 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm font-normal" value={details.remarks} onChange={(event) => onChange({ remarks: event.target.value })} /></label>
       </section>
     </div>
