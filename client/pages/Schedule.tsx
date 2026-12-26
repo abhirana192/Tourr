@@ -238,6 +238,15 @@ const getHotelStaySummary = (tour: Tour) => {
   return tour.accommodation || "-";
 };
 
+const formatGearNotes = (value: string) => value.trim()
+  ? value.split(";").map((note) => {
+    const separator = note.indexOf(":");
+    return separator < 0
+      ? note.trim()
+      : `${note.slice(0, separator).trim()} · Sizes: ${note.slice(separator + 1).trim()}`;
+  }).join("; ")
+  : "-";
+
 const paymentStatus = (value?: string | null, paidAmount = 0) => {
   const payment = String(value ?? "").trim();
   if (!payment) return "-";
@@ -912,7 +921,7 @@ export default function Schedule() {
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getTourFlightDetails(tour, "arrival"))}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getTourFlightDetails(tour, "departure"))}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(getHotelStaySummary(tour))}</td>
-          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${tour.gears}</td>
+          <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc;">${escapeHtml(formatGearNotes(tour.gears || ""))}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.snowshoe}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.nlt}</td>
           <td style="padding: 4px; font-size: 9px; border: 1px solid #ccc; text-align: center;">${tour.city_tour}</td>
@@ -1060,7 +1069,7 @@ export default function Schedule() {
   const handleConfirmExportExcel = async () => {
     const XLSX = await import("xlsx-js-style");
     const headers = [
-      "BOOKED", "INV", "LANG", "FIRST NAME", "LAST NAME", "EMAIL", "PAX", "MEMBERS", "GRP", "DNR", "T/D", "AGT", "ARR", "DEP", "HOTEL STAYS", "Gears", "Snowshoe",
+      "BOOKED", "INV", "LANG", "FIRST NAME", "LAST NAME", "EMAIL", "PAX", "MEMBERS", "GRP", "DNR", "T/D", "AGT", "ARR", "DEP", "HOTEL STAYS", "GEAR / SIZE", "Snowshoe",
       "Aurora Viewing", "City Tour", "Cameron Fall Hiking", "Ice Fishing", "Dog Sledging", "Snowmobile", "Ice Lake Tour", "Aurora Village", "PAY", "RES#", "RMK", "STATUS",
     ];
     const rows = exportPreviewTours.map((tour) => {
@@ -1086,7 +1095,7 @@ export default function Schedule() {
         tour.arrival,
         tour.departure,
         getHotelStaySummary(tour),
-        tour.gears,
+        formatGearNotes(tour.gears || ""),
         tour.snowshoe,
         activityCell("nlt"),
         activityCell("city_tour"),
@@ -1339,7 +1348,7 @@ export default function Schedule() {
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-12 whitespace-nowrap">ARR</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-yellow-100 border-r border-gray-400 min-w-12 whitespace-nowrap">DEP</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-cyan-100 border-r border-gray-400 min-w-14 whitespace-nowrap">HOTEL STAYS</th>
-                    <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-cyan-100 border-r border-gray-400 min-w-16 whitespace-nowrap">Gears</th>
+                    <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-cyan-100 border-r border-gray-400 min-w-24 whitespace-nowrap">GEAR / SIZE</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-green-100 border-r border-gray-400 min-w-14 whitespace-nowrap">Snowshoe</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-blue-100 border-r border-gray-400 min-w-20 whitespace-nowrap">Aurora Viewing</th>
                     <th className="px-1 py-1 text-left text-[10px] font-bold text-gray-700 bg-blue-100 border-r border-gray-400 min-w-16 whitespace-nowrap">City Tour</th>
@@ -1397,7 +1406,7 @@ export default function Schedule() {
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{getTourFlightDetails(tour, "arrival")}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{getTourFlightDetails(tour, "departure")}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-14 whitespace-nowrap">{getHotelStaySummary(tour)}</td>
-                      <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-12 whitespace-nowrap">{tour.gears}</td>
+                      <td className="px-2 py-1 text-[10px] text-gray-900 border-r border-gray-300 min-w-40 whitespace-normal break-words leading-relaxed" title={tour.gears || undefined}>{formatGearNotes(tour.gears || "")}</td>
                       <td className="px-1 py-1 text-[10px] text-gray-900 border-r border-gray-300 text-center min-w-10 whitespace-nowrap">{tour.snowshoe}</td>
                       {(() => {
                         const nltDetails = getActivityDetails(tour, "nlt");
