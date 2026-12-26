@@ -1,7 +1,7 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AlertCircle, ArrowLeft, Edit2, RotateCcw, Printer, FileSpreadsheet } from "lucide-react";
+import { AlertCircle, ArrowLeft, Edit2, RotateCcw, Printer, FileSpreadsheet, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -2058,30 +2058,43 @@ export default function Arrival() {
   };
 
   return (
-    <div className="welcome-sheet min-h-screen bg-slate-50 flex flex-col px-4 py-3 sm:px-6 sm:py-5">
+    <div className="welcome-sheet min-h-screen bg-slate-50 px-3 py-4 sm:px-6 sm:py-6">
       <style>{`
-        body:has(.welcome-sheet) { background-color: #f8fafc; }
-        .welcome-sheet { color: #0f172a; }
-        .welcome-sheet .bg-gray-50, .welcome-sheet .bg-gray-100 { background-color: #f8fafc; }
-        .welcome-sheet .bg-gray-800 { background-color: #0f172a; }
-        .welcome-sheet .bg-blue-50, .welcome-sheet .bg-green-50, .welcome-sheet .bg-amber-50, .welcome-sheet .bg-purple-50, .welcome-sheet .bg-emerald-50 { background-color: #f0f9ff; }
-        .welcome-sheet .border-gray-200, .welcome-sheet .border-gray-300, .welcome-sheet .border-gray-400, .welcome-sheet .border-blue-200, .welcome-sheet .border-green-200, .welcome-sheet .border-amber-200 { border-color: #bae6fd; }
-        .welcome-sheet .bg-blue-600, .welcome-sheet .bg-blue-700, .welcome-sheet .bg-green-600, .welcome-sheet .bg-purple-600, .welcome-sheet .bg-amber-600, .welcome-sheet .bg-emerald-700, .welcome-sheet .bg-rose-700, .welcome-sheet .bg-gray-500 { background-color: #0284c7; color: white; }
-        .welcome-sheet .bg-blue-600:hover, .welcome-sheet .bg-blue-700:hover, .welcome-sheet .bg-green-600:hover, .welcome-sheet .bg-purple-600:hover, .welcome-sheet .bg-amber-600:hover, .welcome-sheet .bg-emerald-700:hover, .welcome-sheet .bg-rose-700:hover, .welcome-sheet .bg-gray-500:hover { background-color: #0369a1; }
-        .welcome-sheet .text-gray-900, .welcome-sheet .text-gray-800 { color: #0f172a; }
-        .welcome-sheet .text-gray-700 { color: #334155; }
-        .welcome-sheet .text-blue-700, .welcome-sheet .text-blue-800, .welcome-sheet .text-green-700, .welcome-sheet .text-amber-700 { color: #0369a1; }
-        .welcome-sheet input:focus, .welcome-sheet textarea:focus { border-color: #38bdf8; outline-color: #38bdf8; }
-        .welcome-sheet .welcome-header, .welcome-sheet .welcome-search, .welcome-sheet .welcome-content { border-color: #dbeafe; box-shadow: 0 8px 24px rgba(15, 35, 55, .05); }
-        .welcome-sheet .welcome-header { border-radius: 0; background: rgba(255, 255, 255, .95); padding: 12px 24px; }
-        .welcome-sheet .welcome-content { border-radius: 16px; }
+        body:has(.welcome-sheet) { background: #f2f6fa; }
+        .welcome-sheet { color: #14263d; background: radial-gradient(ellipse at 10% 0%, rgba(186, 230, 253, .3), transparent 34%), #f2f6fa; }
+        .welcome-sheet .welcome-header, .welcome-sheet .welcome-search, .welcome-sheet .welcome-content { border-color: #d8e2ec; box-shadow: 0 12px 32px rgba(18, 38, 61, .055); }
+        .welcome-sheet .welcome-header { border: 1px solid #d8e2ec; border-radius: 18px; background: rgba(255,255,255,.96); padding: 14px 18px; }
+        .welcome-sheet .welcome-search { border-radius: 18px; }
+        .welcome-sheet .welcome-content { border-radius: 20px; }
+        .welcome-sheet input, .welcome-sheet select, .welcome-sheet textarea { border-color: #cbd7e2; border-radius: 10px; }
+        .welcome-sheet input:focus, .welcome-sheet textarea:focus, .welcome-sheet select:focus { border-color: #0284c7; outline-color: #0284c7; }
+        .welcome-sheet .bg-gray-50, .welcome-sheet .bg-gray-100 { background-color: #f7f9fc; }
+        .welcome-sheet .bg-gray-800 { background-color: #142d46; }
+        .welcome-sheet .bg-blue-50, .welcome-sheet .bg-green-50, .welcome-sheet .bg-amber-50, .welcome-sheet .bg-purple-50, .welcome-sheet .bg-emerald-50 { background-color: #eff8fc; }
+        .welcome-sheet .border-gray-200, .welcome-sheet .border-gray-300, .welcome-sheet .border-gray-400, .welcome-sheet .border-blue-200, .welcome-sheet .border-green-200, .welcome-sheet .border-amber-200 { border-color: #d7e2ec; }
+        .welcome-sheet .bg-blue-600, .welcome-sheet .bg-blue-700, .welcome-sheet .bg-green-600, .welcome-sheet .bg-purple-600, .welcome-sheet .bg-amber-600, .welcome-sheet .bg-emerald-700, .welcome-sheet .bg-rose-700, .welcome-sheet .bg-gray-500 { background-color: #087eaa; color: white; }
+        .welcome-sheet .bg-blue-600:hover, .welcome-sheet .bg-blue-700:hover, .welcome-sheet .bg-green-600:hover, .welcome-sheet .bg-purple-600:hover, .welcome-sheet .bg-amber-600:hover, .welcome-sheet .bg-emerald-700:hover, .welcome-sheet .bg-rose-700:hover, .welcome-sheet .bg-gray-500:hover { background-color: #076b91; }
+        .welcome-sheet .text-gray-900, .welcome-sheet .text-gray-800 { color: #14263d; }
+        .welcome-sheet .text-gray-700 { color: #40566d; }
+        .welcome-sheet .text-blue-700, .welcome-sheet .text-blue-800, .welcome-sheet .text-green-700, .welcome-sheet .text-amber-700 { color: #087eaa; }
+        .welcome-sheet .welcome-content > div:first-child { background: linear-gradient(135deg, #fbfdff 0%, #eff6fb 100%); }
+        .welcome-sheet table { border-color: #d7e2ec; }
+        .welcome-sheet thead tr { background: #142d46; }
+        .welcome-sheet thead th { border-color: #304a63; letter-spacing: .02em; }
+        .welcome-sheet tbody tr, .welcome-sheet tbody td { border-color: #e1e8ef; }
+        .welcome-sheet button { transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+        .welcome-sheet button:focus-visible { outline: 3px solid rgba(14, 165, 233, .28); outline-offset: 2px; }
+        @media (max-width: 640px) {
+          .welcome-sheet .welcome-header, .welcome-sheet .welcome-search, .welcome-sheet .welcome-content { border-radius: 15px; }
+          .welcome-sheet .welcome-header { padding: 13px 14px; }
+        }
       `}</style>
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-5">
-        <div className="welcome-header sticky top-0 z-30 -mx-4 flex items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="mx-auto flex w-full max-w-[1480px] flex-col gap-5">
+        <div className="welcome-header sticky top-2 z-30 flex items-center justify-between gap-4 backdrop-blur">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-700">Tour Manager · Guest Services</p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Welcome Sheet</h1>
-            <p className="hidden text-sm text-slate-600 sm:block">Find a guest, review their details, and manage the itinerary.</p>
+            <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-sky-800"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Guest operations</p>
+            <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Welcome Sheet</h1>
+            <p className="hidden text-sm text-slate-600 sm:block">Guest details, arrival plans, and day-by-day itinerary.</p>
           </div>
           {searchParams.get("from") === "schedule" && (
             <Button variant="outline" onClick={() => navigate("/schedule", { state: location.state })} className="shrink-0 border-sky-200 text-sky-800 hover:bg-sky-50">
@@ -2091,35 +2104,40 @@ export default function Arrival() {
         </div>
 
         <section className="welcome-search rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="mb-3 flex items-center gap-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-sky-800">1</span>
+          <div className="mb-4 flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-800 text-xs font-bold tracking-wide text-white">01</span>
             <div>
               <h2 className="text-sm font-bold text-slate-950">Find a guest</h2>
               <p className="text-xs text-slate-500">Search by guest name, invoice, or shared Group ID.</p>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <div>
+            <div className="relative">
               <label className="sr-only" htmlFor="welcome-guest-search">Search guests</label>
+              <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <Input
                 id="welcome-guest-search"
                 type="text"
                 placeholder="Type a name, invoice, or Group ID..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-11 rounded-xl border-slate-300 text-sm font-medium focus-visible:ring-sky-500"
+                className="h-12 rounded-xl border-slate-300 pl-10 text-sm font-medium shadow-sm focus-visible:ring-sky-500"
               />
             </div>
-            <Button onClick={handleReset} variant="outline" className="h-11 gap-2 rounded-xl border-slate-300 px-4 text-slate-700 hover:bg-slate-50">
-              <RotateCcw size={15} /> Clear search
+            <Button onClick={handleReset} variant="outline" className="h-12 gap-2 rounded-xl border-slate-300 px-4 text-slate-700 shadow-sm hover:bg-slate-50">
+              <RotateCcw size={15} /> Clear
             </Button>
           </div>
           {searchQuery && (
             <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-slate-200">
               {filteredTours.length === 0 ? (
-                <div className="p-3 text-xs text-gray-500 text-center">No guests found matching your search</div>
+                <div className="p-6 text-center">
+                  <Search size={18} className="mx-auto text-slate-400" />
+                  <p className="mt-2 text-sm font-semibold text-slate-700">No matching guests</p>
+                  <p className="mt-1 text-xs text-slate-500">Try another name, invoice number, or Group ID.</p>
+                </div>
               ) : (
-                <div className="divide-y divide-gray-200">
+                <div className="divide-y divide-slate-100">
                   {filteredTours.map((tour) => (
                     <button
                       key={`${tour.id}-${tour.flightGroupId}`}
@@ -2128,7 +2146,7 @@ export default function Arrival() {
                         setSearchQuery("");
                         setIsEditMode(false);
                       }}
-                      className="flex w-full items-center justify-between gap-4 border-b border-slate-100 px-4 py-3 text-left transition-colors last:border-0 hover:bg-sky-50 focus:bg-sky-50"
+                      className="flex w-full items-center justify-between gap-4 border-b border-slate-100 px-4 py-3.5 text-left transition-colors last:border-0 hover:bg-sky-50 focus:bg-sky-50"
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-bold text-slate-950">{tour.leader || tour.name}</span>
@@ -2172,12 +2190,12 @@ export default function Arrival() {
         {/* Arrival Information Table */}
         {!loading && selectedTour && (
           <div className="welcome-content flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-200 bg-slate-50 p-4 sm:p-5">
+            <div className="border-b border-slate-200 bg-slate-50 p-4 sm:p-6">
               <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700">2 · Review guest</p>
-                  <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-950">{selectedTour.leader || selectedTour.name}</h2>
-                  <p className="text-sm text-slate-600">Invoice {selectedTour.invoice} · {selectedTour.totalPax ?? selectedTour.pax} guests</p>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-700">02 / Guest profile</p>
+                  <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{selectedTour.leader || selectedTour.name}</h2>
+                  <p className="mt-1 text-sm text-slate-600">Invoice <span className="font-semibold text-slate-800">{selectedTour.invoice}</span><span className="mx-2 text-slate-300">/</span>{selectedTour.totalPax ?? selectedTour.pax} guests</p>
                   {selectedFlightGroups.length > 1 && (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-gray-700">Arrival sheet:</span>
@@ -2196,32 +2214,32 @@ export default function Arrival() {
                       ))}
                     </div>
                   )}
-                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm font-semibold sm:grid-cols-4">
-                    <div>
-                      <span className="font-bold text-gray-700">Invoice:</span>
-                      <p className="font-semibold text-gray-900">{selectedTour.invoice}</p>
+                  <div className="mt-5 grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-4">
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Invoice</span>
+                      <p className="mt-1 truncate font-semibold text-slate-900">{selectedTour.invoice || "—"}</p>
                     </div>
-                    <div>
-                      <span className="font-bold text-gray-700">Tour Pax:</span>
-                      <p className="font-semibold text-gray-900">{selectedTour.totalPax ?? selectedTour.pax}</p>
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Guests</span>
+                      <p className="mt-1 font-semibold text-slate-900">{selectedTour.totalPax ?? selectedTour.pax}</p>
                     </div>
-                    <div>
-                      <span className="font-bold text-gray-700">Language:</span>
-                      <p className="font-semibold text-gray-900">{selectedTour.language}</p>
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Language</span>
+                      <p className="mt-1 truncate font-semibold text-slate-900">{selectedTour.language || "—"}</p>
                     </div>
-                    <div>
-                      <span className="font-bold text-gray-700">Group:</span>
-                      <p className="font-semibold text-gray-900">{selectedTour.group_id}</p>
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Group</span>
+                      <p className="mt-1 truncate font-semibold text-slate-900">{selectedTour.group_id || "—"}</p>
                     </div>
                   </div>
-                  {connectedGroupTours.length > 0 && selectedParentTour?.group_id && <details className="mt-4 rounded-xl border border-sky-200 bg-sky-50 text-sm text-slate-800">
+                  {connectedGroupTours.length > 0 && selectedParentTour?.group_id && <details className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 text-sm text-slate-800 shadow-sm">
                     <summary className="cursor-pointer list-none rounded-xl px-4 py-3 font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
-                      <span className="mr-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-sky-700 px-2 text-xs font-bold text-white">{connectedGroupTours.length + 1}</span>
-                      Connected group · {selectedParentTour.group_id}<span className="ml-2 font-normal text-slate-600">Review connected tours</span>
+                      <span className="mr-2 inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-sky-800 px-2 text-xs font-bold text-white">{connectedGroupTours.length + 1}</span>
+                      Connected group <span className="ml-1 rounded-md bg-white/80 px-2 py-1 font-bold text-sky-900">{selectedParentTour.group_id}</span><span className="ml-2 font-normal text-slate-600">Review other bookings</span>
                     </summary>
                     <div className="border-t border-sky-200 px-4 py-4">
                       <div className="grid gap-3 md:grid-cols-2">
-                        {connectedGroupPeerItineraries.map(({ tour, booked, entries }) => <div key={tour.id} className="rounded-lg border border-sky-100 bg-white p-3">
+                        {connectedGroupPeerItineraries.map(({ tour, booked, entries }) => <div key={tour.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="font-bold text-slate-950">{tour.leader || tour.name} <span className="font-normal text-slate-600">· Invoice {tour.invoice}</span></p>
                             {hasMealVoucherPurchases(tour) && <Button onClick={() => handlePrintMealVouchers(tour)} variant="outline" className="h-8 rounded-lg border-slate-300 px-2 text-xs"><Printer size={13} className="mr-1.5" /> Print food vouchers</Button>}
@@ -2260,25 +2278,26 @@ export default function Arrival() {
                 </div>
               </div>
             </div>
-            <section className="border-b border-slate-200 bg-white px-5 py-4">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-900">Booked activities</h3>
-                <span className="text-xs font-medium text-slate-500">From package and added activities</span>
+            <section className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-slate-900">Booked activities</h3>
+                <span className="text-[11px] font-medium text-slate-500">From package and added activities</span>
               </div>
               {bookedActivities.included.length || bookedActivities.added.length ? <div className="flex flex-wrap gap-2">
                 {bookedActivities.included.map((activity) => <span key={`included-${activity}`} className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-sm font-semibold text-slate-900"><span className="mr-1 text-xs font-bold uppercase text-sky-700">Package</span>{activity}</span>)}
                 {bookedActivities.added.map((activity) => <span key={`added-${activity}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800"><span className="mr-1 text-xs font-bold uppercase text-sky-700">Added</span>{activity}</span>)}
               </div> : <p className="text-sm text-slate-500">No package or added activities are linked to this tour.</p>}
             </section>
-            {selectedTour.remarks?.trim() && <section className="border-b border-slate-200 bg-slate-50 px-5 py-4">
-              <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-slate-900">Reservation note</h3>
+            {selectedTour.remarks?.trim() && <section className="border-b border-slate-200 bg-amber-50/50 px-4 py-4 sm:px-6">
+              <h3 className="mb-1.5 text-xs font-bold uppercase tracking-[0.14em] text-amber-900">Reservation note</h3>
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{selectedTour.remarks}</p>
             </section>}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 sm:px-6">
               <div>
-                <h3 className="text-base font-bold text-slate-950">3 · Day-by-day itinerary</h3>
-                <p className="mt-0.5 text-xs text-slate-500">Review daily activities, timing, hotel stays, and guest notes.</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-700">03 / Schedule</p>
+                <h3 className="mt-0.5 text-lg font-bold text-slate-950">Day-by-day itinerary</h3>
+                <p className="mt-0.5 text-xs text-slate-500">Review activities, timing, hotel stays, and guest notes.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {isEditMode ? <>
@@ -2288,24 +2307,24 @@ export default function Arrival() {
                 </> : <Button onClick={handleEditSchedule} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800"><Edit2 size={15} className="mr-2" /> Edit itinerary</Button>}
               </div>
             </div>
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full min-w-[1050px] border-collapse">
+            <div className="flex-1 overflow-x-auto bg-white">
+              <table className="w-full min-w-[1120px] border-collapse">
                 <thead>
-                  <tr className="bg-gray-800 text-white border-b border-gray-400 sticky top-0">
-                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-24">Basic Info</th>
-                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-48">Morning</th>
-                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-48">Afternoon</th>
-                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-48">Night</th>
-                    <th className="px-4 py-3 text-left text-sm font-bold border-r border-gray-400 min-w-40">Hotel Stay</th>
-                    <th className="px-4 py-3 text-center text-sm font-bold min-w-20">People pax</th>
+                  <tr className="sticky top-0 border-b border-gray-400 bg-gray-800 text-white">
+                    <th className="min-w-28 border-r border-gray-400 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wide">Day</th>
+                    <th className="min-w-52 border-r border-gray-400 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wide">Morning</th>
+                    <th className="min-w-52 border-r border-gray-400 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wide">Afternoon</th>
+                    <th className="min-w-52 border-r border-gray-400 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wide">Night</th>
+                    <th className="min-w-44 border-r border-gray-400 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wide">Hotel stay</th>
+                    <th className="min-w-24 px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wide">Guests / notes</th>
                   </tr>
                 </thead>
                 <tbody>
                   {dayItinerary.map((day, idx) => (
-                    <tr key={`${day.day}-${idx}`} className={`border-b border-gray-400 ${idx % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
-                      <td className="px-4 py-3 text-sm text-gray-900 border-r border-gray-400 font-bold align-top">
-                        <div className="whitespace-normal">{day.arrivalPeriod ? "Arrival Day" : day.day}</div>
-                        {day.date && <div className="mt-1 text-xs font-semibold text-gray-600">{day.date}</div>}
+                    <tr key={`${day.day}-${idx}`} className={`border-b border-gray-400 transition-colors hover:bg-sky-50/50 ${idx % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
+                      <td className="border-r border-gray-400 px-4 py-4 align-top text-sm font-bold text-gray-900">
+                        <div className="whitespace-normal">{day.arrivalPeriod ? "Arrival day" : day.day}</div>
+                        {day.date && <div className="mt-1.5 text-xs font-semibold text-gray-600">{day.date}</div>}
                       </td>
                       {PERIODS.map((period) => (
                         <ActivityPeriodCell
@@ -2540,7 +2559,7 @@ export default function Arrival() {
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm font-semibold text-gray-800 border-r border-gray-400 align-top">
+                      <td className="border-r border-gray-400 px-4 py-4 align-top text-sm font-semibold text-gray-800">
                         {idx === dayItinerary.length - 1 ? (
                           <span className="text-gray-500">—</span>
                         ) : (
@@ -2579,7 +2598,7 @@ export default function Arrival() {
                           </>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-gray-900 align-top">
+                      <td className="px-4 py-4 align-top text-sm font-medium text-gray-900">
                         <div className="space-y-2">
                           <div className="text-center font-semibold">{day.paymentInfo}</div>
                           {idx !== 0 && (
