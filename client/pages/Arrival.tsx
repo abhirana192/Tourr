@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { AlertCircle, ArrowLeft, Edit2, RotateCcw, Printer, FileSpreadsheet, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ActivityPickerModal } from "./ActivityPickerModal";
 import { EmailRecipientsDialog } from "@/components/EmailRecipientsDialog";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -98,7 +97,6 @@ interface DayItinerary {
   arrivalActivities: Activity[];
   hotelActivities: Activity[];
   hotelInfo: string;
-  paymentInfo: string;
   note: string;
 }
 
@@ -413,7 +411,6 @@ const MESSAGE_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
     ja: "シャトルサービスは出発便の2時間前に予定されています。宿泊施設のロビーでお待ちください。",
   },
   "(Cold-weather gear will be collected)": { zh: "（冬季装备将被收回）", ja: "（防寒用具は回収されます）" },
-  "*Optional (Self-pay)": { zh: "*可选（自付）", ja: "*オプション（自己負担）" },
   "Welcome to the Arctic! We look forward to making your stay unforgettable with authentic experiences and warm hospitality.": {
     zh: "欢迎来到北极！我们期待为您提供真实的体验和温暖的热情款待，使您的住宿难以忘怀。",
     ja: "北極へようこそ！本物の体験と温かいおもてなしで、お客様のご滞在を忘れられないものにしたいと思います。",
@@ -457,7 +454,6 @@ export default function Arrival() {
   const [selectedColumnForActivity, setSelectedColumnForActivity] = useState<"planned" | "arrival" | "hotel" | null>(null);
   const [notesEditingDay, setNotesEditingDay] = useState<number | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
-  const [showEditConfirmation, setShowEditConfirmation] = useState(false);
   const [showEmailDialog, setShowEmailDialog] = useState(false);
   const [pendingScheduleData, setPendingScheduleData] = useState<any>(null);
   const [showPrintLanguageDialog, setShowPrintLanguageDialog] = useState(false);
@@ -548,7 +544,11 @@ export default function Arrival() {
   };
 
   const getAvailableActivities = (tour: Tour): string[] => {
-    return ["city_tour", "fishing", "dog_sledging", "snowmobile_atv", "hiking", "aurora_village", "nlt", "aurora_village_activity"];
+    const booked = getTourBookedActivities(tour);
+    const bookedNames = new Set([...booked.included, ...booked.added].map(normalizeActivityName));
+    return Object.entries(ACTIVITY_TIMINGS)
+      .filter(([, activity]) => bookedNames.has(normalizeActivityName(activity.name)))
+      .map(([activityKey]) => activityKey);
   };
 
   const generateRandomSchedule = (tour: Tour, dayCount: number): ActivitySchedule => {
@@ -865,7 +865,6 @@ export default function Arrival() {
         arrivalActivities: daySchedule.arrivalActivities || [],
         hotelActivities: daySchedule.hotelActivities || [],
         hotelInfo: tour.accommodation || "-",
-        paymentInfo: i === 1 && tour.payment ? `*Optional (Self-pay) - ${tour.payment}` : "-",
         note: daySchedule.note || "",
       };
 
@@ -879,7 +878,6 @@ export default function Arrival() {
         dayDetails.departureInfo = `${departure.date || "-"} ${departure.time || ""}${departure.flight ? ` ${departure.flight}` : ""}`.trim();
         dayDetails.departureGearInfo = "(Cold-weather gear will be collected)";
         dayDetails.departurePeriod = getPeriodFromTime(departure.time) || "Morning";
-        dayDetails.paymentInfo = "-";
       }
       itinerary.push(dayDetails);
     }
@@ -1094,6 +1092,7 @@ export default function Arrival() {
       }
 
       setPendingScheduleData(null);
+      setIsEditMode(false);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to save schedule";
       toast.error(errorMessage);
@@ -1103,22 +1102,12 @@ export default function Arrival() {
   };
 
   const handleEditSchedule = () => {
-    setShowEditConfirmation(true);
-  };
-
-  const handleConfirmEdit = () => {
     setHotelStays(dayItinerary.slice(0, -1).map((day) => ({
       date: day.date,
       hotel: day.hotelStay === "-" ? "" : day.hotelStay,
     })));
     setIsEditMode(true);
-    setShowEditConfirmation(false);
     toast.success("Schedule is now editable");
-  };
-
-  const handleDoneEditing = () => {
-    setIsEditMode(false);
-    toast.success("Changes saved and schedule locked");
   };
 
   const collectNotesFromSchedule = (): string[] => {
@@ -2038,15 +2027,14 @@ export default function Arrival() {
         day.date,
         ...detailsByPeriod,
         day.hotelStay,
-        day.paymentInfo,
         day.note,
       ];
     });
-    const itineraryHeaders = ["Day", "Date", "Morning", "Afternoon", "Night", "Hotel Stay", "People / Payment", "Day Notes"];
+    const itineraryHeaders = ["Day", "Date", "Morning", "Afternoon", "Night", "Hotel Stay", "Day Notes"];
     const itinerarySheet = XLSX.utils.aoa_to_sheet([itineraryHeaders, ...itineraryRows]);
     itinerarySheet["!autofilter"] = { ref: itinerarySheet["!ref"] || "A1" };
     itinerarySheet["!cols"] = [
-      { wch: 18 }, { wch: 14 }, { wch: 40 }, { wch: 40 }, { wch: 40 }, { wch: 32 }, { wch: 24 }, { wch: 36 },
+      { wch: 18 }, { wch: 14 }, { wch: 40 }, { wch: 40 }, { wch: 40 }, { wch: 32 }, { wch: 36 },
     ];
 
     const workbook = XLSX.utils.book_new();
@@ -2302,8 +2290,7 @@ export default function Arrival() {
               <div className="flex flex-wrap items-center gap-2">
                 {isEditMode ? <>
                   <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">Unsaved changes</span>
-                  <Button onClick={handleDoneEditing} variant="outline" className="h-10 rounded-xl border-slate-300 px-4 text-sm">Done editing</Button>
-                  <Button onClick={handleSaveSchedule} disabled={isSaving} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60">{isSaving ? "Saving..." : "Save changes"}</Button>
+                  <Button onClick={handleSaveSchedule} disabled={isSaving} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60">{isSaving ? "Saving..." : "Save & send update"}</Button>
                 </> : <Button onClick={handleEditSchedule} className="h-10 rounded-xl bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800"><Edit2 size={15} className="mr-2" /> Edit itinerary</Button>}
               </div>
             </div>
@@ -2316,7 +2303,7 @@ export default function Arrival() {
                     <th className="min-w-52 border-r border-gray-400 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wide">Afternoon</th>
                     <th className="min-w-52 border-r border-gray-400 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wide">Night</th>
                     <th className="min-w-44 border-r border-gray-400 px-4 py-3.5 text-left text-xs font-bold uppercase tracking-wide">Hotel stay</th>
-                    <th className="min-w-24 px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wide">Guests / notes</th>
+                    <th className="min-w-24 px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wide">Day notes</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2600,7 +2587,6 @@ export default function Arrival() {
                       </td>
                       <td className="px-4 py-4 align-top text-sm font-medium text-gray-900">
                         <div className="space-y-2">
-                          <div className="text-center font-semibold">{day.paymentInfo}</div>
                           {idx !== 0 && (
                             <>
                               {isEditMode && notesEditingDay === idx ? (
@@ -2658,33 +2644,6 @@ export default function Arrival() {
           maxParticipants={Math.max(1, selectedTour?.totalPax ?? selectedTour?.pax ?? 1)}
           onSelectActivity={handleSelectActivity}
         />
-
-        {/* Edit Confirmation Dialog */}
-        <Dialog open={showEditConfirmation} onOpenChange={setShowEditConfirmation}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Change Schedule</DialogTitle>
-            </DialogHeader>
-            <div className="py-4">
-              <p className="text-sm text-gray-700">Are you sure you want to make changes to the schedule?</p>
-            </div>
-            <DialogFooter>
-              <Button
-                onClick={() => setShowEditConfirmation(false)}
-                variant="outline"
-                className="text-xs"
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleConfirmEdit}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-xs"
-              >
-                Confirm
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
 
         {/* Email Recipients Dialog */}
         <EmailRecipientsDialog

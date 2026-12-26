@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface Activity {
   name: string;
@@ -42,10 +42,11 @@ export function ActivityPickerModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Select an Activity</DialogTitle>
+          <DialogTitle>Add a booked activity</DialogTitle>
+          <DialogDescription>Only activities included in this guest’s package or invoice can be scheduled.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-2 max-h-96 overflow-y-auto">
-          {availableActivityKeys.map((activityKey) => {
+        <div className="max-h-96 space-y-2 overflow-y-auto">
+          {availableActivityKeys.length === 0 ? <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-600">No booked activities need timing. Winter gear and meal vouchers are not schedule activities.</div> : availableActivityKeys.map((activityKey) => {
             const activityData = activities[activityKey];
             if (!activityData) return null;
 
