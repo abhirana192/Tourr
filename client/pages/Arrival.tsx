@@ -1490,13 +1490,6 @@ export default function Arrival() {
     const guestName = selectedTour.name.replace(/\s*\(\d+\)\s*$/, "");
     const welcomeText = getTranslatedText("WELCOME TO YOUR ARCTIC ADVENTURE", language);
     const itineraryText = getTranslatedText("Your Itinerary", language);
-    const bookedActivities = getTourBookedActivities(selectedTour);
-    const activityGroupHtml = (title: string, activities: string[]) => activities.length
-      ? `<div class="booked-activity-group"><strong>${escapeHtml(title)}</strong><ul>${activities.map((activity) => `<li>${escapeHtml(getTranslatedText(activity, language))}</li>`).join("")}</ul></div>`
-      : "";
-    const bookedActivitiesHtml = bookedActivities.included.length || bookedActivities.added.length
-      ? `<section class="booked-activities"><h2>${escapeHtml(getTranslatedText("Selected Activities", language))}</h2>${activityGroupHtml(getTranslatedText("Included in package", language), bookedActivities.included)}${activityGroupHtml(getTranslatedText("Additional activities", language), bookedActivities.added)}</section>`
-      : "";
     const reservationNoteHtml = selectedTour.remarks?.trim()
       ? `<section class="reservation-note"><h2>${escapeHtml(getTranslatedText("Reservation Note", language))}</h2><p>${escapeHtml(selectedTour.remarks)}</p></section>`
       : "";
@@ -1552,8 +1545,8 @@ export default function Arrival() {
           <meta charset="UTF-8">
           <style>
             @page {
-              size: A4 landscape;
-              margin: 7mm;
+              size: 297mm 210mm;
+              margin: 5mm;
             }
             * {
               margin: 0;
@@ -2000,7 +1993,6 @@ export default function Arrival() {
               </div>
             </div>
           </div>
-          ${bookedActivitiesHtml}
           ${reservationNoteHtml}
           <div class="schedule-section">
             <div class="section-title">${itineraryText}</div>
