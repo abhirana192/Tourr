@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface Activity {
   name: string;
@@ -23,88 +25,155 @@ export function ActivityPickerModal({
   maxParticipants,
   onSelectActivity,
 }: ActivityPickerModalProps) {
+  const [selectedActivityKey, setSelectedActivityKey] = useState("");
   const [timings, setTimings] = useState<Record<string, string>>({});
   const [participantCounts, setParticipantCounts] = useState<Record<string, number>>({});
   const availableKeysSignature = availableActivityKeys.join(",");
 
   useEffect(() => {
     if (open) {
-      setTimings(
-        Object.fromEntries(
-          availableActivityKeys.map((key) => [key, activities[key]?.timings[0] || ""]),
-        ),
-      );
-      setParticipantCounts(Object.fromEntries(availableActivityKeys.map((key) => [key, maxParticipants])));
+      setSelectedActivityKey(availableActivityKeys[0] || "");
+      setTimings(Object.fromEntries(
+        availableActivityKeys.map((key) => [key, activities[key]?.timings[0] || ""]),
+      ));
+      setParticipantCounts(Object.fromEntries(
+        availableActivityKeys.map((key) => [key, maxParticipants]),
+      ));
     }
-  }, [open, availableKeysSignature, maxParticipants]);
+  }, [open, availableKeysSignature, maxParticipants, activities]);
+
+  const selectedActivity = selectedActivityKey ? activities[selectedActivityKey] : undefined;
+  const selectedTiming = timings[selectedActivityKey] || "";
+  const selectedParticipants = participantCounts[selectedActivityKey] ?? maxParticipants;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Add a booked activity</DialogTitle>
-          <DialogDescription>Only activities included in this guest’s package or invoice can be scheduled.</DialogDescription>
+      <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="border-b border-slate-200 bg-slate-50 px-5 py-4 text-left sm:px-6">
+          <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700">
+            {availableActivityKeys.length} booked {availableActivityKeys.length === 1 ? "activity" : "activities"}
+          </div>
+          <DialogTitle className="text-xl text-slate-900">Add an activity to the itinerary</DialogTitle>
+          <DialogDescription className="mt-1 max-w-xl text-sm leading-5 text-slate-600">
+            Choose an activity, set its time and guest count, then add it to a day.
+          </DialogDescription>
         </DialogHeader>
-        <div className="max-h-96 space-y-2 overflow-y-auto">
-          {availableActivityKeys.length === 0 ? <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-600">No booked activities need timing. Winter gear and meal vouchers are not schedule activities.</div> : availableActivityKeys.map((activityKey) => {
-            const activityData = activities[activityKey];
-            if (!activityData) return null;
 
-            const timing = timings[activityKey] || "";
-            const participants = participantCounts[activityKey] ?? maxParticipants;
+        {availableActivityKeys.length === 0 ? (
+          <div className="m-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm leading-6 text-slate-600 sm:m-6">
+            No booked activities need timing. Winter gear and meal vouchers are not schedule activities.
+          </div>
+        ) : (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Choose activity</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {availableActivityKeys.map((activityKey) => {
+                  const activity = activities[activityKey];
+                  if (!activity) return null;
+                  const selected = activityKey === selectedActivityKey;
 
-            return (
-              <div
-                key={activityKey}
-                className="p-3 rounded-lg border border-gray-200 hover:border-blue-300 transition-colors"
-              >
-                <div className="font-semibold text-gray-900">{activityData.name}</div>
-                {activityData.timings.length > 0 && (
-                  <div className="text-xs text-gray-600 mt-1">
-                    Suggested: {activityData.timings.join(" · ")}
-                  </div>
-                )}
-                <label className="block text-xs font-medium text-gray-700 mt-3">
-                  Activity time
-                  <input
-                    type="text"
-                    value={timing}
-                    onChange={(event) =>
-                      setTimings((current) => ({ ...current, [activityKey]: event.target.value }))
-                    }
-                    placeholder="Enter a custom time"
-                    className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                  />
-                </label>
-                <label className="block text-xs font-medium text-gray-700 mt-3">
-                  Participants (max {maxParticipants})
-                  <input
-                    type="number"
-                    min={1}
-                    max={maxParticipants}
-                    value={participants}
-                    onChange={(event) => {
-                      const value = Math.min(maxParticipants, Math.max(1, Number(event.target.value) || 1));
-                      setParticipantCounts((current) => ({ ...current, [activityKey]: value }));
-                    }}
-                    className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={!timing.trim()}
-                  onClick={() => {
-                    onSelectActivity(activityKey, timing.trim(), participants);
-                    onOpenChange(false);
-                  }}
-                  className="mt-3 w-full rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-                >
-                  Add Activity
-                </button>
+                  return (
+                    <button
+                      key={activityKey}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedActivityKey(activityKey)}
+                      className={`flex min-h-[64px] items-start gap-3 rounded-lg border p-3 text-left transition-colors ${selected
+                        ? "border-sky-500 bg-sky-50 ring-1 ring-sky-200"
+                        : "border-slate-200 bg-white hover:border-sky-300 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${selected ? "border-sky-600" : "border-slate-400"}`}>
+                        {selected && <span className="h-2 w-2 rounded-full bg-sky-600" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-slate-900">{activity.name}</span>
+                        <span className="mt-0.5 block text-xs text-slate-500">
+                          {activity.timings.length ? `${activity.timings.length} suggested ${activity.timings.length === 1 ? "time" : "times"}` : "Enter a time"}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+
+              {selectedActivity && (
+                <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label={`${selectedActivity.name} details`}>
+                  <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Activity details</p>
+                      <h3 className="mt-1 text-base font-semibold text-slate-900">{selectedActivity.name}</h3>
+                    </div>
+                    <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">{selectedParticipants} {selectedParticipants === 1 ? "guest" : "guests"}</span>
+                  </div>
+
+                  {selectedActivity.timings.length > 0 && (
+                    <div className="mb-3">
+                      <p className="mb-2 text-xs font-medium text-slate-600">Suggested times</p>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedActivity.timings.map((time) => (
+                          <button
+                            key={time}
+                            type="button"
+                            onClick={() => setTimings((current) => ({ ...current, [selectedActivityKey]: time }))}
+                            className={`rounded-md border px-3 py-2 text-xs font-medium transition-colors ${selectedTiming === time
+                              ? "border-sky-600 bg-sky-600 text-white"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50"
+                            }`}
+                          >
+                            {time}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_150px]">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Activity time
+                      <Input
+                        value={selectedTiming}
+                        onChange={(event) => setTimings((current) => ({ ...current, [selectedActivityKey]: event.target.value }))}
+                        placeholder="Enter a custom time"
+                        className="mt-1.5 h-10 bg-white text-sm font-normal"
+                      />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Guests (max {maxParticipants})
+                      <Input
+                        type="number"
+                        min={1}
+                        max={maxParticipants}
+                        value={selectedParticipants}
+                        onChange={(event) => {
+                          const count = Math.min(maxParticipants, Math.max(1, Number(event.target.value) || 1));
+                          setParticipantCounts((current) => ({ ...current, [selectedActivityKey]: count }));
+                        }}
+                        className="mt-1.5 h-10 bg-white text-sm font-normal"
+                      />
+                    </label>
+                  </div>
+                </section>
+              )}
+            </div>
+
+            <DialogFooter className="border-t border-slate-200 bg-white px-5 py-3 sm:px-6">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+              <Button
+                type="button"
+                disabled={!selectedActivityKey || !selectedTiming.trim()}
+                onClick={() => {
+                  onSelectActivity(selectedActivityKey, selectedTiming.trim(), selectedParticipants);
+                  onOpenChange(false);
+                }}
+                className="bg-sky-700 text-white hover:bg-sky-800"
+              >
+                Add to itinerary
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
