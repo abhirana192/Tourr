@@ -13,6 +13,8 @@ interface ActivityPickerModalProps {
   onOpenChange: (open: boolean) => void;
   activities: { [key: string]: Activity };
   availableActivityKeys: string[];
+  selectedDayLabel: string;
+  selectedDate: string;
   maxParticipants: number;
   onSelectActivity: (activityKey: string, timing: string, participants: number) => void;
 }
@@ -22,6 +24,8 @@ export function ActivityPickerModal({
   onOpenChange,
   activities,
   availableActivityKeys,
+  selectedDayLabel,
+  selectedDate,
   maxParticipants,
   onSelectActivity,
 }: ActivityPickerModalProps) {
@@ -55,8 +59,17 @@ export function ActivityPickerModal({
           </div>
           <DialogTitle className="text-xl text-slate-900">Add an activity to the itinerary</DialogTitle>
           <DialogDescription className="mt-1 max-w-xl text-sm leading-5 text-slate-600">
-            Choose an activity, set its time and guest count, then add it to a day.
+            Choose an activity, set its time and guest count, then add it to the selected day.
           </DialogDescription>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2.5" aria-live="polite">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-sky-800">Selected day</p>
+              <p className="text-sm font-semibold text-slate-900">{selectedDayLabel || "No day selected"}</p>
+            </div>
+            <p className="text-sm font-medium text-slate-700">
+              {selectedDate ? new Date(`${selectedDate}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }) : "Date not set"}
+            </p>
+          </div>
         </DialogHeader>
 
         {availableActivityKeys.length === 0 ? (

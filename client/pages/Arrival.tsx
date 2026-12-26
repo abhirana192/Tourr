@@ -1958,6 +1958,7 @@ export default function Arrival() {
   };
 
   const dayItinerary = selectedTour ? generateDayItinerary(selectedTour) : [];
+  const selectedActivityDay = dayItinerary.find((day) => day.scheduleDayIndex === selectedDayForActivity);
   const bookedActivities = selectedTour ? getTourBookedActivities(selectedTour) : { included: [], added: [] };
   const connectedGroupPeerItineraries = connectedGroupActivitySummaries
     .filter(({ tour }) => tour.id !== selectedParentTour?.id)
@@ -2654,6 +2655,8 @@ export default function Arrival() {
           onOpenChange={setActivityPickerOpen}
           activities={ACTIVITY_TIMINGS}
           availableActivityKeys={selectedTour ? getAvailableActivities(selectedTour) : []}
+          selectedDayLabel={selectedActivityDay?.day || (selectedDayForActivity !== null ? `Day ${selectedDayForActivity + 1}` : "")}
+          selectedDate={selectedActivityDay?.date || ""}
           maxParticipants={Math.max(1, selectedTour?.totalPax ?? selectedTour?.pax ?? 1)}
           onSelectActivity={handleSelectActivity}
         />
