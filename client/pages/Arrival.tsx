@@ -416,6 +416,23 @@ const MESSAGE_TRANSLATIONS: { [key: string]: { zh: string; ja: string } } = {
     zh: "欢迎来到北极！我们期待为您提供真实的体验和温暖的热情款待，使您的住宿难以忘怀。",
     ja: "北極へようこそ！本物の体験と温かいおもてなしで、お客様のご滞在を忘れられないものにしたいと思います。",
   },
+  "Please pay attention at pickup to avoid missing your ride or boarding the wrong vehicle.": {
+    zh: "请留意接送安排，避免错过接送或误上其他车辆。",
+    ja: "お迎えの際は、乗り遅れたり別の車両に誤って乗車したりしないようご注意ください。",
+  },
+  "JGT has the final decision on itinerary changes and aurora-viewing arrangements.": {
+    zh: "JGT 对行程调整和极光观赏安排拥有最终决定权。",
+    ja: "行程の変更およびオーロラ観賞の手配については、JGTが最終決定を行います。",
+  },
+  "JGT retains the right to use photos taken by JGT for guest downloads or promotional purposes.": {
+    zh: "JGT 保留使用其拍摄照片供客人下载或用于宣传推广的权利。",
+    ja: "JGTは、撮影した写真をお客様のダウンロード用または宣伝目的で使用する権利を有します。",
+  },
+  "Suggested gratuity is $15 per guest per day and is collected on the final night of the tour.": {
+    zh: "建议小费为每位客人每天 15 美元，并于行程最后一晚收取。",
+    ja: "チップの目安は1名あたり1日15ドルで、ツアー最終日の夜にお預かりします。",
+  },
+  "Important Policies": { zh: "重要须知", ja: "重要事項" },
   "+ Add Activity": { zh: "+ 添加活动", ja: "+ アクティビティを追加" },
 };
 
@@ -1487,6 +1504,13 @@ export default function Arrival() {
       "Welcome to the Arctic! We look forward to making your stay unforgettable with authentic experiences and warm hospitality.",
       language
     );
+    const welcomePolicyTexts = [
+      "Please pay attention at pickup to avoid missing your ride or boarding the wrong vehicle.",
+      "JGT has the final decision on itinerary changes and aurora-viewing arrangements.",
+      "JGT retains the right to use photos taken by JGT for guest downloads or promotional purposes.",
+      "Suggested gratuity is $15 per guest per day and is collected on the final night of the tour.",
+    ];
+    const welcomePoliciesHtml = `<section class="welcome-policies"><h2>${escapeHtml(getTranslatedText("Important Policies", language))}</h2><ul>${welcomePolicyTexts.map((policy) => `<li>${escapeHtml(getTranslatedText(policy, language))}</li>`).join("")}</ul></section>`;
 
     // Format guest name with leader and members if there are more than 2 people
     let guestNameHTML = `<div class="guest-title">${guestName}</div>`;
@@ -1528,26 +1552,8 @@ export default function Arrival() {
           <meta charset="UTF-8">
           <style>
             @page {
-              size: landscape;
-              margin: 0mm 10mm 10mm 10mm;
-              @top-left {
-                content: '';
-              }
-              @top-center {
-                content: '';
-              }
-              @top-right {
-                content: '';
-              }
-              @bottom-left {
-                content: '';
-              }
-              @bottom-center {
-                content: '';
-              }
-              @bottom-right {
-                content: '';
-              }
+              size: A4 landscape;
+              margin: 7mm;
             }
             * {
               margin: 0;
@@ -1900,6 +1906,61 @@ export default function Arrival() {
               color-adjust: exact;
               print-color-adjust: exact;
             }
+            .welcome-policies {
+              margin: 5mm 0 0;
+              padding: 3mm 4mm;
+              border: 1px solid #d1d5db;
+              background: #f9fafb;
+              color: #333;
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+            .welcome-policies h2 {
+              margin: 0 0 1.5mm;
+              color: #1a1a1a;
+              font-size: 9pt;
+            }
+            .welcome-policies ul {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              column-gap: 8mm;
+              row-gap: 1mm;
+              padding-left: 4mm;
+            }
+            .welcome-policies li {
+              font-size: 7.5pt;
+              line-height: 1.25;
+            }
+            @media print {
+              html, body { width: 100%; margin: 0; background: #fff; }
+              body { font-size: 8pt; }
+              .branding-header { margin: 0 0 3mm; padding: 0; border: 0; box-shadow: none; min-height: 0; }
+              .logo-image { width: 34mm; height: 18mm; }
+              .qr-codes-section { gap: 3mm; }
+              .qr-code-image { width: 14mm; height: 14mm; }
+              .welcome-header { margin: 0 0 3mm; padding: 0 0 2mm; min-height: 0; border: 0; box-shadow: none; }
+              .welcome-text { margin-bottom: 1mm; font-size: 8pt; }
+              .guest-title { margin-bottom: 0; font-size: 24pt; }
+              .booked-activities, .reservation-note { margin: 0 0 3mm; padding: 2mm 3mm; }
+              .booked-activities h2 { margin-bottom: 1mm; font-size: 9pt; }
+              .booked-activity-group { min-width: 40%; margin: 0 4mm 0 0; font-size: 8pt; }
+              .booked-activity-group ul { margin-top: 1mm; }
+              .reservation-note h2 { margin-bottom: 1mm; font-size: 8.5pt; }
+              .reservation-note p { font-size: 8pt; line-height: 1.25; }
+              .schedule-section { margin: 0; }
+              .section-title { margin-bottom: 2mm; padding-bottom: 1mm; border-bottom-width: 1px; font-size: 11pt; }
+              table { margin: 0; table-layout: fixed; box-shadow: none; }
+              th { padding: 1.5mm; font-size: 7pt; }
+              td { padding: 1.5mm; font-size: 7pt; line-height: 1.2; }
+              td .rounded.border.bg-gray-50, td .rounded.border.bg-green-50, td .rounded.border.bg-amber-50 { padding: 1mm; margin: .5mm 0; }
+              .activity-box { padding: 1mm; margin: .5mm 0; }
+              .activity-timing { font-size: 6.5pt; }
+              .footer { margin: 3mm 0 0; padding: 2mm 0 0; font-size: 7pt; }
+              .welcome-policies { margin-top: 2mm; padding: 2mm 3mm; }
+              .welcome-policies h2 { font-size: 8pt; }
+              .welcome-policies li { font-size: 6.8pt; }
+              tr, .activity-box, .reservation-note, .booked-activities { break-inside: avoid; page-break-inside: avoid; }
+            }
           </style>
         </head>
         <body>
@@ -1948,6 +2009,7 @@ export default function Arrival() {
           <div class="footer">
             ${footerText}
           </div>
+          ${welcomePoliciesHtml}
         </body>
       </html>
     `;
