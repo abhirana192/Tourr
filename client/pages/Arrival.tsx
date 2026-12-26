@@ -1488,6 +1488,8 @@ export default function Arrival() {
     });
 
     const guestName = selectedTour.name.replace(/\s*\(\d+\)\s*$/, "");
+    const printableDayCount = Math.max(1, generateDayItinerary(selectedTour).length);
+    const printRowHeightMm = Math.max(11, Math.min(24, 105 / printableDayCount));
     const welcomeText = getTranslatedText("WELCOME TO YOUR ARCTIC ADVENTURE", language);
     const itineraryText = getTranslatedText("Your Itinerary", language);
     const footerText = getTranslatedText(
@@ -1911,16 +1913,19 @@ export default function Arrival() {
               .schedule-section { margin: 0; }
               .section-title { margin-bottom: 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #b8cad8; color: #142d46; font-size: 11pt; }
               table { width: 100%; margin: 0; table-layout: fixed; box-shadow: none; }
-              th { padding: 2mm; background: #142d46; color: #fff; font-size: 9pt; }
-              td { padding: 2mm; color: #20384e; font-size: 9pt; line-height: 1.3; vertical-align: top; }
+              th { padding: 2.5mm; background: #142d46; color: #fff; font-size: 9.5pt; }
+              td { padding: 2.5mm; color: #20384e; font-size: 10pt; line-height: 1.35; vertical-align: top; }
+              tbody tr { height: ${printRowHeightMm}mm; }
+              td:first-child { font-size: 10.5pt; }
+              td:first-child div + div { margin-top: 1.5mm !important; color: #52677c; font-size: 9pt !important; }
               th:first-child, td:first-child { width: 12%; }
               th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3), th:nth-child(4), td:nth-child(4) { width: 17%; }
               th:nth-child(5), td:nth-child(5) { width: 20%; }
               th:nth-child(6), td:nth-child(6) { width: 17%; }
               td .rounded.border.bg-gray-50, td .rounded.border.bg-green-50, td .rounded.border.bg-amber-50 { padding: 1mm; margin: .5mm 0; }
               .activity-box { padding: 1mm; margin: .5mm 0; }
-              .activity-name { margin-bottom: .75mm; color: #142d46; font-size: 9.5pt; }
-              .activity-timing { color: #334e68; font-size: 8.5pt; }
+              .activity-name { margin-bottom: 1mm; color: #142d46; font-size: 10.5pt; }
+              .activity-timing { color: #334e68; font-size: 9.5pt; }
               .footer { margin: 2mm 0 0; padding: 1.5mm 0 0; font-size: 8pt; }
               .welcome-policies { margin-top: 2mm; padding: 2.5mm 3mm; background: #f5f9fc; }
               .welcome-policies h2 { font-size: 9pt; }
@@ -1980,6 +1985,17 @@ export default function Arrival() {
 
     printWindow.document.write(htmlContent);
     printWindow.document.close();
+    const printImagesReady = Promise.all(Array.from(printWindow.document.images).map((image) => {
+      if (image.complete) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        const finish = () => resolve();
+        image.addEventListener("load", finish, { once: true });
+        image.addEventListener("error", finish, { once: true });
+      });
+    }));
+    await Promise.race([printImagesReady, new Promise((resolve) => window.setTimeout(resolve, 5000))]);
+    await printWindow.document.fonts.ready;
+    printWindow.focus();
     printWindow.print();
   };
 
