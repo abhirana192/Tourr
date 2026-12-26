@@ -37,9 +37,7 @@ export function ActivityPickerModal({
   useEffect(() => {
     if (open) {
       setSelectedActivityKey(availableActivityKeys[0] || "");
-      setTimings(Object.fromEntries(
-        availableActivityKeys.map((key) => [key, activities[key]?.timings[0] || ""]),
-      ));
+      setTimings(Object.fromEntries(availableActivityKeys.map((key) => [key, ""])));
       setParticipantCounts(Object.fromEntries(
         availableActivityKeys.map((key) => [key, maxParticipants]),
       ));
@@ -151,6 +149,9 @@ export function ActivityPickerModal({
                         placeholder="Enter a custom time"
                         className="mt-1.5 h-10 bg-white text-sm font-normal"
                       />
+                      <span className={`mt-1.5 block text-[11px] ${selectedTiming.trim() ? "text-emerald-700" : "text-amber-700"}`}>
+                        {selectedTiming.trim() ? "Time confirmed" : "Choose a suggested time or enter one to continue."}
+                      </span>
                     </label>
                     <label className="block text-xs font-semibold text-slate-700">
                       Guests (max {maxParticipants})
