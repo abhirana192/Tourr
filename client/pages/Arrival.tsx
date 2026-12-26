@@ -340,6 +340,9 @@ const getTourPackageLabel = (packageId: string) => packageId
   ? `${["A", "B"].includes(packageId) ? "Tour Package" : "Winter Package"} #${packageId}`
   : "No package recorded";
 
+const hasMealVoucherPurchases = (tour: Tour) =>
+  mealVoucherCardCount(mealVoucherPurchasesFromDnr(tour.dnr || "")) > 0;
+
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
 }[character] || character));
@@ -1199,8 +1202,8 @@ export default function Arrival() {
     setShowPrintLanguageDialog(true);
   };
 
-  const handlePrintMealVouchers = () => {
-    if (!selectedTour) return;
+  const handlePrintMealVouchers = (tourToPrint: Tour | null = selectedTour) => {
+    if (!tourToPrint) return;
 
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
       "&": "&amp;",
@@ -1209,7 +1212,7 @@ export default function Arrival() {
       "\"": "&quot;",
       "'": "&#39;",
     })[character] || character);
-    const parentTour = tours.find((tour) => tour.id === selectedTour.id) || selectedTour;
+    const parentTour = tours.find((tour) => tour.id === tourToPrint.id) || tourToPrint;
     const purchases = mealVoucherPurchasesFromDnr(parentTour.dnr || "");
     if (mealVoucherCardCount(purchases) === 0) {
       toast.info("No paid meal voucher codes are saved in DNR for this tour.");
@@ -1950,7 +1953,7 @@ export default function Arrival() {
         timings: activity.timings.filter(Boolean),
       })));
       const bookedNames = [...new Set([...booked.included, ...booked.added])]
-        .filter((name) => !/^(?:winter\s+gears?|[BYMP]\s*-\s)/i.test(name.trim()));
+        .filter((name) => !/^(?:winter\s+gears?|(?:MP|B|Y)\s*-\s)/i.test(name.trim()));
 
       return {
         tour,
@@ -2201,7 +2204,10 @@ export default function Arrival() {
                     <div className="border-t border-sky-200 px-4 py-4">
                       <div className="grid gap-3 md:grid-cols-2">
                         {connectedGroupPeerItineraries.map(({ tour, booked, entries }) => <div key={tour.id} className="rounded-lg border border-sky-100 bg-white p-3">
-                          <p className="font-bold text-slate-950">{tour.leader || tour.name} <span className="font-normal text-slate-600">· Invoice {tour.invoice}</span></p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-bold text-slate-950">{tour.leader || tour.name} <span className="font-normal text-slate-600">· Invoice {tour.invoice}</span></p>
+                            {hasMealVoucherPurchases(tour) && <Button onClick={() => handlePrintMealVouchers(tour)} variant="outline" className="h-8 rounded-lg border-slate-300 px-2 text-xs"><Printer size={13} className="mr-1.5" /> Meal vouchers</Button>}
+                          </div>
                           <p className="mt-2"><span className="font-semibold">Package:</span> {getTourPackageLabel(booked.packageId)}</p>
                           <p className="mt-1"><span className="font-semibold">Package activities:</span> {booked.included.join(", ") || "None recorded"}</p>
                           <p className="mt-1"><span className="font-semibold">Additional activities:</span> {booked.added.join(", ") || "None recorded"}</p>
@@ -2231,7 +2237,7 @@ export default function Arrival() {
                 <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
                   <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Guest output</span>
                   <Button onClick={handlePrint} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Print</Button>
-                  {String(selectedTour.meal_voucher || "").trim().toLowerCase() === "yes" && <Button onClick={handlePrintMealVouchers} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Meal vouchers</Button>}
+                  {hasMealVoucherPurchases(selectedTour) && <Button onClick={() => handlePrintMealVouchers(selectedTour)} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Meal vouchers</Button>}
                   <Button onClick={handleExportExcel} disabled={loading || isSaving} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm disabled:opacity-50"><FileSpreadsheet size={15} className="mr-2" /> Export Excel</Button>
                 </div>
               </div>
