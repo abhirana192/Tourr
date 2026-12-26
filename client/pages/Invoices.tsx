@@ -2596,12 +2596,11 @@ export default function Invoices() {
                   <p className="text-[10px] text-slate-500">Enter one size per guest. This is saved for staff and does not appear on the invoice or quotation.</p>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {Array.from({ length: packageGearGuestCount }, (_, index) => {
-                    const guestName = index === 0 ? invoice.customerName.trim() : invoice.tourDetails?.members?.[index - 1]?.trim();
-                    return <label key={index} className="text-[11px] font-semibold text-slate-700">{guestName || `Guest ${index + 1}`}
+                  {Array.from({ length: packageGearGuestCount }, (_, index) => (
+                    <label key={index} className="text-[11px] font-semibold text-slate-700">Guest {index + 1}
                       <Input aria-label={`Winter gear size for guest ${index + 1}`} className="mt-1 h-8 bg-white text-xs font-normal" value={packageGearSizes[index] || ""} onChange={(event) => updatePackageGearSize(index, event.target.value)} placeholder="Enter size" />
-                    </label>;
-                  })}
+                    </label>
+                  ))}
                 </div>
               </div>}
               {selectedTourPackage && packageUsesAccommodation && <div className="sm:col-span-2 rounded border border-slate-200 bg-white p-2">
