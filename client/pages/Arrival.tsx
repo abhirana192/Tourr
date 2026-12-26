@@ -1489,7 +1489,8 @@ export default function Arrival() {
 
     const guestName = selectedTour.name.replace(/\s*\(\d+\)\s*$/, "");
     const printableDayCount = Math.max(1, generateDayItinerary(selectedTour).length);
-    const printRowHeightMm = Math.max(12, Math.min(40, 112 / printableDayCount));
+    const printScale = Math.min(1, 200 / (90 + printableDayCount * 22));
+    const printRowHeightMm = Math.max(8, Math.min(36, 112 / printableDayCount));
     const welcomeText = getTranslatedText("WELCOME TO YOUR ARCTIC ADVENTURE", language);
     const itineraryText = getTranslatedText("Your Itinerary", language);
     const footerText = getTranslatedText(
@@ -1519,8 +1520,8 @@ export default function Arrival() {
           <meta charset="UTF-8">
           <style>
             @page {
-              size: 297mm 210mm;
-              margin: 5mm;
+              size: A4 landscape;
+              margin: 3mm;
             }
             * {
               margin: 0;
@@ -1900,17 +1901,18 @@ export default function Arrival() {
             }
             @media print {
               html, body { width: 100%; margin: 0; background: #fff; }
-              body { min-height: 200mm; display: flex; flex-direction: column; font-size: 8pt; }
-              .branding-header { margin: 0 0 2mm; padding: 0; border: 0; box-shadow: none; min-height: 0; }
-              .logo-image { width: 32mm; height: 16mm; }
-              .qr-codes-section { gap: 3mm; }
-              .qr-code-image { width: 13mm; height: 13mm; }
-              .welcome-header { margin: 0 0 2mm; padding: 0 0 2mm; min-height: 0; border: 0; border-bottom: 1px solid #d7e2ec; box-shadow: none; }
-              .welcome-text { margin-bottom: 1mm; font-size: 8pt; }
-              .guest-title { margin-bottom: 0; font-size: 28pt; line-height: 1.05; }
+              body { width: ${100 / printScale}%; height: ${204 / printScale}mm; min-height: ${204 / printScale}mm; overflow: hidden; display: flex; flex-direction: column; font-size: 8pt; zoom: ${printScale}; }
+              .branding-header { margin: 0 0 3mm; padding: 0 0 2mm; border: 0; border-bottom: 1px solid #b8cad8; box-shadow: none; min-height: 0; }
+              .logo-section { width: 76mm; min-height: 34mm; display: flex; align-items: center; justify-content: flex-start; }
+              .logo-image { width: 72mm; height: 34mm; object-fit: contain; }
+              .qr-codes-section { gap: 3mm; padding-right: 2mm; padding-left: 5mm; border-left: 1px solid #d7e2ec; }
+              .qr-code-image { width: 17mm; height: 17mm; }
+              .welcome-header { margin: 0 0 3mm; padding: 2mm 0 3mm; min-height: 0; border: 0; border-bottom: 2px solid #142d46; background: #f5f9fc; box-shadow: none; }
+              .welcome-text { margin-bottom: 1.5mm; font-size: 9pt; }
+              .guest-title { margin-bottom: 0; font-size: 26pt; line-height: 1.05; }
               .member-list { margin-top: 1mm; color: #52677c; font-size: 9pt; line-height: 1.35; }
               .info-item { padding: 1.5mm; }
-              .schedule-section { display: flex; flex: 1 0 auto; flex-direction: column; margin: 0; }
+              .schedule-section { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; margin: 0; padding-top: 1mm; }
               .section-title { margin-bottom: 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #b8cad8; color: #142d46; font-size: 11pt; }
               table { width: 100%; height: 100%; flex: 1; margin: 0; table-layout: fixed; box-shadow: none; }
               th { padding: 2.5mm; background: #142d46; color: #fff; font-size: 9.5pt; }
@@ -1995,6 +1997,10 @@ export default function Arrival() {
     }));
     await Promise.race([printImagesReady, new Promise((resolve) => window.setTimeout(resolve, 5000))]);
     await printWindow.document.fonts.ready;
+    printWindow.document.body.style.zoom = String(printScale);
+    printWindow.document.body.style.width = `${100 / printScale}%`;
+    printWindow.document.body.style.height = `${204 / printScale}mm`;
+    printWindow.document.body.style.minHeight = `${204 / printScale}mm`;
     printWindow.focus();
     printWindow.print();
   };
