@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { getBookedTourActivities } from "./invoiceActivities";
+import { getBookedTourActivities, matchesScheduleActivity } from "./invoiceActivities";
+
+describe("matchesScheduleActivity", () => {
+  it.each([
+    ["Yellowknife City Tour", "City Tour"],
+    ["Cameron Falls Hiking Tour", "Cameron Fall Hiking"],
+    ["Traditional Net Ice Fishing with Lunch", "Ice Fishing"],
+    ["Rod Ice Fishing", "Ice Fishing"],
+    ["Traditional Dog Sledding", "Dog Sledging"],
+    ["U-Drive Dog Sledding", "Dog Sledging"],
+    ["Snowmobile – Shared (1 for 2)", "Snowmobile"],
+    ["Snowmobile – Single (1 for 1)", "Snowmobile"],
+  ])("matches %s with %s", (booked, scheduled) => {
+    expect(matchesScheduleActivity(booked, scheduled)).toBe(true);
+  });
+
+  it("does not treat gear or meal vouchers as scheduled activities", () => {
+    expect(matchesScheduleActivity("Winter Gear – Full Set", "Dog Sledging")).toBe(false);
+    expect(matchesScheduleActivity("MP - 2 Breakfast + 2 Dinner", "City Tour")).toBe(false);
+  });
+});
 
 describe("getBookedTourActivities", () => {
   it("separates package inclusions from added invoice activities", () => {

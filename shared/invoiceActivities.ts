@@ -4,6 +4,28 @@ export type BookedTourActivities = {
   added: string[];
 };
 
+const SCHEDULE_ACTIVITY_ALIASES: Record<string, string> = {
+  auroraviewingtourcampchase: "auroraviewing",
+  yellowknifecitytour: "citytour",
+  cameronfallshikingtour: "cameronfallhiking",
+  neticefishingwithlunch: "icefishing",
+  rodicefishing: "icefishing",
+  dogsledding: "dogsledging",
+  udrivedogsledding: "dogsledging",
+  snowmobileshared1for2: "snowmobile",
+  snowmobilesingle1for1: "snowmobile",
+};
+
+export function matchesScheduleActivity(bookedName: string, scheduleName: string) {
+  const booked = normalizeActivityName(bookedName);
+  const scheduled = normalizeActivityName(scheduleName);
+  return (SCHEDULE_ACTIVITY_ALIASES[booked] || booked) === (SCHEDULE_ACTIVITY_ALIASES[scheduled] || scheduled);
+}
+
+function normalizeActivityName(name: string) {
+  return name.trim().toLocaleLowerCase().replace(/^traditional\s+/, "").replace(/[^a-z0-9]/g, "");
+}
+
 type InvoiceActivityDocument = {
   description?: unknown;
   items?: unknown;

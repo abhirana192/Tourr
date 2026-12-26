@@ -11,6 +11,7 @@ import { PrintLanguageDialog, type LanguageOption } from "@/components/PrintLang
 import { FlightGroupsDialog } from "@/components/FlightGroupsDialog";
 import { getMealVoucherIssues, mealVoucherCardCount, mealVoucherPurchasesFromDnr, type MealVoucherPurchases } from "@shared/mealVouchers";
 import { normalizeGroupId } from "@shared/api";
+import { matchesScheduleActivity } from "@shared/invoiceActivities";
 import {
   formatMemberFullName,
   getTourFlightGroups,
@@ -545,9 +546,9 @@ export default function Arrival() {
 
   const getAvailableActivities = (tour: Tour): string[] => {
     const booked = getTourBookedActivities(tour);
-    const bookedNames = new Set([...booked.included, ...booked.added].map(normalizeActivityName));
+    const bookedNames = [...booked.included, ...booked.added];
     return Object.entries(ACTIVITY_TIMINGS)
-      .filter(([, activity]) => bookedNames.has(normalizeActivityName(activity.name)))
+      .filter(([, activity]) => bookedNames.some((name) => matchesScheduleActivity(name, activity.name)))
       .map(([activityKey]) => activityKey);
   };
 
