@@ -2556,7 +2556,7 @@ export default function Invoices() {
                   <input aria-label="Customer phone number" type="tel" value={invoice.customerPhone || ""} onChange={(event) => updateInvoice("customerPhone", event.target.value)} placeholder="Phone number (optional)" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base font-normal text-slate-900 shadow-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100" />
                 </label>
               </div>
-              <span className="invoice-print-text invoice-print-name text-sm font-bold uppercase">{splitCustomerNameFields ? [invoice.customerLastName, invoice.customerFirstName].filter((name) => name?.trim()).join(",") : invoice.customerName}</span>
+              <span className="invoice-print-text invoice-print-name text-sm font-bold uppercase">{splitCustomerNameFields ? [invoice.customerLastName, invoice.customerFirstName].filter((name) => name?.trim()).join(" ") : invoice.customerName}</span>
               {invoice.customerEmail.trim() && <span className="invoice-print-text mt-0.5 text-xs text-slate-600">{invoice.customerEmail}</span>}
               {invoice.customerPhone?.trim() && <span className="invoice-print-text mt-0.5 text-xs text-slate-600">{invoice.customerPhone}</span>}
             </>}
