@@ -1490,9 +1490,6 @@ export default function Arrival() {
     const guestName = selectedTour.name.replace(/\s*\(\d+\)\s*$/, "");
     const welcomeText = getTranslatedText("WELCOME TO YOUR ARCTIC ADVENTURE", language);
     const itineraryText = getTranslatedText("Your Itinerary", language);
-    const reservationNoteHtml = selectedTour.remarks?.trim()
-      ? `<section class="reservation-note"><h2>${escapeHtml(getTranslatedText("Reservation Note", language))}</h2><p>${escapeHtml(selectedTour.remarks)}</p></section>`
-      : "";
     const footerText = getTranslatedText(
       "Welcome to the Arctic! We look forward to making your stay unforgettable with authentic experiences and warm hospitality.",
       language
@@ -1993,7 +1990,6 @@ export default function Arrival() {
               </div>
             </div>
           </div>
-          ${reservationNoteHtml}
           <div class="schedule-section">
             <div class="section-title">${itineraryText}</div>
             ${tableClone.outerHTML}
