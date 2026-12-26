@@ -544,11 +544,19 @@ export default function Arrival() {
     return { date: str, time: "", flight: "" };
   };
 
+  const getScheduledActivityNames = (tourId: string) => Object.values(schedules[tourId] || {})
+    .flatMap((day) => [...day.plannedActivities, ...day.arrivalActivities, ...day.hotelActivities])
+    .map((activity) => activity.name);
+
   const getAvailableActivities = (tour: Tour): string[] => {
     const booked = getTourBookedActivities(tour);
     const bookedNames = [...booked.included, ...booked.added];
+    const scheduledNames = getScheduledActivityNames(tour.id);
     return Object.entries(ACTIVITY_TIMINGS)
-      .filter(([, activity]) => bookedNames.some((name) => matchesScheduleActivity(name, activity.name)))
+      .filter(([, activity]) =>
+        bookedNames.some((name) => matchesScheduleActivity(name, activity.name)) &&
+        !scheduledNames.some((name) => matchesScheduleActivity(name, activity.name)),
+      )
       .map(([activityKey]) => activityKey);
   };
 
@@ -975,6 +983,10 @@ export default function Arrival() {
 
     const activityData = ACTIVITY_TIMINGS[activityKey];
     if (!activityData) {
+      return;
+    }
+    if (getScheduledActivityNames(selectedTour.id).some((name) => matchesScheduleActivity(name, activityData.name))) {
+      toast.error(`${activityData.name} is already assigned to this itinerary`);
       return;
     }
 

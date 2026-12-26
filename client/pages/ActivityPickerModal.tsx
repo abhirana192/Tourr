@@ -61,7 +61,7 @@ export function ActivityPickerModal({
 
         {availableActivityKeys.length === 0 ? (
           <div className="m-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm leading-6 text-slate-600 sm:m-6">
-            No booked activities need timing. Winter gear and meal vouchers are not schedule activities.
+            No activities are available to add. Each booked activity can be assigned only once. Remove an activity from the itinerary before adding it again. Winter gear and meal vouchers do not need timing.
           </div>
         ) : (
           <>
