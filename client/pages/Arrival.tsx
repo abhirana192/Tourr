@@ -341,8 +341,22 @@ const getTourPackageLabel = (packageId: string) => packageId
   ? `${["A", "B"].includes(packageId) ? "Tour Package" : "Winter Package"} #${packageId}`
   : "No package recorded";
 
-const getTourVoucherPurchases = (tour: Tour) =>
-  tour.meal_voucher_purchases || mealVoucherPurchasesFromDnr(tour.dnr || "");
+const getTourVoucherPurchases = (tour: Tour) => {
+  const savedPurchases = tour.meal_voucher_purchases;
+  if (savedPurchases && mealVoucherCardCount(savedPurchases) > 0) return savedPurchases;
+
+  const dnrPurchases = mealVoucherPurchasesFromDnr(tour.dnr || "");
+  if (mealVoucherCardCount(dnrPurchases) > 0) return dnrPurchases;
+
+  return getTourBookedActivities(tour).added.reduce(
+    (purchases, name) => {
+      const code = /^(MP|B|Y)\s*-/i.exec(name.trim())?.[1].toUpperCase() as keyof MealVoucherPurchases | undefined;
+      if (code) purchases[code] += 1;
+      return purchases;
+    },
+    { B: 0, Y: 0, MP: 0 },
+  );
+};
 
 const hasMealVoucherPurchases = (tour: Tour) =>
   mealVoucherCardCount(getTourVoucherPurchases(tour)) > 0;
@@ -2210,7 +2224,7 @@ export default function Arrival() {
                         {connectedGroupPeerItineraries.map(({ tour, booked, entries }) => <div key={tour.id} className="rounded-lg border border-sky-100 bg-white p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="font-bold text-slate-950">{tour.leader || tour.name} <span className="font-normal text-slate-600">· Invoice {tour.invoice}</span></p>
-                            {hasMealVoucherPurchases(tour) && <Button onClick={() => handlePrintMealVouchers(tour)} variant="outline" className="h-8 rounded-lg border-slate-300 px-2 text-xs"><Printer size={13} className="mr-1.5" /> Meal vouchers</Button>}
+                            {hasMealVoucherPurchases(tour) && <Button onClick={() => handlePrintMealVouchers(tour)} variant="outline" className="h-8 rounded-lg border-slate-300 px-2 text-xs"><Printer size={13} className="mr-1.5" /> Print food vouchers</Button>}
                           </div>
                           <p className="mt-2"><span className="font-semibold">Package:</span> {getTourPackageLabel(booked.packageId)}</p>
                           <p className="mt-1"><span className="font-semibold">Package activities:</span> {booked.included.join(", ") || "None recorded"}</p>
@@ -2241,7 +2255,7 @@ export default function Arrival() {
                 <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
                   <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Guest output</span>
                   <Button onClick={handlePrint} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Print</Button>
-                  {hasMealVoucherPurchases(selectedTour) && <Button onClick={() => handlePrintMealVouchers(selectedTour)} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Meal vouchers</Button>}
+                  {hasMealVoucherPurchases(selectedTour) && <Button onClick={() => handlePrintMealVouchers(selectedTour)} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm"><Printer size={15} className="mr-2" /> Print food vouchers</Button>}
                   <Button onClick={handleExportExcel} disabled={loading || isSaving} variant="outline" className="h-10 rounded-xl border-slate-300 px-3 text-sm disabled:opacity-50"><FileSpreadsheet size={15} className="mr-2" /> Export Excel</Button>
                 </div>
               </div>
